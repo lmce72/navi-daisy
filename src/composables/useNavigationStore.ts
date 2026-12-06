@@ -338,6 +338,16 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => settings.value.siteTitle,
+  (title) => {
+    if (typeof document !== 'undefined') {
+      document.title = title?.trim() || 'AstroScope Navi'
+    }
+  },
+  { immediate: true },
+)
+
 // ============================================================================
 // Latin & CJK Separate Font Engine (Presets + Cloud Uploaded Fonts)
 // ============================================================================

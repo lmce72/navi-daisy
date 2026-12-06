@@ -84,6 +84,7 @@ export interface FontSettings {
 }
 
 export interface AppSettings {
+  siteTitle: string
   activeProfileId: string
   locale: Locale
   viewMode: ViewMode

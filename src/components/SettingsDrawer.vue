@@ -19,6 +19,7 @@ import { useNavigationStore } from '../composables/useNavigationStore'
 import { BORDER_ACCENT_PRESETS, CJK_FONT_PRESETS, LATIN_FONT_PRESETS } from '../data/defaults'
 import type { BgMeshPreset, BgType, ColorMode, SurfaceStyle } from '../types/navigation'
 import AppIcon from './AppIcon.vue'
+import IconPicker from './IconPicker.vue'
 
 const props = defineProps<{
   open: boolean
@@ -89,12 +90,22 @@ function formatBytes(bytes: number): string {
 }
 
 const PROFILE_ICONS = ['sparkles', 'moon', 'waves', 'sunset', 'leaf', 'square', 'orbit', 'palette', 'star'] as const
+const showProfileIconPicker = ref(false)
+const profileIconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd')
 
-function cycleProfileIcon() {
-  const cur = activeProfile.value.icon
-  const idx = PROFILE_ICONS.indexOf(cur as (typeof PROFILE_ICONS)[number])
-  const next = PROFILE_ICONS[(idx + 1) % PROFILE_ICONS.length]!
-  updateActiveProfile({ icon: next })
+function applyProfileIconColor(hex: string) {
+  profileIconColor.value = hex
+  if (activeProfile.value.icon.startsWith('https://api.iconify.design/')) {
+    try {
+      const parsed = new URL(activeProfile.value.icon)
+      if (!parsed.pathname.startsWith('/logos/')) {
+        parsed.searchParams.set('color', hex)
+        updateActiveProfile({ icon: parsed.toString() })
+      }
+    } catch {
+      // ignore
+    }
+  }
 }
 
 const colorModes: Array<{ id: ColorMode; icon: typeof Monitor }> = [
@@ -195,6 +206,19 @@ function handleWallpaperUpload(e: Event) {
           </button>
         </div>
 
+        <!-- 0. Custom Homepage Title (Header Line 1) -->
+        <div class="space-y-1.5">
+          <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
+            {{ t.drawer.siteTitle }}
+          </h3>
+          <input
+            v-model="settings.siteTitle"
+            type="text"
+            class="input input-bordered input-sm w-full"
+            placeholder="AstroScope Navi"
+          />
+        </div>
+
         <!-- 1. Composite Atmosphere Profiles -->
         <div class="space-y-2.5">
           <div class="flex items-center justify-between">
@@ -225,31 +249,63 @@ function handleWallpaperUpload(e: Event) {
             </button>
           </div>
 
-          <!-- Active Profile Name & Delete -->
-          <div class="flex items-center gap-1.5 rounded-xl bg-base-200/50 p-2">
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-square bg-base-100/80"
-              @click="cycleProfileIcon"
-            >
-              <AppIcon :name="activeProfile.icon" size-class="h-3.5 w-3.5 text-primary" />
-            </button>
-            <input
-              :value="activeProfile.name"
-              type="text"
-              class="input input-bordered input-xs flex-1"
-              :placeholder="t.drawer.profileName"
-              @input="updateActiveProfile({ name: ($event.target as HTMLInputElement).value })"
-            />
-            <button
-              v-if="profiles.length > 1"
-              type="button"
-              class="btn btn-ghost btn-xs btn-square text-error"
-              :title="t.drawer.deleteProfile"
-              @click="deleteProfile(activeProfile.id)"
-            >
-              <Trash2 class="h-3.5 w-3.5" />
-            </button>
+          <!-- Active Profile Symbolic Icon, Name & Delete -->
+          <div class="space-y-2 rounded-xl bg-base-200/50 p-2">
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-square bg-base-100/80 border border-base-content/10"
+                :title="t.iconPicker.open"
+                @click="showProfileIconPicker = !showProfileIconPicker"
+              >
+                <AppIcon :name="activeProfile.icon" size-class="h-4 w-4 text-primary" />
+              </button>
+              <input
+                :value="activeProfile.name"
+                type="text"
+                class="input input-bordered input-xs flex-1"
+                :placeholder="t.drawer.profileName"
+                @input="updateActiveProfile({ name: ($event.target as HTMLInputElement).value })"
+              />
+              <input
+                :value="profileIconColor"
+                type="color"
+                class="color-circle h-6 w-6 shrink-0 border border-base-content/20"
+                :title="t.iconPicker.iconColor"
+                @input="applyProfileIconColor(($event.target as HTMLInputElement).value)"
+              />
+              <button
+                v-if="profiles.length > 1"
+                type="button"
+                class="btn btn-ghost btn-xs btn-square text-error"
+                :title="t.drawer.deleteProfile"
+                @click="deleteProfile(activeProfile.id)"
+              >
+                <Trash2 class="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <!-- Quick Lucide Symbolic Icons for Atmosphere -->
+            <div v-if="showProfileIconPicker" class="space-y-2 pt-1">
+              <div class="flex flex-wrap gap-1">
+                <button
+                  v-for="ic in PROFILE_ICONS"
+                  :key="ic"
+                  type="button"
+                  class="btn btn-xs btn-square"
+                  :class="activeProfile.icon === ic ? 'btn-primary' : 'btn-ghost bg-base-100/80'"
+                  @click="updateActiveProfile({ icon: ic })"
+                >
+                  <AppIcon :name="ic" size-class="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <IconPicker
+                :initial-query="activeProfile.name"
+                :tint-color="profileIconColor"
+                @update:tint-color="applyProfileIconColor($event)"
+                @select="updateActiveProfile({ icon: $event })"
+              />
+            </div>
           </div>
         </div>
 

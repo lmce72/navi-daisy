@@ -79,6 +79,7 @@ const zh = {
     itemsUnit: '条站点',
   },
   drawer: {
+    siteTitle: '主页标题（顶栏第一行）',
     profiles: '氛围外观方案',
     newProfile: '新增个性化配置',
     profileName: '配置名称',
@@ -331,6 +332,7 @@ const en: typeof zh = {
     itemsUnit: 'sites',
   },
   drawer: {
+    siteTitle: 'Homepage Title (Header Line 1)',
     profiles: 'Atmosphere Profiles',
     newProfile: 'New Custom Profile',
     profileName: 'Profile Name',

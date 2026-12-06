@@ -123,11 +123,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             </span>
             <div class="min-w-0 leading-tight">
               <div class="flex items-center gap-1 text-xs sm:text-sm font-bold tracking-tight">
-                <span class="truncate">AstroScope Navi</span>
+                <span class="truncate">{{ settings.siteTitle || 'AstroScope Navi' }}</span>
                 <ChevronDown class="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 opacity-60" />
               </div>
-              <div class="hidden sm:block max-w-36 truncate text-[11px] opacity-70">
-                {{ activeProfile.name }}
+              <div class="flex items-center gap-1 max-w-40 sm:max-w-44 text-[10px] sm:text-[11px] opacity-70">
+                <AppIcon :name="activeProfile.icon" size-class="h-3 w-3 shrink-0" />
+                <span class="truncate">{{ activeProfile.name }}</span>
               </div>
             </div>
           </div>

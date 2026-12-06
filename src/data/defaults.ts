@@ -176,6 +176,7 @@ export const CJK_FONT_PRESETS = [
 ] as const
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  siteTitle: 'AstroScope Navi',
   activeProfileId: 'profile-border-auto',
   locale: 'zh',
   viewMode: 'tile',
