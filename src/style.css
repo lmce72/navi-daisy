@@ -279,3 +279,20 @@
   vertical-align: -0.18em;
   margin: 0 0.12rem;
 }
+
+/* Enforce user-selected Latin + CJK font stack over Tailwind/daisyUI & Brave extension defaults */
+html,
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-latin, 'Inter'), var(--font-cjk, 'PingFang SC'), system-ui, -apple-system, sans-serif !important;
+}
+
+code,
+pre,
+kbd,
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}

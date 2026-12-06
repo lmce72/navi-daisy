@@ -444,7 +444,7 @@ async function registerBinaryFontFace(family: string, url: string, unicodeRange:
       document.fonts.delete(prev)
       loadedFontFaces.delete(family)
     }
-    const face = new FontFace(family, buf, { unicodeRange, display: 'swap' })
+    const face = new FontFace(family, buf, { unicodeRange, weight: '100 900', display: 'swap' })
     const loaded = await face.load()
     document.fonts.add(loaded)
     loadedFontFaces.set(family, loaded)
@@ -482,7 +482,11 @@ function applyTypography() {
 
   root.style.setProperty('--font-latin', latinStack)
   root.style.setProperty('--font-cjk', cjkStack)
-  root.style.fontFamily = `${latinStack}, ${cjkStack}, system-ui, -apple-system, sans-serif`
+  root.style.setProperty(
+    'font-family',
+    `${latinStack}, ${cjkStack}, system-ui, -apple-system, sans-serif`,
+    'important',
+  )
 
   let styleEl = document.getElementById('astro-custom-font-faces') as HTMLStyleElement | null
   if (!styleEl) {
@@ -499,6 +503,7 @@ function applyTypography() {
       rules.push(`@font-face {
   font-family: "AstroLatinCloud";
   src: url("${latinFallback}");
+  font-weight: 100 900;
   font-display: swap;
   unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F;
 }`)
@@ -507,6 +512,7 @@ function applyTypography() {
       rules.push(`@font-face {
   font-family: "AstroCjkCloud";
   src: url("${cjkFallback}");
+  font-weight: 100 900;
   font-display: swap;
   unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
 }`)
@@ -711,6 +717,12 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
     }
     applyTypography()
     applyRootSizing()
+    safeSaveLocalStorage(STORAGE_KEYS.categories, categories.value)
+    safeSaveLocalStorage(STORAGE_KEYS.items, items.value)
+    safeSaveLocalStorage(STORAGE_KEYS.engines, searchEngines.value)
+    safeSaveLocalStorage(STORAGE_KEYS.profiles, profiles.value)
+    safeSaveLocalStorage(STORAGE_KEYS.settings, settings.value)
+    setLocalModifiedAt(data.exportedAt ? Date.parse(data.exportedAt) || Date.now() : Date.now())
     if (settings.value.autoLocalCache !== false) {
       void warmLocalCacheInternal(true)
     }
@@ -871,16 +883,20 @@ watch(aiConfig, (val) => localStorage.setItem(STORAGE_KEYS.aiConfig, JSON.string
 })
 
 const LOCAL_MODIFIED_KEY = 'navi_daisy_local_modified_v1'
-let localModifiedAt = Number(localStorage.getItem(LOCAL_MODIFIED_KEY) || '0') || Date.now()
+let localModifiedAt = Number(localStorage.getItem(LOCAL_MODIFIED_KEY) || '0') || 0
 
-function markLocalModified() {
-  if (isHydratingFromCloud) return
-  localModifiedAt = Date.now()
+function setLocalModifiedAt(ts: number) {
+  localModifiedAt = ts
   try {
-    localStorage.setItem(LOCAL_MODIFIED_KEY, String(localModifiedAt))
+    localStorage.setItem(LOCAL_MODIFIED_KEY, String(ts))
   } catch {
     // ignore
   }
+}
+
+function markLocalModified() {
+  if (isHydratingFromCloud) return
+  setLocalModifiedAt(Date.now())
 }
 
 async function syncBidirectionalInternal(silent = false): Promise<boolean> {
@@ -1004,12 +1020,19 @@ async function syncBidirectionalInternal(silent = false): Promise<boolean> {
 
     applyTypography()
     applyRootSizing()
+    safeSaveLocalStorage(STORAGE_KEYS.categories, categories.value)
+    safeSaveLocalStorage(STORAGE_KEYS.items, items.value)
+    safeSaveLocalStorage(STORAGE_KEYS.engines, searchEngines.value)
+    safeSaveLocalStorage(STORAGE_KEYS.profiles, profiles.value)
+    safeSaveLocalStorage(STORAGE_KEYS.settings, settings.value)
+    setLocalModifiedAt(remote.exportedAt ? Date.parse(remote.exportedAt) || Date.now() : Date.now())
     if (settings.value.autoLocalCache !== false) {
       void warmLocalCacheInternal(true)
     }
 
     // 6. Push merged state back to cloud so both sides converge identically
     const pushed = await pushToCloudInternal(true)
+    setLocalModifiedAt(Date.now())
     window.setTimeout(() => {
       isHydratingFromCloud = false
     }, 200)
