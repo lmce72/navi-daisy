@@ -707,48 +707,48 @@ function hostOf(url: string): string {
                   @drop="onDrop(item, $event)"
                   @dragend="onDragEnd"
                 >
-                  <!-- Tile-style Floating Hover Bubble -->
+                  <!-- Tile-style Floating Hover Bubble (1:1 Tile typography) -->
                   <div
                     v-if="settings.floatingIconLabels && !selectionMode"
-                    class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-60 -translate-x-1/2 rounded-xl border border-base-content/15 bg-base-100/95 p-3 text-left shadow-2xl backdrop-blur-xl opacity-0 scale-95 transition-all duration-150 group-hover:opacity-100 group-hover:scale-100"
+                    class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-72 -translate-x-1/2 rounded-xl border border-base-content/15 bg-base-100/95 p-3.5 text-left shadow-2xl backdrop-blur-xl opacity-0 scale-95 transition-all duration-150 group-hover:opacity-100 group-hover:scale-100"
                   >
-                    <div class="flex items-start gap-2.5">
+                    <div class="flex items-start gap-3">
                       <div
-                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-base-content/10 bg-base-200/70 shadow-xs"
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-base-content/10 bg-base-200/70 shadow-xs"
                         :style="iconBgStyle(item.icon)"
                       >
                         <img
                           v-if="item.icon"
                           :src="item.icon"
                           alt=""
-                          class="h-5 w-5 rounded object-contain"
+                          class="h-6 w-6 rounded object-contain"
                         />
-                        <Globe v-else class="h-4 w-4 opacity-60" />
+                        <Globe v-else class="h-5 w-5 opacity-60" />
                       </div>
                       <div class="min-w-0 flex-1">
-                        <div class="truncate text-xs font-semibold text-base-content">
+                        <div class="truncate text-sm font-semibold text-base-content">
                           {{ item.title }}
                         </div>
-                        <p v-if="item.description" class="mt-0.5 line-clamp-2 text-[11px] opacity-75">
+                        <p v-if="item.description" class="mt-0.5 line-clamp-2 text-xs opacity-75">
                           {{ item.description }}
                         </p>
-                        <p class="mt-0.5 truncate font-mono text-[10px] text-primary/85">
+                        <p class="mt-0.5 truncate font-mono text-xs text-primary">
                           {{ item.url.replace(/^https?:\/\//i, '').replace(/\/$/, '') }}
                         </p>
                       </div>
                     </div>
                     <div
                       v-if="item.tags.length > 0 || item.clicks > 0"
-                      class="mt-2 flex flex-wrap items-center gap-1"
+                      class="mt-2.5 flex flex-wrap items-center gap-1"
                     >
                       <span
                         v-for="tag in item.tags.slice(0, 3)"
                         :key="tag"
-                        class="badge badge-ghost badge-xs text-[10px]"
+                        class="badge badge-ghost badge-xs"
                       >
                         #{{ tag }}
                       </span>
-                      <span v-if="item.clicks > 0" class="badge badge-primary badge-soft badge-xs text-[10px]">
+                      <span v-if="item.clicks > 0" class="badge badge-primary badge-soft badge-xs">
                         {{ item.clicks }}
                       </span>
                     </div>

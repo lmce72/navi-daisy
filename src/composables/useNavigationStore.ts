@@ -322,22 +322,91 @@ function updateDynamicFavicon(accentHex: string, isDark: boolean) {
   link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const sn = s / 100
+  const ln = l / 100
+  const c = (1 - Math.abs(2 * ln - 1)) * sn
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = ln - c / 2
+  let r1 = 0
+  let g1 = 0
+  let b1 = 0
+  if (h < 60) [r1, g1, b1] = [c, x, 0]
+  else if (h < 120) [r1, g1, b1] = [x, c, 0]
+  else if (h < 180) [r1, g1, b1] = [0, c, x]
+  else if (h < 240) [r1, g1, b1] = [0, x, c]
+  else if (h < 300) [r1, g1, b1] = [x, 0, c]
+  else [r1, g1, b1] = [c, 0, x]
+  return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)]
+}
+
+function rgbLuminance(r: number, g: number, b: number): number {
+  return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b)
+}
+
+function wcagContrast(l1: number, l2: number): number {
+  const hi = Math.max(l1, l2)
+  const lo = Math.min(l1, l2)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/**
+ * Material You / Windows 11 style tonal accent adaptation:
+ * Automatically lifts accent lightness in Dark Mode and deepens it in Light Mode
+ * until WCAG contrast against card surfaces reaches >= 5.2:1, and picks the
+ * highest-contrast foreground ink (#0f172a vs #ffffff) for filled primary buttons.
+ */
+function adaptAccentForMode(
+  h: number,
+  s: number,
+  l: number,
+  isDark: boolean,
+): { s: number; l: number; fg: '#0f172a' | '#ffffff' } {
+  const [sr, sg, sb] = isDark ? hslToRgb(h, 15, 15) : hslToRgb(h, 18, 96)
+  const surfaceLum = rgbLuminance(sr, sg, sb)
+
+  const sEff = isDark ? Math.min(Math.max(s, 28), 84) : Math.max(s, 24)
+  let lEff = isDark ? Math.min(Math.max(l, 54), 86) : Math.min(Math.max(l, 22), 52)
+
+  for (let step = 0; step < 24; step++) {
+    const [ar, ag, ab] = hslToRgb(h, sEff, lEff)
+    const accentLum = rgbLuminance(ar, ag, ab)
+    if (wcagContrast(accentLum, surfaceLum) >= 5.2) break
+    if (isDark) {
+      if (lEff >= 88) break
+      lEff = Math.min(88, lEff + 2)
+    } else {
+      if (lEff <= 20) break
+      lEff = Math.max(20, lEff - 2)
+    }
+  }
+
+  const [fr, fgC, fb] = hslToRgb(h, sEff, lEff)
+  const adaptedLum = rgbLuminance(fr, fgC, fb)
+  const contrastWhite = wcagContrast(adaptedLum, 1.0)
+  const contrastDark = wcagContrast(adaptedLum, rgbLuminance(15, 23, 42))
+  const fg: '#0f172a' | '#ffffff' = contrastDark > contrastWhite ? '#0f172a' : '#ffffff'
+
+  return { s: Math.round(sEff), l: Math.round(lEff), fg }
+}
+
 function applyThemeVariables() {
   if (typeof document === 'undefined') return
   const prof = activeProfile.value
   const root = document.documentElement
   const [h, s, l] = hexToHsl(prof.accentColor || '#4c78dd')
-  const accentL = hexLuminance(prof.accentColor || '#4c78dd')
 
   root.style.setProperty('--accent-h', String(h))
-  root.style.setProperty('--accent-s', `${Math.max(s, 20)}%`)
-  root.style.setProperty('--accent-l', `${Math.min(Math.max(l, 38), 66)}%`)
-  root.style.setProperty('--accent-fg', accentL > 0.42 ? '#0f172a' : '#ffffff')
   root.style.setProperty('--surface-opacity', `${prof.surfaceOpacity}%`)
 
   const setMode = (mode: 'dark' | 'light') => {
+    const isDark = mode === 'dark'
+    const adapted = adaptAccentForMode(h, s, l, isDark)
+    root.style.setProperty('--accent-s', `${adapted.s}%`)
+    root.style.setProperty('--accent-l', `${adapted.l}%`)
+    root.style.setProperty('--accent-fg', adapted.fg)
     root.setAttribute('data-mode', mode)
-    updateDynamicFavicon(prof.accentColor || '#4c78dd', mode === 'dark')
+    updateDynamicFavicon(prof.accentColor || '#4c78dd', isDark)
   }
 
   // Determine light/dark mode (with WCAG luminance override for custom color/image when colorMode === 'system')
