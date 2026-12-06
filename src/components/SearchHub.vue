@@ -1,15 +1,27 @@
 <script setup lang="ts">
-import { ArrowUpRight, Bot, ExternalLink, Globe, Search, Sparkles, X } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import {
+  ArrowUpRight,
+  Bookmark,
+  Bot,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Globe,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { AI_JUMP_ENGINES } from '../data/defaults'
-import type { SearchEngine } from '../types/navigation'
+import type { NavItem, SearchEngine } from '../types/navigation'
 
 const props = defineProps<{
   compact?: boolean
 }>()
 
 const {
+  categories,
   searchQuery,
   searchOpen,
   enabledSearchEngines,
@@ -21,13 +33,48 @@ const {
 } = useNavigationStore()
 
 const inputRef = ref<HTMLInputElement | null>(null)
+const activeTab = ref<'local' | 'web' | 'ai'>('local')
 const activeEngineIndex = ref(0)
-const selectedResultIndex = ref(-1)
-const isFocused = ref(false)
+const selectedResultIndex = ref(0)
+const currentPage = ref(1)
+const PAGE_SIZE = 7
 
 const activeEngine = computed<SearchEngine | undefined>(
   () => enabledSearchEngines.value[activeEngineIndex.value] ?? enabledSearchEngines.value[0],
 )
+
+const categoryNameMap = computed(() => {
+  const m = new Map<string, string>()
+  for (const c of categories.value) m.set(c.id, c.name)
+  return m
+})
+
+const totalPages = computed(() =>
+  Math.max(1, Math.ceil(matchingItems.value.length / PAGE_SIZE)),
+)
+
+const pagedLocalMatches = computed<NavItem[]>(() => {
+  const start = (currentPage.value - 1) * PAGE_SIZE
+  return matchingItems.value.slice(start, start + PAGE_SIZE)
+})
+
+watch(searchQuery, () => {
+  currentPage.value = 1
+  selectedResultIndex.value = 0
+  if (matchingItems.value.length === 0 && searchQuery.value.trim()) {
+    activeTab.value = 'web'
+  } else if (matchingItems.value.length > 0 && activeTab.value === 'web') {
+    activeTab.value = 'local'
+  }
+})
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
 
 function buildSearchUrl(engine: SearchEngine, query: string): string {
   const q = encodeURIComponent(query.trim())
@@ -53,7 +100,8 @@ function runAllEngines() {
 
 function closeSearch() {
   searchQuery.value = ''
-  selectedResultIndex.value = -1
+  selectedResultIndex.value = 0
+  currentPage.value = 1
   if (props.compact) {
     searchOpen.value = false
   } else {
@@ -68,17 +116,16 @@ function handleKeydown(e: KeyboardEvent) {
     return
   }
 
-  if (e.key === 'ArrowDown' && matchingItems.value.length > 0) {
+  if (e.key === 'ArrowDown' && activeTab.value === 'local' && pagedLocalMatches.value.length > 0) {
     e.preventDefault()
-    selectedResultIndex.value =
-      (selectedResultIndex.value + 1) % Math.min(matchingItems.value.length, 6)
+    selectedResultIndex.value = (selectedResultIndex.value + 1) % pagedLocalMatches.value.length
     return
   }
 
-  if (e.key === 'ArrowUp' && matchingItems.value.length > 0) {
+  if (e.key === 'ArrowUp' && activeTab.value === 'local' && pagedLocalMatches.value.length > 0) {
     e.preventDefault()
-    const max = Math.min(matchingItems.value.length, 6)
-    selectedResultIndex.value = (selectedResultIndex.value - 1 + max) % max
+    const len = pagedLocalMatches.value.length
+    selectedResultIndex.value = (selectedResultIndex.value - 1 + len) % len
     return
   }
 
@@ -93,9 +140,12 @@ function handleKeydown(e: KeyboardEvent) {
       runAllEngines()
       return
     }
-    if (selectedResultIndex.value >= 0 && matchingItems.value[selectedResultIndex.value]) {
+    if (
+      activeTab.value === 'local' &&
+      pagedLocalMatches.value[selectedResultIndex.value]
+    ) {
       e.preventDefault()
-      recordVisit(matchingItems.value[selectedResultIndex.value]!)
+      recordVisit(pagedLocalMatches.value[selectedResultIndex.value]!)
       return
     }
     e.preventDefault()
@@ -112,127 +162,240 @@ onMounted(() => {
 
 <template>
   <!-- ================================================================ -->
-  <!-- COMPACT MODE: Centered inside TopNavbar                          -->
+  <!-- COMPACT MODE: Radar-Search style Unified Floating Panel          -->
   <!-- ================================================================ -->
-  <div v-if="compact" class="relative w-full max-w-xl">
+  <div v-if="compact" class="relative w-full max-w-2xl">
+    <!-- Click-outside backdrop -->
+    <div class="fixed inset-0 z-40" @click="closeSearch" />
+
     <div
-      class="join w-full rounded-xl border border-base-content/15 shadow-md transition-all"
-      :class="[surfaceClass, isFocused ? 'ring-2 ring-primary/35 border-primary/60' : '']"
+      class="relative z-50 overflow-hidden rounded-2xl border border-base-content/15 bg-base-100/95 shadow-2xl backdrop-blur-xl"
     >
-      <div class="flex flex-1 items-center pl-3">
-        <Search class="h-4 w-4 shrink-0 opacity-60" />
+      <!-- Integrated Search Input Row -->
+      <div class="flex items-center gap-2 border-b border-base-content/10 px-3 py-2">
+        <Search class="h-4 w-4 shrink-0 text-primary" />
         <input
           ref="inputRef"
           v-model="searchQuery"
           type="text"
-          class="input input-ghost input-sm w-full border-0 bg-transparent text-sm focus:outline-none focus:bg-transparent"
+          class="w-full bg-transparent text-sm focus:outline-none"
           :placeholder="t.searchPlaceholder"
-          @focus="isFocused = true"
-          @blur="isFocused = false"
           @keydown="handleKeydown"
         />
         <span
           v-if="activeEngine"
-          class="badge badge-primary badge-xs mr-1.5 hidden sm:inline-flex shrink-0"
+          class="badge badge-primary badge-soft badge-xs hidden sm:inline-flex shrink-0"
         >
           {{ activeEngine.name }}
         </span>
         <button
+          v-if="searchQuery"
           type="button"
-          class="btn btn-ghost btn-xs btn-circle mr-1"
-          @click="closeSearch"
+          class="btn btn-ghost btn-xs btn-circle"
+          @click="searchQuery = ''; inputRef?.focus()"
         >
           <X class="h-3.5 w-3.5" />
         </button>
-      </div>
-      <button
-        type="button"
-        class="btn btn-primary btn-sm join-item rounded-r-xl px-3"
-        @click="runSearch()"
-      >
-        <ArrowUpRight class="h-4 w-4" />
-      </button>
-    </div>
-
-    <!-- Floating Search Popover: Engine selector + Local Matches + Multi-Engine + AI -->
-    <div
-      v-if="isFocused || searchQuery.trim()"
-      class="absolute left-0 right-0 z-50 mt-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 shadow-2xl backdrop-blur-xl space-y-2.5"
-    >
-      <!-- Engine Switcher Pills -->
-      <div class="flex flex-wrap items-center gap-1">
         <button
-          v-for="(engine, idx) in enabledSearchEngines"
-          :key="engine.id"
           type="button"
-          class="btn btn-xs rounded-full"
-          :class="activeEngineIndex === idx ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-          @mousedown.prevent="activeEngineIndex = idx; inputRef?.focus()"
+          class="btn btn-primary btn-xs gap-1 px-2.5"
+          @click="runSearch()"
         >
-          {{ engine.name }}
+          <ArrowUpRight class="h-3.5 w-3.5" />
         </button>
+      </div>
+
+      <!-- Radar-Search Underline Result Tabs -->
+      <div class="flex items-center justify-between gap-2 border-b border-base-content/10 px-3">
+        <div class="flex items-center gap-1 overflow-x-auto">
+          <button
+            type="button"
+            class="flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors"
+            :class="
+              activeTab === 'local'
+                ? 'border-primary text-primary'
+                : 'border-transparent opacity-65 hover:opacity-100'
+            "
+            @click="activeTab = 'local'"
+          >
+            <Bookmark class="h-3.5 w-3.5" />
+            <span>{{ t.localMatches }}</span>
+            <span class="badge badge-ghost badge-xs tabular-nums">{{ matchingItems.length }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors"
+            :class="
+              activeTab === 'web'
+                ? 'border-primary text-primary'
+                : 'border-transparent opacity-65 hover:opacity-100'
+            "
+            @click="activeTab = 'web'"
+          >
+            <Globe class="h-3.5 w-3.5" />
+            <span>{{ t.searchAction }}</span>
+            <span class="badge badge-ghost badge-xs tabular-nums">{{ enabledSearchEngines.length }}</span>
+          </button>
+
+          <button
+            v-if="settings.showAIBar"
+            type="button"
+            class="flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors"
+            :class="
+              activeTab === 'ai'
+                ? 'border-primary text-primary'
+                : 'border-transparent opacity-65 hover:opacity-100'
+            "
+            @click="activeTab = 'ai'"
+          >
+            <Sparkles class="h-3.5 w-3.5" />
+            <span>{{ t.directAI }}</span>
+            <span class="badge badge-ghost badge-xs tabular-nums">{{ AI_JUMP_ENGINES.length }}</span>
+          </button>
+        </div>
+
         <button
           v-if="searchQuery.trim()"
           type="button"
-          class="btn btn-xs btn-soft btn-secondary rounded-full ml-auto gap-1"
-          @mousedown.prevent="runAllEngines"
+          class="btn btn-ghost btn-xs text-primary gap-1 shrink-0"
+          @click="runAllEngines"
         >
           <ExternalLink class="h-3 w-3" />
-          {{ t.multiSearch.openAll }}
+          <span class="hidden sm:inline">{{ t.multiSearch.openAll }}</span>
         </button>
       </div>
 
-      <!-- Local Bookmark Matches -->
-      <template v-if="searchQuery.trim()">
-        <div class="text-[11px] font-semibold opacity-60 px-1">
-          {{ t.localMatches }} ({{ matchingItems.length }})
-        </div>
-        <ul v-if="matchingItems.length > 0" class="menu menu-sm p-0 max-h-56 overflow-y-auto">
-          <li v-for="(item, idx) in matchingItems.slice(0, 6)" :key="item.id">
+      <!-- Bounded Scrollable Results Body -->
+      <div class="max-h-72 overflow-y-auto overscroll-contain p-2">
+        <!-- Tab 1: Local Bookmarks (Radar-Search 2-line result rows) -->
+        <template v-if="activeTab === 'local'">
+          <div v-if="pagedLocalMatches.length > 0" class="space-y-1">
             <button
+              v-for="(item, idx) in pagedLocalMatches"
+              :key="item.id"
               type="button"
-              class="flex items-center justify-between rounded-xl py-1.5"
-              :class="{ 'bg-primary/15 text-primary': selectedResultIndex === idx }"
-              @mousedown.prevent="recordVisit(item)"
+              class="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors"
+              :class="
+                selectedResultIndex === idx
+                  ? 'bg-primary/15 text-base-content ring-1 ring-primary/35'
+                  : 'hover:bg-base-200/75'
+              "
+              @mouseenter="selectedResultIndex = idx"
+              @click="recordVisit(item)"
             >
-              <div class="flex min-w-0 items-center gap-2">
+              <div
+                class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-base-content/10 bg-base-200/70"
+              >
                 <img
                   v-if="item.icon"
                   :src="item.icon"
                   alt=""
-                  class="h-4 w-4 shrink-0 rounded object-contain"
+                  class="h-4 w-4 rounded object-contain"
                 />
-                <Globe v-else class="h-4 w-4 shrink-0 opacity-60" />
-                <span class="truncate text-sm font-medium">{{ item.title }}</span>
+                <Globe v-else class="h-4 w-4 opacity-60" />
               </div>
-              <ExternalLink class="h-3.5 w-3.5 shrink-0 opacity-50" />
-            </button>
-          </li>
-        </ul>
-        <div v-else class="px-2 py-1 text-xs opacity-65">
-          {{ t.noLocalMatches }}
-        </div>
-      </template>
 
-      <!-- AI Quick Jump -->
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="truncate text-sm font-medium">{{ item.title }}</span>
+                  <span class="badge badge-ghost badge-xs shrink-0 max-w-28 truncate">
+                    {{ categoryNameMap.get(item.categoryId) || '' }}
+                  </span>
+                </div>
+                <div class="mt-0.5 flex items-center gap-2 text-xs opacity-65">
+                  <span v-if="item.description" class="truncate">{{ item.description }}</span>
+                  <span class="shrink-0 font-mono text-[11px] opacity-80">{{ hostOf(item.url) }}</span>
+                </div>
+              </div>
+
+              <ExternalLink class="mt-1 h-3.5 w-3.5 shrink-0 opacity-45" />
+            </button>
+          </div>
+          <div v-else class="flex flex-col items-center justify-center gap-1.5 py-8 text-xs opacity-60">
+            <Search class="h-5 w-5 opacity-45" />
+            <span>{{ searchQuery.trim() ? t.noLocalMatches : t.searchPlaceholder }}</span>
+          </div>
+        </template>
+
+        <!-- Tab 2: Multi-Engine Web Search -->
+        <template v-else-if="activeTab === 'web'">
+          <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <button
+              v-for="(engine, idx) in enabledSearchEngines"
+              :key="engine.id"
+              type="button"
+              class="flex items-center justify-between gap-2 rounded-xl border border-base-content/10 bg-base-200/50 px-3 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-primary/10"
+              :class="{ 'border-primary/50 bg-primary/10': activeEngineIndex === idx }"
+              @click="activeEngineIndex = idx; runSearch(engine)"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 text-sm font-medium">
+                  <Globe class="h-3.5 w-3.5 text-primary shrink-0" />
+                  <span class="truncate">{{ engine.name }}</span>
+                </div>
+                <div class="mt-0.5 truncate text-xs opacity-65">
+                  {{ searchQuery.trim() ? `“${searchQuery.trim()}”` : engine.urlTemplate.replace(/\?.*$/, '') }}
+                </div>
+              </div>
+              <ArrowUpRight class="h-4 w-4 shrink-0 opacity-55" />
+            </button>
+          </div>
+        </template>
+
+        <!-- Tab 3: Direct AI Jump -->
+        <template v-else>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              v-for="ai in AI_JUMP_ENGINES"
+              :key="ai.id"
+              type="button"
+              class="flex items-center justify-between gap-2 rounded-xl border border-base-content/10 bg-base-200/50 px-3 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-primary/10"
+              @click="runSearch(ai)"
+            >
+              <div class="flex min-w-0 items-center gap-2">
+                <Bot class="h-4 w-4 text-primary shrink-0" />
+                <span class="truncate text-sm font-medium">{{ ai.name }}</span>
+              </div>
+              <ArrowUpRight class="h-3.5 w-3.5 shrink-0 opacity-55" />
+            </button>
+          </div>
+        </template>
+      </div>
+
+      <!-- Radar-Search Bounded Footer: Pagination + Keyboard Hints -->
       <div
-        v-if="settings.showAIBar"
-        class="flex flex-wrap items-center gap-1 border-t border-base-content/10 pt-2"
+        class="flex items-center justify-between gap-2 border-t border-base-content/10 bg-base-200/45 px-3 py-1.5 text-[11px]"
       >
-        <span class="mr-1 inline-flex items-center gap-1 text-[11px] opacity-65">
-          <Sparkles class="h-3 w-3 text-primary" />
-          {{ t.directAI }}:
-        </span>
-        <button
-          v-for="ai in AI_JUMP_ENGINES"
-          :key="ai.id"
-          type="button"
-          class="btn btn-xs btn-ghost bg-base-200/70 rounded-full gap-1 hover:btn-primary"
-          @mousedown.prevent="runSearch(ai)"
-        >
-          <Bot class="h-3 w-3" />
-          {{ ai.name }}
-        </button>
+        <div v-if="activeTab === 'local' && totalPages > 1" class="flex items-center gap-1 tabular-nums">
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+            :disabled="currentPage <= 1"
+            @click="currentPage--; selectedResultIndex = 0"
+          >
+            <ChevronLeft class="h-3.5 w-3.5" />
+          </button>
+          <span class="opacity-75">{{ currentPage }} / {{ totalPages }}</span>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+            :disabled="currentPage >= totalPages"
+            @click="currentPage++; selectedResultIndex = 0"
+          >
+            <ChevronRight class="h-3.5 w-3.5" />
+          </button>
+        </div>
+        <div v-else class="opacity-55">
+          {{ activeEngine?.name || 'Search' }}
+        </div>
+
+        <div class="hidden sm:flex items-center gap-1.5 opacity-60">
+          <kbd class="kbd kbd-xs">Tab</kbd>
+          <kbd class="kbd kbd-xs">Enter</kbd>
+          <kbd class="kbd kbd-xs">Ctrl+Enter</kbd>
+          <kbd class="kbd kbd-xs">Esc</kbd>
+        </div>
       </div>
     </div>
   </div>
@@ -242,7 +405,9 @@ onMounted(() => {
   <!-- ================================================================ -->
   <section v-else class="mx-auto my-auto w-full max-w-3xl py-14 sm:py-24 transition-all">
     <div class="mb-8 text-center">
-      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">{{ t.appName }}</h1>
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
+        {{ settings.siteTitle || t.appName }}
+      </h1>
       <p class="mt-2 text-sm opacity-70">{{ t.appSubtitle }}</p>
     </div>
 
@@ -273,42 +438,38 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="relative">
-      <div
-        class="join w-full rounded-2xl border border-base-content/15 shadow-lg transition-all"
-        :class="[surfaceClass, isFocused ? 'ring-2 ring-primary/35 border-primary/60' : '']"
-      >
-        <div class="flex flex-1 items-center pl-4">
-          <Search class="h-4 w-4 shrink-0 opacity-55" />
-          <input
-            ref="inputRef"
-            v-model="searchQuery"
-            type="text"
-            class="input input-ghost w-full border-0 bg-transparent text-sm sm:text-base focus:outline-none focus:bg-transparent"
-            :placeholder="t.searchPlaceholder"
-            @focus="isFocused = true"
-            @blur="isFocused = false"
-            @keydown="handleKeydown"
-          />
-          <button
-            v-if="searchQuery"
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle mr-1"
-            @click="searchQuery = ''; selectedResultIndex = -1; inputRef?.focus()"
-          >
-            <X class="h-3.5 w-3.5" />
-          </button>
-        </div>
-
+    <div
+      class="join w-full rounded-2xl border border-base-content/15 shadow-lg transition-all focus-within:ring-2 focus-within:ring-primary/35 focus-within:border-primary/60"
+      :class="surfaceClass"
+    >
+      <div class="flex flex-1 items-center pl-4">
+        <Search class="h-4 w-4 shrink-0 opacity-55" />
+        <input
+          ref="inputRef"
+          v-model="searchQuery"
+          type="text"
+          class="input input-ghost w-full border-0 bg-transparent text-sm sm:text-base focus:outline-none focus:bg-transparent"
+          :placeholder="t.searchPlaceholder"
+          @keydown="handleKeydown"
+        />
         <button
+          v-if="searchQuery"
           type="button"
-          class="btn btn-primary join-item rounded-r-2xl px-4 sm:px-6"
-          @click="runSearch()"
+          class="btn btn-ghost btn-xs btn-circle mr-1"
+          @click="searchQuery = ''; selectedResultIndex = 0; inputRef?.focus()"
         >
-          <span class="hidden sm:inline">{{ t.searchAction }}</span>
-          <ArrowUpRight class="h-4 w-4 sm:hidden" />
+          <X class="h-3.5 w-3.5" />
         </button>
       </div>
+
+      <button
+        type="button"
+        class="btn btn-primary join-item rounded-r-2xl px-4 sm:px-6"
+        @click="runSearch()"
+      >
+        <span class="hidden sm:inline">{{ t.searchAction }}</span>
+        <ArrowUpRight class="h-4 w-4 sm:hidden" />
+      </button>
     </div>
 
     <div v-if="settings.showAIBar" class="mt-3 flex flex-wrap items-center justify-center gap-1.5">

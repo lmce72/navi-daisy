@@ -208,9 +208,16 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Center: Centered Search Bar (shown only when Search button is clicked on desktop) -->
+      <!-- Center: Centered Search Trigger Anchor (renders unified floating search panel) -->
       <div class="navbar-center hidden md:flex flex-1 justify-center px-3">
-        <SearchHub v-if="searchOpen && !settings.pureSearchMode" compact />
+        <div
+          v-if="searchOpen && !settings.pureSearchMode"
+          class="fixed inset-x-0 top-3 z-50 mx-auto flex justify-center px-4 pointer-events-none"
+        >
+          <div class="w-full max-w-2xl pointer-events-auto">
+            <SearchHub compact />
+          </div>
+        </div>
       </div>
 
       <!-- Right: Search Button + View Switcher + Actions -->
