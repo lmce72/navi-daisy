@@ -556,9 +556,10 @@ export default {
       }
 
       const kvKey = `${FAVICON_PREFIX}${domain}`
+      const forceRefresh = url.searchParams.get('refresh') === '1'
 
-      // 1. Check persistent KV cache first
-      if (env.NAVI_KV) {
+      // 1. Check persistent KV cache first (valid icons are stored permanently without expiration)
+      if (env.NAVI_KV && !forceRefresh) {
         try {
           const cached = await env.NAVI_KV.getWithMetadata<{ mime?: string; miss?: boolean }>(
             kvKey,
@@ -572,7 +573,7 @@ export default {
               status: 200,
               headers: {
                 'Content-Type': cached.metadata?.mime || 'image/png',
-                'Cache-Control': 'public, max-age=2592000, immutable',
+                'Cache-Control': 'public, max-age=31536000, immutable',
                 'X-Favicon-Source': 'kv',
                 ...CORS_HEADERS,
               },
@@ -632,9 +633,9 @@ export default {
       if (found) {
         if (env.NAVI_KV) {
           try {
+            // Store permanently in KV (no expirationTtl) so valid icons never expire
             await env.NAVI_KV.put(kvKey, found.buf, {
               metadata: { mime: found.mime, cachedAt: Date.now() },
-              expirationTtl: 60 * 60 * 24 * 30,
             })
           } catch {
             // ignore KV write error
@@ -644,7 +645,7 @@ export default {
           status: 200,
           headers: {
             'Content-Type': found.mime,
-            'Cache-Control': 'public, max-age=2592000, immutable',
+            'Cache-Control': 'public, max-age=31536000, immutable',
             'X-Favicon-Source': 'fetched',
             ...CORS_HEADERS,
           },
