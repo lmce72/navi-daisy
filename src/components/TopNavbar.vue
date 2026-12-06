@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   ChevronDown,
+  Cloud,
   FolderPlus,
   Grid2x2,
   Languages,
@@ -15,7 +16,6 @@ import {
   Settings,
   Sun,
   Table2,
-  Upload,
   Wrench,
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
               class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
               @click="emit('open-batch-import')"
             >
-              <Upload class="h-4 w-4" />
+              <Cloud class="h-4 w-4" />
             </button>
           </div>
           <div
@@ -426,7 +426,7 @@ onBeforeUnmount(() => {
             </li>
             <li>
               <button type="button" @click="mobileMenuOpen = false; emit('open-batch-import')">
-                <Upload class="h-4 w-4" /> {{ t.batchImport }}
+                <Cloud class="h-4 w-4" /> {{ t.batchImport }}
               </button>
             </li>
             <li>
