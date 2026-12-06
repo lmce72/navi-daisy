@@ -2,6 +2,7 @@
 import { LayoutGrid, Orbit, Search } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
+import AppIcon from './AppIcon.vue'
 
 defineProps<{
   open: boolean
@@ -85,7 +86,7 @@ function confirmAndEnter() {
             :class="selectedProfileId === prof.id ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
             @click="selectedProfileId = prof.id"
           >
-            <span>{{ prof.icon }}</span>
+            <AppIcon :name="prof.icon" size-class="h-3.5 w-3.5" />
             <span class="truncate">{{ prof.name }}</span>
           </button>
         </div>

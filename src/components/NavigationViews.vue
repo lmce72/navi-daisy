@@ -21,6 +21,7 @@ import {
 import { reactive, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavCategory, NavItem, SortMode } from '../types/navigation'
+import AppIcon from './AppIcon.vue'
 
 const emit = defineEmits<{
   (e: 'add-site', categoryId: string): void
@@ -292,13 +293,7 @@ function hostOf(url: string): string {
         <div class="card-body p-4">
           <div class="mb-2 flex items-center justify-between gap-2">
             <h3 class="flex min-w-0 items-center gap-2 text-base font-bold">
-              <img
-                v-if="cat.icon.startsWith('http')"
-                :src="cat.icon"
-                alt=""
-                class="h-5 w-5 shrink-0 object-contain"
-              />
-              <span v-else class="text-lg">{{ cat.icon }}</span>
+              <AppIcon :name="cat.icon" size-class="h-4 w-4 text-primary" />
               <span class="truncate">{{ cat.name }}</span>
               <span class="badge badge-ghost badge-xs">
                 {{ itemsForCategory(cat.id).length }}
@@ -425,13 +420,7 @@ function hostOf(url: string): string {
               class="h-4 w-4 shrink-0 opacity-65 transition-transform duration-200"
               :class="{ '-rotate-90': cat.collapsed }"
             />
-            <img
-              v-if="cat.icon.startsWith('http')"
-              :src="cat.icon"
-              alt=""
-              class="h-5 w-5 shrink-0 object-contain"
-            />
-            <span v-else class="text-lg">{{ cat.icon }}</span>
+            <AppIcon :name="cat.icon" size-class="h-4 w-4 text-primary" />
             <h3 class="truncate text-base font-bold">{{ cat.name }}</h3>
             <span class="badge badge-ghost badge-sm">
               {{ itemsForCategory(cat.id).length }}

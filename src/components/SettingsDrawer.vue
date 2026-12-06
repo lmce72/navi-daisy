@@ -18,6 +18,7 @@ import { reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { BORDER_ACCENT_PRESETS, CJK_FONT_PRESETS, LATIN_FONT_PRESETS } from '../data/defaults'
 import type { BgMeshPreset, BgType, ColorMode, SurfaceStyle } from '../types/navigation'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{
   open: boolean
@@ -85,6 +86,15 @@ function selectCjkPreset(family: string) {
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   return `${Math.round(bytes / 1024)} KB`
+}
+
+const PROFILE_ICONS = ['sparkles', 'moon', 'waves', 'sunset', 'leaf', 'square', 'orbit', 'palette', 'star'] as const
+
+function cycleProfileIcon() {
+  const cur = activeProfile.value.icon
+  const idx = PROFILE_ICONS.indexOf(cur as (typeof PROFILE_ICONS)[number])
+  const next = PROFILE_ICONS[(idx + 1) % PROFILE_ICONS.length]!
+  updateActiveProfile({ icon: next })
 }
 
 const colorModes: Array<{ id: ColorMode; icon: typeof Monitor }> = [
@@ -210,19 +220,20 @@ function handleWallpaperUpload(e: Event) {
               :class="activeProfile.id === prof.id ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
               @click="selectProfile(prof.id)"
             >
-              <span>{{ prof.icon }}</span>
+              <AppIcon :name="prof.icon" size-class="h-3.5 w-3.5" />
               <span class="truncate">{{ prof.name }}</span>
             </button>
           </div>
 
           <!-- Active Profile Name & Delete -->
           <div class="flex items-center gap-1.5 rounded-xl bg-base-200/50 p-2">
-            <input
-              :value="activeProfile.icon"
-              type="text"
-              class="input input-bordered input-xs w-11 text-center"
-              @input="updateActiveProfile({ icon: ($event.target as HTMLInputElement).value })"
-            />
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-square bg-base-100/80"
+              @click="cycleProfileIcon"
+            >
+              <AppIcon :name="activeProfile.icon" size-class="h-3.5 w-3.5 text-primary" />
+            </button>
             <input
               :value="activeProfile.name"
               type="text"
@@ -516,7 +527,7 @@ function handleWallpaperUpload(e: Event) {
                 @change="selectLatinPreset(($event.target as HTMLSelectElement).value)"
               >
                 <option v-if="settings.fonts.latinUrl" value="__cloud__">
-                  ☁️ {{ settings.fonts.latinFamily || 'Cloud Latin Font' }}
+                  [Cloud] {{ settings.fonts.latinFamily || 'Cloud Latin Font' }}
                 </option>
                 <option v-for="p in LATIN_FONT_PRESETS" :key="p.id" :value="p.id">
                   {{ p.label }}
@@ -559,7 +570,7 @@ function handleWallpaperUpload(e: Event) {
                 @change="selectCjkPreset(($event.target as HTMLSelectElement).value)"
               >
                 <option v-if="settings.fonts.cjkUrl" value="__cloud__">
-                  ☁️ {{ settings.fonts.cjkFamily || 'Cloud CJK Font' }}
+                  [Cloud] {{ settings.fonts.cjkFamily || 'Cloud CJK Font' }}
                 </option>
                 <option v-for="p in CJK_FONT_PRESETS" :key="p.id" :value="p.id">
                   {{ p.label }}

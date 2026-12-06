@@ -177,7 +177,7 @@ function remove() {
             <span>{{ t.form.category }}</span>
             <select v-model="form.categoryId" class="select select-bordered w-full" required>
               <option v-for="cat in sortedCategories" :key="cat.id" :value="cat.id">
-                {{ cat.icon }} {{ cat.name }}
+                {{ cat.name }}
               </option>
             </select>
           </label>

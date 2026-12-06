@@ -20,6 +20,7 @@ import {
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { ViewMode } from '../types/navigation'
+import AppIcon from './AppIcon.vue'
 import SearchHub from './SearchHub.vue'
 
 const emit = defineEmits<{
@@ -142,7 +143,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
                 :class="{ 'menu-active': activeProfile.id === prof.id }"
                 @click="pickProfile(prof.id)"
               >
-                <span>{{ prof.icon }}</span>
+                <AppIcon :name="prof.icon" size-class="h-3.5 w-3.5" />
                 <span class="truncate">{{ prof.name }}</span>
               </button>
             </li>

@@ -214,7 +214,7 @@ function handleDownloadTemplate() {
   const template: NavigationConfigExport = {
     version: 2,
     exportedAt: new Date().toISOString(),
-    categories: [{ id: 'cat-sample', name: 'Sample / 示例分类', icon: '🌟', collapsed: false, order: 0 }],
+    categories: [{ id: 'cat-sample', name: 'Sample / 示例分类', icon: 'star', collapsed: false, order: 0 }],
     items: [
       {
         id: 'item-sample-1',
@@ -330,7 +330,7 @@ async function handleCloudPull() {
             <span>{{ t.importExport.targetCategory }}</span>
             <select v-model="targetCategoryId" class="select select-bordered w-full">
               <option v-for="cat in sortedCategories" :key="cat.id" :value="cat.id">
-                {{ cat.icon }} {{ cat.name }}
+                {{ cat.name }}
               </option>
             </select>
           </label>

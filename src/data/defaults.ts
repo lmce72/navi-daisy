@@ -30,7 +30,7 @@ export const DEFAULT_PROFILES: AtmosphereProfile[] = [
   {
     id: 'profile-border-auto',
     name: 'Border 极光（跟随系统）',
-    icon: '✨',
+    icon: 'sparkles',
     colorMode: 'system',
     accentColor: '#4c78dd',
     bgType: 'mesh',
@@ -47,7 +47,7 @@ export const DEFAULT_PROFILES: AtmosphereProfile[] = [
   {
     id: 'profile-midnight',
     name: '午夜星云',
-    icon: '🌌',
+    icon: 'moon',
     colorMode: 'dark',
     accentColor: '#8b5cf6',
     bgType: 'mesh',
@@ -64,7 +64,7 @@ export const DEFAULT_PROFILES: AtmosphereProfile[] = [
   {
     id: 'profile-ocean',
     name: '深海琉璃',
-    icon: '🌊',
+    icon: 'waves',
     colorMode: 'dark',
     accentColor: '#0891b2',
     bgType: 'mesh',
@@ -81,7 +81,7 @@ export const DEFAULT_PROFILES: AtmosphereProfile[] = [
   {
     id: 'profile-sunset',
     name: '落日微光',
-    icon: '🌇',
+    icon: 'sunset',
     colorMode: 'dark',
     accentColor: '#e11d48',
     bgType: 'mesh',
@@ -98,7 +98,7 @@ export const DEFAULT_PROFILES: AtmosphereProfile[] = [
   {
     id: 'profile-forest',
     name: '森系浅雾',
-    icon: '🌿',
+    icon: 'leaf',
     colorMode: 'light',
     accentColor: '#10b981',
     bgType: 'mesh',
@@ -115,7 +115,7 @@ export const DEFAULT_PROFILES: AtmosphereProfile[] = [
   {
     id: 'profile-minimal',
     name: 'Border 极简纯色',
-    icon: '◻️',
+    icon: 'square',
     colorMode: 'system',
     accentColor: '#4c78dd',
     bgType: 'none',
@@ -284,10 +284,10 @@ export const AI_JUMP_ENGINES: SearchEngine[] = [
 ]
 
 export const DEFAULT_CATEGORIES: NavCategory[] = [
-  { id: 'cat-dev', name: 'Dev & Docs', icon: '⚡', collapsed: false, order: 0 },
-  { id: 'cat-ai', name: 'AI & Agents', icon: '✨', collapsed: false, order: 1 },
-  { id: 'cat-design', name: 'Design & UI', icon: '🎨', collapsed: false, order: 2 },
-  { id: 'cat-tools', name: 'Utilities', icon: '🧰', collapsed: false, order: 3 },
+  { id: 'cat-dev', name: 'Dev & Docs', icon: 'zap', collapsed: false, order: 0 },
+  { id: 'cat-ai', name: 'AI & Agents', icon: 'sparkles', collapsed: false, order: 1 },
+  { id: 'cat-design', name: 'Design & UI', icon: 'palette', collapsed: false, order: 2 },
+  { id: 'cat-tools', name: 'Utilities', icon: 'wrench', collapsed: false, order: 3 },
 ]
 
 export const DEFAULT_ITEMS: NavItem[] = [

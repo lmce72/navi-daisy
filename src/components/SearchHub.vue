@@ -268,7 +268,7 @@ onMounted(() => {
       <div class="hidden sm:flex items-center gap-1 text-[11px] opacity-60">
         <kbd class="kbd kbd-xs">Tab</kbd>
         <span>Switch</span>
-        <kbd class="kbd kbd-xs ml-1">Ctrl+↵</kbd>
+        <kbd class="kbd kbd-xs ml-1">Ctrl+Enter</kbd>
         <span>{{ t.searchAllEngines }}</span>
       </div>
     </div>

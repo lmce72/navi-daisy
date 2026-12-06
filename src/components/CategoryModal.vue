@@ -3,6 +3,7 @@ import { Sparkles, X } from 'lucide-vue-next'
 import { reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavCategory } from '../types/navigation'
+import AppIcon from './AppIcon.vue'
 import IconPicker from './IconPicker.vue'
 
 const props = defineProps<{
@@ -18,7 +19,18 @@ const { activeProfile, t, addCategory, updateCategory, deleteCategory } = useNav
 
 const showIconPicker = ref(false)
 const iconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd')
-const quickEmojis = ['⚡', '✨', '🎨', '🧰', '📚', '🎬', '☁️', '💼', '🎮', '🧪']
+const quickIcons = [
+  'zap',
+  'sparkles',
+  'palette',
+  'wrench',
+  'book-open',
+  'film',
+  'cloud',
+  'briefcase',
+  'gamepad-2',
+  'flask-conical',
+]
 
 function extractColorFromUrl(url: string): string | null {
   try {
@@ -48,7 +60,7 @@ function applyColorToIcon(hex: string) {
 
 const form = reactive({
   name: '',
-  icon: '📁',
+  icon: 'folder',
 })
 
 watch(
@@ -61,7 +73,7 @@ watch(
       iconColor.value = extractColorFromUrl(cat.icon) || activeProfile.value.accentColor || '#4c78dd'
     } else {
       form.name = ''
-      form.icon = '📁'
+      form.icon = 'folder'
       iconColor.value = activeProfile.value.accentColor || '#4c78dd'
     }
     showIconPicker.value = false
@@ -119,15 +131,9 @@ function remove() {
             @click="showIconPicker = !showIconPicker"
           >
             <span
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-base-content/10 bg-base-100 shadow-xs text-lg"
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-base-content/10 bg-base-100 shadow-xs"
             >
-              <img
-                v-if="form.icon.startsWith('http')"
-                :src="form.icon"
-                alt=""
-                class="h-5 w-5 object-contain"
-              />
-              <span v-else>{{ form.icon || '📁' }}</span>
+              <AppIcon :name="form.icon || 'folder'" size-class="h-5 w-5 text-primary" />
             </span>
             <span class="flex items-center gap-1 text-xs font-medium text-primary truncate">
               <Sparkles class="h-3.5 w-3.5 shrink-0" />
@@ -146,14 +152,14 @@ function remove() {
 
         <div class="flex flex-wrap items-center gap-1.5">
           <button
-            v-for="emoji in quickEmojis"
-            :key="emoji"
+            v-for="ic in quickIcons"
+            :key="ic"
             type="button"
             class="btn btn-sm btn-square"
-            :class="form.icon === emoji ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-            @click="form.icon = emoji"
+            :class="form.icon === ic ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+            @click="form.icon = ic"
           >
-            {{ emoji }}
+            <AppIcon :name="ic" size-class="h-4 w-4" />
           </button>
         </div>
 

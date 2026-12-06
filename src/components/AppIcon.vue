@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import {
+  BookOpen,
+  Briefcase,
+  Cloud,
+  Film,
+  FlaskConical,
+  Folder,
+  Gamepad2,
+  Globe,
+  Leaf,
+  MessageSquare,
+  Moon,
+  Orbit,
+  Palette,
+  Search,
+  Sigma,
+  Sparkles,
+  Square,
+  Star,
+  Sunset,
+  User,
+  Waves,
+  Wrench,
+  Zap,
+} from 'lucide-vue-next'
+import { type Component, computed } from 'vue'
+
+const props = defineProps<{
+  name?: string
+  sizeClass?: string
+}>()
+
+const ICON_MAP: Record<string, Component> = {
+  sparkles: Sparkles,
+  moon: Moon,
+  waves: Waves,
+  sunset: Sunset,
+  leaf: Leaf,
+  square: Square,
+  zap: Zap,
+  palette: Palette,
+  wrench: Wrench,
+  folder: Folder,
+  'book-open': BookOpen,
+  film: Film,
+  cloud: Cloud,
+  briefcase: Briefcase,
+  'gamepad-2': Gamepad2,
+  'flask-conical': FlaskConical,
+  user: User,
+  'message-square': MessageSquare,
+  globe: Globe,
+  sigma: Sigma,
+  search: Search,
+  star: Star,
+  orbit: Orbit,
+  // Legacy emoji fallback mapping so existing cloud/local configs render as crisp Lucide icons
+  '✨': Sparkles,
+  '🌌': Moon,
+  '🌊': Waves,
+  '🌇': Sunset,
+  '🌿': Leaf,
+  '◻️': Square,
+  '⚡': Zap,
+  '🎨': Palette,
+  '🧰': Wrench,
+  '📁': Folder,
+  '📚': BookOpen,
+  '🎬': Film,
+  '☁️': Cloud,
+  '💼': Briefcase,
+  '🎮': Gamepad2,
+  '🧪': FlaskConical,
+  '👤': User,
+  '💬': MessageSquare,
+  '🌍': Globe,
+  '📐': Sigma,
+  '🔍': Search,
+  '🌟': Star,
+}
+
+const isUrl = computed(() => {
+  const n = props.name?.trim() || ''
+  return n.startsWith('http://') || n.startsWith('https://') || n.startsWith('data:')
+})
+
+const resolvedComponent = computed<Component>(() => {
+  const key = props.name?.trim() || 'folder'
+  return ICON_MAP[key] || ICON_MAP[key.toLowerCase()] || Folder
+})
+</script>
+
+<template>
+  <img
+    v-if="isUrl"
+    :src="name"
+    alt=""
+    class="shrink-0 object-contain"
+    :class="sizeClass || 'h-4 w-4'"
+  />
+  <component
+    :is="resolvedComponent"
+    v-else
+    class="shrink-0"
+    :class="sizeClass || 'h-4 w-4'"
+  />
+</template>

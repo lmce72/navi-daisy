@@ -813,7 +813,7 @@ export function useNavigationStore() {
     const cat: NavCategory = {
       id: uid('cat'),
       name: name.trim(),
-      icon: icon.trim() || '📁',
+      icon: icon.trim() || 'folder',
       collapsed: false,
       order: categories.value.length,
     }
@@ -827,7 +827,7 @@ export function useNavigationStore() {
     if (!target) return
     pushUndoSnapshot(`edit-cat:${target.name}`)
     target.name = name.trim()
-    target.icon = icon.trim() || '📁'
+    target.icon = icon.trim() || 'folder'
     pushToast(`${t.value.editCategory}: ${target.name}`, 'success', true)
   }
 
@@ -899,7 +899,7 @@ export function useNavigationStore() {
       ...base,
       id: uid('profile'),
       name: name?.trim() || `${t.value.drawer.newProfile} ${profiles.value.length + 1}`,
-      icon: '🎨',
+      icon: 'palette',
       isBuiltin: false,
     }
     profiles.value.push(created)
@@ -1001,7 +1001,7 @@ export function useNavigationStore() {
       }
       if (data.font) {
         applyCloudFont(data.font, target)
-        pushToast(`${data.font.name} ↑`, 'success')
+        pushToast(`${data.font.name} uploaded`, 'success')
         return data.font
       }
       return null
