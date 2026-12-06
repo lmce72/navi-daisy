@@ -103,34 +103,35 @@ export default {
 
       const fetchSuggestList = async (targetEngine: string): Promise<string[]> => {
         const enc = encodeURIComponent(q)
+        const headers = {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'application/json, text/plain, */*',
+        }
         if (targetEngine.includes('bilibili')) {
-          const r = await fetch(`https://s.search.bilibili.com/main/suggest?term=${enc}`, {
-            headers: { 'User-Agent': 'Mozilla/5.0' },
+          const r = await fetch(`https://s.search.bilibili.com/main/suggest?term=${enc}&main_ver=v1`, {
+            headers,
           })
           if (!r.ok) return []
           const data = (await r.json()) as { result?: { tag?: Array<{ value?: string }> } }
           return (data.result?.tag || []).map((t) => String(t.value || '').trim()).filter(Boolean)
         }
         if (targetEngine.includes('duckduckgo')) {
-          const r = await fetch(`https://duckduckgo.com/ac/?q=${enc}&type=list`, {
-            headers: { 'User-Agent': 'Mozilla/5.0' },
-          })
+          const r = await fetch(`https://duckduckgo.com/ac/?q=${enc}&type=list`, { headers })
           if (!r.ok) return []
           const data = (await r.json()) as [string, string[]]
           return Array.isArray(data?.[1]) ? data[1].map((s) => String(s).trim()).filter(Boolean) : []
         }
         if (targetEngine.includes('bing')) {
-          const r = await fetch(`https://api.bing.com/osjson.aspx?query=${enc}`, {
-            headers: { 'User-Agent': 'Mozilla/5.0' },
-          })
+          const r = await fetch(`https://api.bing.com/osjson.aspx?query=${enc}`, { headers })
           if (!r.ok) return []
           const data = (await r.json()) as [string, string[]]
           return Array.isArray(data?.[1]) ? data[1].map((s) => String(s).trim()).filter(Boolean) : []
         }
-        // Default: Google Firefox suggest endpoint (fast, clean JSON array)
+        // Default: Google Chrome suggest endpoint
         const r = await fetch(
-          `https://suggestqueries.google.com/complete/search?client=firefox&q=${enc}`,
-          { headers: { 'User-Agent': 'Mozilla/5.0' } },
+          `https://suggestqueries.google.com/complete/search?client=chrome&q=${enc}`,
+          { headers },
         )
         if (!r.ok) return []
         const data = (await r.json()) as [string, string[]]
@@ -140,12 +141,12 @@ export default {
       let suggestions: string[] = []
       try {
         suggestions = await fetchSuggestList(engine)
-        if (suggestions.length === 0 && engine !== 'bing') {
-          suggestions = await fetchSuggestList('bing')
+        if (suggestions.length === 0 && !engine.includes('duckduckgo')) {
+          suggestions = await fetchSuggestList('duckduckgo')
         }
       } catch {
         try {
-          suggestions = await fetchSuggestList('bing')
+          suggestions = await fetchSuggestList('duckduckgo')
         } catch {
           suggestions = []
         }
