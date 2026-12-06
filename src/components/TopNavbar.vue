@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import {
+  ChevronDown,
   Compass,
   FolderPlus,
   Grid2x2,
   Languages,
   LayoutGrid,
   LayoutList,
-  Menu,
   Moon,
   Plus,
   Search,
@@ -46,6 +46,17 @@ function toggleLocale() {
   settings.value.locale = settings.value.locale === 'zh' ? 'en' : 'zh'
 }
 
+function closeDropdown() {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+}
+
+function selectAmbient(scene: AmbientScene) {
+  setAmbientScene(scene)
+  closeDropdown()
+}
+
 const ambientOptions: AmbientScene[] = ['none', 'aurora', 'midnight', 'sunset', 'ocean', 'forest']
 
 const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
@@ -61,28 +72,41 @@ const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
     class="navbar sticky top-0 z-30 border-b border-base-content/10 px-3 sm:px-6 transition-colors"
     :class="settings.ambientScene !== 'none' ? 'glass-panel' : 'bg-base-100/95 backdrop-blur'"
   >
-    <!-- Left: Menu + Brand + Ambient Switcher -->
+    <!-- Left: Clickable Brand Header (opens Ambient / Quick Menu) -->
     <div class="navbar-start gap-1.5 sm:gap-2">
-      <!-- Ambient / Quick Menu Dropdown -->
       <div class="dropdown">
         <div
           tabindex="0"
           role="button"
-          class="btn btn-ghost btn-sm btn-square"
+          class="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1 text-left transition-colors hover:bg-base-200/75"
           :title="t.ambientMode"
         >
-          <Menu class="h-4 w-4" />
+          <span
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm"
+          >
+            <Compass class="h-4 w-4" />
+          </span>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1 text-sm font-bold tracking-tight">
+              <span>KaleidScope</span>
+              <ChevronDown class="h-3.5 w-3.5 opacity-55" />
+            </div>
+            <div class="text-[11px] opacity-65">
+              {{ t.ambientNames[settings.ambientScene] }}
+            </div>
+          </div>
         </div>
+
         <ul
           tabindex="0"
-          class="menu dropdown-content z-40 mt-3 w-56 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-xl"
+          class="menu dropdown-content z-40 mt-2.5 w-56 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-xl"
         >
           <li class="menu-title text-xs">{{ t.ambientMode }}</li>
           <li v-for="scene in ambientOptions" :key="scene">
             <button
               type="button"
               :class="{ 'menu-active': settings.ambientScene === scene }"
-              @click="setAmbientScene(scene)"
+              @click="selectAmbient(scene)"
             >
               <Sparkles class="h-3.5 w-3.5" />
               {{ t.ambientNames[scene] }}
@@ -92,37 +116,20 @@ const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
           <li>
             <button
               type="button"
-              @click="settings.pureSearchMode = !settings.pureSearchMode"
+              @click="settings.pureSearchMode = !settings.pureSearchMode; closeDropdown()"
             >
               <Search class="h-3.5 w-3.5" />
               {{ settings.pureSearchMode ? t.exitPureSearch : t.pureSearch }}
             </button>
           </li>
           <li>
-            <button type="button" @click="emit('open-startup')">
+            <button type="button" @click="emit('open-startup'); closeDropdown()">
               <Compass class="h-3.5 w-3.5" />
               {{ t.drawer.showStartupNow }}
             </button>
           </li>
         </ul>
       </div>
-
-      <!-- Brand -->
-      <button
-        type="button"
-        class="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-base-200/70 transition-colors"
-        @click="settings.pureSearchMode = false"
-      >
-        <span
-          class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm"
-        >
-          <Compass class="h-4 w-4" />
-        </span>
-        <div class="hidden sm:block leading-tight">
-          <div class="text-sm font-bold tracking-tight">{{ t.appName }}</div>
-          <div class="text-[11px] opacity-60">{{ t.appSubtitle }}</div>
-        </div>
-      </button>
     </div>
 
     <!-- Center: View Mode Tabs (hidden in pure search mode) -->
