@@ -696,25 +696,68 @@ function hostOf(url: string): string {
                   v-for="item in itemsForCategory(cat.id)"
                   :key="item.id"
                   :draggable="settings.sortMode === 'manual' && !selectionMode"
-                  class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:border-primary/30 hover:bg-base-200/75"
-                  :class="[
-                    settings.floatingIconLabels ? 'tooltip tooltip-top' : '',
-                    {
-                      'ring-2 ring-primary/60': dragOverItemId === item.id,
-                      'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
-                      'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
-                    },
-                  ]"
-                  :data-tip="settings.floatingIconLabels ? item.title : undefined"
+                  class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-20 hover:border-primary/30 hover:bg-base-200/75"
+                  :class="{
+                    'ring-2 ring-primary/60': dragOverItemId === item.id,
+                    'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
+                    'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
+                  }"
                   @dragstart="onDragStart(item, $event)"
                   @dragover="onDragOver(item, $event)"
                   @drop="onDrop(item, $event)"
                   @dragend="onDragEnd"
                 >
+                  <!-- Tile-style Floating Hover Bubble -->
+                  <div
+                    v-if="settings.floatingIconLabels && !selectionMode"
+                    class="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-60 -translate-x-1/2 rounded-xl border border-base-content/15 bg-base-100/95 p-3 text-left shadow-2xl backdrop-blur-xl opacity-0 scale-95 transition-all duration-150 group-hover:opacity-100 group-hover:scale-100"
+                  >
+                    <div class="flex items-start gap-2.5">
+                      <div
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-base-content/10 bg-base-200/70 shadow-xs"
+                        :style="iconBgStyle(item.icon)"
+                      >
+                        <img
+                          v-if="item.icon"
+                          :src="item.icon"
+                          alt=""
+                          class="h-5 w-5 rounded object-contain"
+                        />
+                        <Globe v-else class="h-4 w-4 opacity-60" />
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <div class="truncate text-xs font-semibold text-base-content">
+                          {{ item.title }}
+                        </div>
+                        <p v-if="item.description" class="mt-0.5 line-clamp-2 text-[11px] opacity-75">
+                          {{ item.description }}
+                        </p>
+                        <p class="mt-0.5 truncate font-mono text-[10px] text-primary/85">
+                          {{ item.url.replace(/^https?:\/\//i, '').replace(/\/$/, '') }}
+                        </p>
+                      </div>
+                    </div>
+                    <div
+                      v-if="item.tags.length > 0 || item.clicks > 0"
+                      class="mt-2 flex flex-wrap items-center gap-1"
+                    >
+                      <span
+                        v-for="tag in item.tags.slice(0, 3)"
+                        :key="tag"
+                        class="badge badge-ghost badge-xs text-[10px]"
+                      >
+                        #{{ tag }}
+                      </span>
+                      <span v-if="item.clicks > 0" class="badge badge-primary badge-soft badge-xs text-[10px]">
+                        {{ item.clicks }}
+                      </span>
+                    </div>
+                  </div>
+
                   <input
                     v-if="selectionMode"
                     type="checkbox"
-                    class="checkbox checkbox-primary checkbox-xs absolute top-2 left-2 pointer-events-none"
+                    class="checkbox checkbox-primary checkbox-xs absolute top-1.5 left-1.5 pointer-events-none"
                     :checked="isSelected(item.id)"
                     tabindex="-1"
                   />
@@ -746,10 +789,11 @@ function hostOf(url: string): string {
 
                   <button
                     type="button"
-                    class="btn btn-ghost btn-xs btn-circle absolute top-1 right-1 opacity-0 group-hover:opacity-100"
+                    class="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-base-content/15 bg-base-100/90 text-base-content/80 shadow-xs opacity-0 transition-opacity hover:bg-primary hover:text-primary-content group-hover:opacity-100"
+                    :title="t.editSite"
                     @click.stop="emit('edit-site', item)"
                   >
-                    <Pencil class="h-3 w-3" />
+                    <Pencil class="h-2.5 w-2.5" />
                   </button>
                 </div>
               </div>

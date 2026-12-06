@@ -94,6 +94,9 @@
   opacity: 0;
 }
 .accordion-grid > .accordion-inner {
+  overflow: visible;
+}
+.accordion-grid[data-collapsed="true"] > .accordion-inner {
   overflow: hidden;
 }
 
