@@ -29,15 +29,31 @@ const ICON_SOURCES = [
   { id: 'tabler', label: 'Tabler' },
 ] as const
 
-const aiDescription = ref(
-  [props.initialQuery, props.initialDescription].filter(Boolean).join(' - '),
-)
+const MULTICOLOR_PREFIXES = new Set([
+  'logos',
+  'fluent-emoji',
+  'fluent-emoji-flat',
+  'noto',
+  'twemoji',
+  'vscode-icons',
+  'skill-icons',
+  'flat-color-icons',
+  'circle-flags',
+  'flag',
+  'emojione',
+  'openmoji',
+  'streamline-emojis',
+  'devicon',
+  'cif',
+])
+
+const aiDescription = ref('')
 const aiLoading = ref(false)
 const aiKeywords = ref<string[]>([])
 const aiUsedFallback = ref(false)
 const aiError = ref('')
 
-const query = ref(props.initialQuery || '')
+const query = ref('')
 const selectedSource = ref<string>('')
 const iconTint = ref<string>(props.tintColor || activeProfile.value.accentColor || '#4c78dd')
 const useTint = ref(true)
@@ -90,14 +106,30 @@ const faviconProviders = computed(() => {
   ]
 })
 
-function buildIconifyUrl(iconId: string): string {
-  const [prefix, name] = iconId.split(':')
+function buildIconifyUrl(iconId: string, host = 'https://api.iconify.design'): string {
+  const colonIdx = iconId.indexOf(':')
+  if (colonIdx <= 0) return ''
+  const prefix = iconId.slice(0, colonIdx)
+  const name = iconId.slice(colonIdx + 1)
   if (!prefix || !name) return ''
-  const base = `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg`
-  if (useTint.value && prefix !== 'logos' && iconTint.value) {
+  const base = `${host}/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg`
+  if (useTint.value && !MULTICOLOR_PREFIXES.has(prefix) && iconTint.value) {
     return `${base}?color=${encodeURIComponent(iconTint.value)}`
   }
   return base
+}
+
+function onIconImgError(e: Event, iconId: string) {
+  const img = e.target as HTMLImageElement | null
+  if (!img) return
+  const step = Number(img.dataset.fallbackStep || '0')
+  if (step === 0) {
+    img.dataset.fallbackStep = '1'
+    img.src = buildIconifyUrl(iconId, 'https://api.simplesvg.com')
+  } else if (step === 1) {
+    img.dataset.fallbackStep = '2'
+    img.src = buildIconifyUrl(iconId, 'https://api.unisvg.com')
+  }
 }
 
 async function handleAiSuggest() {
@@ -148,10 +180,6 @@ watch([query, selectedSource], () => {
     void runSearch()
   }, 300)
 })
-
-if (query.value.trim() && /^[a-z0-9\s-]+$/i.test(query.value.trim())) {
-  void runSearch()
-}
 </script>
 
 <template>
@@ -288,7 +316,13 @@ if (query.value.trim() && /^[a-z0-9\s-]+$/i.test(query.value.trim())) {
           :title="iconId"
           @click="emit('select', buildIconifyUrl(iconId))"
         >
-          <img :src="buildIconifyUrl(iconId)" :alt="iconId" class="h-5 w-5 object-contain" loading="lazy" />
+          <img
+            :src="buildIconifyUrl(iconId)"
+            :alt="iconId"
+            class="h-5 w-5 object-contain"
+            loading="lazy"
+            @error="onIconImgError($event, iconId)"
+          />
         </button>
       </div>
 

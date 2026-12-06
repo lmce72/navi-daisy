@@ -28,17 +28,30 @@ function isSafeUrl(url: string, allowDataImage = false): boolean {
 function iconSpecToImg(spec: string): string {
   const [rawName, rawColor] = spec.split('|').map((s) => s.trim())
   if (!rawName) return ''
-  // Normalize "lucide:star" or "mdi:home" -> Iconify SVG URL
+  // Support direct safe image URLs inside icon[...]
+  const unescaped = rawName.replace(/&amp;/g, '&')
+  if (isSafeUrl(unescaped, true)) {
+    return `<img src="${unescaped}" alt="icon" class="md-inline-icon" loading="lazy" />`
+  }
+  // Normalize "lucide:star" or "material-symbols:check_box" -> Iconify SVG URL
   const name = rawName.includes(':') ? rawName : `lucide:${rawName}`
-  const [prefix, icon] = name.split(':')
-  if (!prefix || !icon || !/^[a-z0-9-]+$/i.test(prefix) || !/^[a-z0-9-]+$/i.test(icon)) {
+  const colonIdx = name.indexOf(':')
+  let prefix = name.slice(0, colonIdx)
+  let icon = name.slice(colonIdx + 1)
+  try {
+    prefix = decodeURIComponent(prefix)
+    icon = decodeURIComponent(icon)
+  } catch {
+    // keep raw if not percent-encoded
+  }
+  if (!prefix || !icon || !/^[a-z0-9_.-]+$/i.test(prefix) || !/^[a-z0-9_.-]+$/i.test(icon)) {
     return ''
   }
   const colorParam =
     rawColor && /^#[0-9a-f]{3,8}$/i.test(rawColor)
       ? `?color=${encodeURIComponent(rawColor)}`
       : ''
-  const src = `https://api.iconify.design/${prefix}/${icon}.svg${colorParam}`
+  const src = `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(icon)}.svg${colorParam}`
   return `<img src="${src}" alt="${escapeHtml(icon)}" class="md-inline-icon" loading="lazy" />`
 }
 

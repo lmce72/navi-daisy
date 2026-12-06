@@ -8,6 +8,7 @@ import {
   Folder,
   Gamepad2,
   Globe,
+  LayoutDashboard,
   Leaf,
   MessageSquare,
   Moon,
@@ -55,6 +56,8 @@ const ICON_MAP: Record<string, Component> = {
   search: Search,
   star: Star,
   orbit: Orbit,
+  'layout-dashboard': LayoutDashboard,
+  'lucide:layout-dashboard': LayoutDashboard,
   // Legacy emoji fallback mapping so existing cloud/local configs render as crisp Lucide icons
   '✨': Sparkles,
   '🌌': Moon,
@@ -80,9 +83,20 @@ const ICON_MAP: Record<string, Component> = {
   '🌟': Star,
 }
 
-const isUrl = computed(() => {
+const resolvedUrl = computed(() => {
   const n = props.name?.trim() || ''
-  return n.startsWith('http://') || n.startsWith('https://') || n.startsWith('data:')
+  if (n.startsWith('http://') || n.startsWith('https://') || n.startsWith('data:')) {
+    return n
+  }
+  if (!ICON_MAP[n] && !ICON_MAP[n.toLowerCase()] && n.includes(':')) {
+    const colonIdx = n.indexOf(':')
+    const prefix = n.slice(0, colonIdx)
+    const icon = n.slice(colonIdx + 1)
+    if (prefix && icon && /^[a-z0-9_.-]+$/i.test(prefix) && /^[a-z0-9_.-]+$/i.test(icon)) {
+      return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(icon)}.svg`
+    }
+  }
+  return ''
 })
 
 const resolvedComponent = computed<Component>(() => {
@@ -93,8 +107,8 @@ const resolvedComponent = computed<Component>(() => {
 
 <template>
   <img
-    v-if="isUrl"
-    :src="name"
+    v-if="resolvedUrl"
+    :src="resolvedUrl"
     alt=""
     class="shrink-0 object-contain"
     :class="sizeClass || 'h-4 w-4'"

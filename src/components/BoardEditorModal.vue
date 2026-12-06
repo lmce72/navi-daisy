@@ -78,13 +78,16 @@ function insertAtCursor(before: string, after = '', placeholder = '') {
 }
 
 function normalizeToIconToken(selectedIcon: string): string {
-  // IconPicker may emit "https://api.iconify.design/lucide/star.svg?color=%23..." or "lucide:star"
-  const m = selectedIcon.match(/api\.iconify\.design\/([^/]+)\/([^.?]+)\.svg(?:\?color=([^&]+))?/)
+  // IconPicker emits "https://api.iconify.design/prefix/name.svg?color=%23..."
+  const m = selectedIcon.match(/api\.(?:iconify\.design|simplesvg\.com|unisvg\.com)\/([^/]+)\/([^?]+)\.svg(?:\?color=([^&]+))?/)
   if (m) {
-    const prefix = m[1]
-    const name = m[2]
+    const prefix = decodeURIComponent(m[1]!)
+    const name = decodeURIComponent(m[2]!)
     const color = m[3] ? decodeURIComponent(m[3]) : ''
     return color ? `icon[${prefix}:${name}|${color}]` : `icon[${prefix}:${name}]`
+  }
+  if (/^https?:\/\//i.test(selectedIcon)) {
+    return `icon[${selectedIcon}]`
   }
   if (selectedIcon.includes(':')) {
     return `icon[${selectedIcon}]`
@@ -251,7 +254,6 @@ function onKeydown(e: KeyboardEvent) {
       <!-- Optional Header Icon Picker -->
       <div v-if="showHeaderIconPicker" class="mt-3 rounded-2xl border border-base-content/10 bg-base-200/40 p-3">
         <IconPicker
-          :initial-query="draftTitle || 'board'"
           :tint-color="iconColor"
           @update:tint-color="iconColor = $event"
           @select="draftIcon = $event; showHeaderIconPicker = false"
@@ -319,7 +321,6 @@ function onKeydown(e: KeyboardEvent) {
       <!-- Optional Inline Icon Picker (inserts icon[prefix:name] at cursor) -->
       <div v-if="showInlineIconPicker" class="mt-2 rounded-2xl border border-base-content/10 bg-base-200/40 p-3">
         <IconPicker
-          initial-query="star"
           :tint-color="iconColor"
           @update:tint-color="iconColor = $event"
           @select="onSelectInlineIcon"
