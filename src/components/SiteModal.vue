@@ -203,7 +203,9 @@ function remove() {
       <div class="mb-4 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div
-            class="flex h-9 w-9 items-center justify-center rounded-xl border border-base-content/10 bg-base-200"
+            class="flex h-9 w-9 items-center justify-center rounded-full border border-base-content/10"
+            :class="iconBg ? '' : 'bg-base-200'"
+            :style="iconBg ? { backgroundColor: iconBg } : undefined"
           >
             <img
               v-if="previewIcon"

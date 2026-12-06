@@ -397,8 +397,15 @@ function hostOf(url: string): string {
                   :checked="isSelected(item.id)"
                   tabindex="-1"
                 />
+                <span
+                  v-if="item.icon && iconBgStyle(item.icon)"
+                  class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
+                  :style="iconBgStyle(item.icon)"
+                >
+                  <img :src="item.icon" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+                </span>
                 <img
-                  v-if="item.icon"
+                  v-else-if="item.icon"
                   :src="item.icon"
                   alt=""
                   class="h-4 w-4 shrink-0 rounded object-contain"
@@ -772,8 +779,20 @@ function hostOf(url: string): string {
                           />
                         </div>
                         <div v-else class="flex items-center gap-2.5">
+                          <span
+                            v-if="item.icon && iconBgStyle(item.icon)"
+                            class="inline-flex shrink-0 items-center justify-center rounded-full p-1"
+                            :style="iconBgStyle(item.icon)"
+                          >
+                            <img
+                              :src="item.icon"
+                              alt=""
+                              class="site-icon-img-sm shrink-0 rounded object-contain"
+                              loading="lazy"
+                            />
+                          </span>
                           <img
-                            v-if="item.icon"
+                            v-else-if="item.icon"
                             :src="item.icon"
                             alt=""
                             class="site-icon-img-sm shrink-0 rounded object-contain"

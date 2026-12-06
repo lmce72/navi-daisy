@@ -216,7 +216,7 @@ function onKeydown(e: KeyboardEvent) {
           />
         </div>
 
-        <div class="join hidden sm:inline-flex">
+        <div class="join inline-flex shrink-0">
           <button
             type="button"
             class="btn btn-xs join-item gap-1"
@@ -224,7 +224,7 @@ function onKeydown(e: KeyboardEvent) {
             @click="viewMode = 'edit'"
           >
             <PenLine class="h-3 w-3" />
-            <span>{{ t.sections.boardModeEdit }}</span>
+            <span class="hidden sm:inline">{{ t.sections.boardModeEdit }}</span>
           </button>
           <button
             type="button"
@@ -233,7 +233,7 @@ function onKeydown(e: KeyboardEvent) {
             @click="viewMode = 'split'"
           >
             <Columns2 class="h-3 w-3" />
-            <span>{{ t.sections.boardModeSplit }}</span>
+            <span class="hidden sm:inline">{{ t.sections.boardModeSplit }}</span>
           </button>
           <button
             type="button"
@@ -242,7 +242,7 @@ function onKeydown(e: KeyboardEvent) {
             @click="viewMode = 'preview'"
           >
             <Eye class="h-3 w-3" />
-            <span>{{ t.sections.boardModePreview }}</span>
+            <span class="hidden sm:inline">{{ t.sections.boardModePreview }}</span>
           </button>
         </div>
 

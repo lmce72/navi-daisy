@@ -29,13 +29,25 @@ function scrollToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+function onGlobalEsc(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return
+  if (siteModalOpen.value) siteModalOpen.value = false
+  else if (categoryModalOpen.value) categoryModalOpen.value = false
+  else if (batchModalOpen.value) batchModalOpen.value = false
+  else if (toolsOpen.value) toolsOpen.value = false
+  else if (settingsOpen.value) settingsOpen.value = false
+  else if (showStartupModal.value) showStartupModal.value = false
+}
+
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('keydown', onGlobalEsc)
   onScroll()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('keydown', onGlobalEsc)
 })
 
 const siteModalOpen = ref(false)
@@ -94,7 +106,9 @@ function openEditCategory(cat: NavCategory) {
 
       <!-- Full Navigation Workspace -->
       <template v-else>
-        <ClockCalendarBar v-if="settings.showClockCalendar || settings.showBrowserShortcuts" />
+        <ClockCalendarBar
+          v-if="settings.showClockCalendar || settings.showBoardCard || settings.showBrowserShortcuts"
+        />
         <QuickSections />
         <NavigationViews
           @add-site="openAddSite"

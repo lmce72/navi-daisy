@@ -542,6 +542,31 @@ async function pushToCloudInternal(silent = false): Promise<boolean> {
   }
 }
 
+function mergeIncomingSettings(incoming: Partial<AppSettings>) {
+  settings.value = {
+    ...DEFAULT_SETTINGS,
+    ...settings.value,
+    ...incoming,
+    browserShortcuts: {
+      ...DEFAULT_SETTINGS.browserShortcuts,
+      ...(settings.value.browserShortcuts || {}),
+      ...(incoming.browserShortcuts || {}),
+    },
+    fonts: {
+      ...DEFAULT_SETTINGS.fonts,
+      ...(settings.value.fonts || {}),
+      ...(incoming.fonts || {}),
+    },
+  }
+}
+
+function normalizeIncomingItems(list: NavItem[]): NavItem[] {
+  return list.map((it) => ({
+    ...it,
+    tags: Array.isArray(it.tags) ? it.tags : [],
+  }))
+}
+
 async function pullFromCloudInternal(silent = false): Promise<boolean> {
   const url = cloudSync.value.endpoint.trim()
   if (!url) return false
@@ -559,7 +584,7 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
       categories.value = data.categories
     }
     if (Array.isArray(data.items)) {
-      items.value = data.items
+      items.value = normalizeIncomingItems(data.items)
     }
     if (Array.isArray(data.searchEngines) && data.searchEngines.length > 0) {
       searchEngines.value = data.searchEngines
@@ -568,7 +593,7 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
       profiles.value = data.profiles
     }
     if (data.settings) {
-      settings.value = { ...settings.value, ...data.settings }
+      mergeIncomingSettings(data.settings)
     }
     cloudSync.value.lastSyncedAt = new Date().toISOString()
     window.setTimeout(() => {
@@ -766,6 +791,12 @@ export function useNavigationStore() {
     return Array.from(map.entries())
       .map(([tag, count]) => ({ tag, count }))
       .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+  })
+
+  watch(allTags, (tags) => {
+    if (activeTagFilter.value && !tags.some((e) => e.tag === activeTagFilter.value)) {
+      activeTagFilter.value = ''
+    }
   })
 
   function itemsForCategory(categoryId: string): NavItem[] {
@@ -1000,7 +1031,7 @@ export function useNavigationStore() {
       categories.value = data.categories
     }
     if (Array.isArray(data.items)) {
-      items.value = data.items
+      items.value = normalizeIncomingItems(data.items)
     }
     if (Array.isArray(data.searchEngines) && data.searchEngines.length > 0) {
       searchEngines.value = data.searchEngines
@@ -1009,7 +1040,7 @@ export function useNavigationStore() {
       profiles.value = data.profiles
     }
     if (data.settings) {
-      settings.value = { ...settings.value, ...data.settings }
+      mergeIncomingSettings(data.settings)
     }
     pushToast(t.value.toast.imported, 'success', true)
   }

@@ -3,6 +3,12 @@ import { ChevronLeft, ChevronRight, Clock, Flame, Globe, History, Pin } from 'lu
 import { computed, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavItem } from '../types/navigation'
+import { parseIconSpec } from '../utils/iconStyle'
+
+function iconBgStyle(icon?: string): Record<string, string> | undefined {
+  const bg = parseIconSpec(icon).bg
+  return bg ? { backgroundColor: bg } : undefined
+}
 
 const {
   settings,
@@ -135,8 +141,15 @@ function openUrl(url: string) {
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-primary/40 hover:bg-primary/10"
             @click="openItem(item)"
           >
+            <span
+              v-if="item.icon && iconBgStyle(item.icon)"
+              class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
+              :style="iconBgStyle(item.icon)"
+            >
+              <img :src="item.icon" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+            </span>
             <img
-              v-if="item.icon"
+              v-else-if="item.icon"
               :src="item.icon"
               alt=""
               class="h-4 w-4 rounded object-contain"
@@ -222,8 +235,15 @@ function openUrl(url: string) {
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-accent/40 hover:bg-accent/10"
             @click="openItem(item)"
           >
+            <span
+              v-if="item.icon && iconBgStyle(item.icon)"
+              class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
+              :style="iconBgStyle(item.icon)"
+            >
+              <img :src="item.icon" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+            </span>
             <img
-              v-if="item.icon"
+              v-else-if="item.icon"
               :src="item.icon"
               alt=""
               class="h-4 w-4 rounded object-contain"
@@ -310,8 +330,15 @@ function openUrl(url: string) {
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-secondary/40 hover:bg-secondary/10"
             @click="openItem(item)"
           >
+            <span
+              v-if="item.icon && iconBgStyle(item.icon)"
+              class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
+              :style="iconBgStyle(item.icon)"
+            >
+              <img :src="item.icon" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+            </span>
             <img
-              v-if="item.icon"
+              v-else-if="item.icon"
               :src="item.icon"
               alt=""
               class="h-4 w-4 rounded object-contain"

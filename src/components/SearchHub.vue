@@ -15,6 +15,12 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { AI_JUMP_ENGINES } from '../data/defaults'
 import type { NavItem, SearchEngine } from '../types/navigation'
+import { parseIconSpec } from '../utils/iconStyle'
+
+function iconBgStyle(icon?: string): Record<string, string> | undefined {
+  const bg = parseIconSpec(icon).bg
+  return bg ? { backgroundColor: bg } : undefined
+}
 
 const props = defineProps<{
   compact?: boolean
@@ -285,7 +291,9 @@ onMounted(() => {
               @click="recordVisit(item)"
             >
               <div
-                class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-base-content/10 bg-base-200/70"
+                class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-base-content/10"
+                :class="iconBgStyle(item.icon) ? '' : 'bg-base-200/70'"
+                :style="iconBgStyle(item.icon)"
               >
                 <img
                   v-if="item.icon"
