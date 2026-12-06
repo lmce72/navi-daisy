@@ -94,6 +94,9 @@ export interface AppSettings {
   showPinned: boolean
   showRecent: boolean
   showFrequent: boolean
+  frequentLimit: number
+  recentLimit: number
+  quickCardPageSize: number
   showClockCalendar: boolean
   floatingIconLabels: boolean
   showAIBar: boolean

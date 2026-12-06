@@ -772,6 +772,45 @@ function handleWallpaperUpload(e: Event) {
               <span>{{ t.pureSearch }}</span>
               <input v-model="settings.pureSearchMode" type="checkbox" class="toggle toggle-secondary toggle-xs" />
             </label>
+
+            <div class="divider my-0.5" />
+
+            <div class="grid grid-cols-2 gap-2 pt-0.5 text-xs">
+              <label class="space-y-1">
+                <span class="block opacity-70 truncate">{{ t.sections.frequentLimit }}</span>
+                <input
+                  v-model.number="settings.frequentLimit"
+                  type="number"
+                  min="0"
+                  max="200"
+                  class="input input-bordered input-xs w-full"
+                />
+              </label>
+              <label class="space-y-1">
+                <span class="block opacity-70 truncate">{{ t.sections.recentLimit }}</span>
+                <input
+                  v-model.number="settings.recentLimit"
+                  type="number"
+                  min="0"
+                  max="200"
+                  class="input input-bordered input-xs w-full"
+                />
+              </label>
+            </div>
+
+            <label class="flex items-center justify-between gap-2 pt-1 text-xs">
+              <span class="opacity-75">{{ t.sections.cardPageSize }}</span>
+              <select
+                v-model.number="settings.quickCardPageSize"
+                class="select select-bordered select-xs w-20"
+              >
+                <option :value="4">4</option>
+                <option :value="6">6</option>
+                <option :value="8">8</option>
+                <option :value="10">10</option>
+                <option :value="12">12</option>
+              </select>
+            </label>
           </div>
         </div>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Clock, Flame, Globe, History, Pin } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { ChevronLeft, ChevronRight, Clock, Flame, Globe, History, Pin } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavItem } from '../types/navigation'
 
@@ -16,6 +16,58 @@ const {
   t,
   recordVisit,
 } = useNavigationStore()
+
+const pageSize = computed(() => Math.max(Number(settings.value.quickCardPageSize) || 6, 1))
+
+const pinnedPage = ref(1)
+const frequentPage = ref(1)
+const recentPage = ref(1)
+
+const pinnedTotalPages = computed(() => Math.max(1, Math.ceil(pinnedItems.value.length / pageSize.value)))
+const pagedPinned = computed(() => {
+  const start = (pinnedPage.value - 1) * pageSize.value
+  return pinnedItems.value.slice(start, start + pageSize.value)
+})
+
+const activeFrequentCount = computed(() =>
+  hasBrowserHistory.value ? historyFrequentDomains.value.length : frequentItems.value.length,
+)
+const frequentTotalPages = computed(() =>
+  Math.max(1, Math.ceil(activeFrequentCount.value / pageSize.value)),
+)
+const pagedHistoryFrequent = computed(() => {
+  const start = (frequentPage.value - 1) * pageSize.value
+  return historyFrequentDomains.value.slice(start, start + pageSize.value)
+})
+const pagedFrequentItems = computed(() => {
+  const start = (frequentPage.value - 1) * pageSize.value
+  return frequentItems.value.slice(start, start + pageSize.value)
+})
+
+const activeRecentCount = computed(() =>
+  hasBrowserHistory.value ? historyRecentDomains.value.length : recentItems.value.length,
+)
+const recentTotalPages = computed(() =>
+  Math.max(1, Math.ceil(activeRecentCount.value / pageSize.value)),
+)
+const pagedHistoryRecent = computed(() => {
+  const start = (recentPage.value - 1) * pageSize.value
+  return historyRecentDomains.value.slice(start, start + pageSize.value)
+})
+const pagedRecentItems = computed(() => {
+  const start = (recentPage.value - 1) * pageSize.value
+  return recentItems.value.slice(start, start + pageSize.value)
+})
+
+watch(pinnedTotalPages, (max) => {
+  if (pinnedPage.value > max) pinnedPage.value = max
+})
+watch(frequentTotalPages, (max) => {
+  if (frequentPage.value > max) frequentPage.value = max
+})
+watch(recentTotalPages, (max) => {
+  if (recentPage.value > max) recentPage.value = max
+})
 
 const enabledCount = computed(
   () =>
@@ -48,16 +100,36 @@ function openUrl(url: string) {
       :class="surfaceClass"
     >
       <div class="card-body p-4">
-        <div class="mb-2 flex items-center justify-between">
+        <div class="mb-2 flex items-center justify-between gap-2">
           <h2 class="flex items-center gap-1.5 text-sm font-semibold">
             <Pin class="h-3.5 w-3.5 text-primary" />
             {{ t.sections.pinned }}
+            <span class="badge badge-ghost badge-xs">{{ pinnedItems.length }}</span>
           </h2>
-          <span class="badge badge-ghost badge-xs">{{ pinnedItems.length }}</span>
+          <div v-if="pinnedTotalPages > 1" class="flex items-center gap-0.5 text-[11px] tabular-nums">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              :disabled="pinnedPage <= 1"
+              @click="pinnedPage--"
+            >
+              <ChevronLeft class="h-3.5 w-3.5" />
+            </button>
+            <span class="px-1 opacity-70">{{ pinnedPage }}/{{ pinnedTotalPages }}</span>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              :disabled="pinnedPage >= pinnedTotalPages"
+              @click="pinnedPage++"
+            >
+              <ChevronRight class="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
-        <div v-if="pinnedItems.length > 0" class="flex flex-wrap gap-1.5">
+
+        <div v-if="pagedPinned.length > 0" class="flex flex-wrap gap-1.5">
           <button
-            v-for="item in pinnedItems"
+            v-for="item in pagedPinned"
             :key="item.id"
             type="button"
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-primary/40 hover:bg-primary/10"
@@ -89,21 +161,41 @@ function openUrl(url: string) {
           <h2 class="flex items-center gap-1.5 text-sm font-semibold">
             <Flame class="h-3.5 w-3.5 text-accent" />
             {{ t.sections.frequent }}
+            <span
+              v-if="hasBrowserHistory"
+              class="badge badge-accent badge-soft badge-xs gap-1"
+              :title="t.sections.fromHistory"
+            >
+              <History class="h-3 w-3" />
+              {{ activeFrequentCount }}
+            </span>
+            <span v-else class="badge badge-ghost badge-xs">{{ activeFrequentCount }}</span>
           </h2>
-          <span
-            v-if="hasBrowserHistory"
-            class="badge badge-accent badge-soft badge-xs gap-1"
-            :title="t.sections.fromHistory"
-          >
-            <History class="h-3 w-3" />
-            History
-          </span>
-          <span v-else class="badge badge-ghost badge-xs">Top {{ frequentItems.length }}</span>
+
+          <div v-if="frequentTotalPages > 1" class="flex items-center gap-0.5 text-[11px] tabular-nums">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              :disabled="frequentPage <= 1"
+              @click="frequentPage--"
+            >
+              <ChevronLeft class="h-3.5 w-3.5" />
+            </button>
+            <span class="px-1 opacity-70">{{ frequentPage }}/{{ frequentTotalPages }}</span>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              :disabled="frequentPage >= frequentTotalPages"
+              @click="frequentPage++"
+            >
+              <ChevronRight class="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div v-if="hasBrowserHistory && historyFrequentDomains.length > 0" class="flex flex-wrap gap-1.5">
+        <div v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0" class="flex flex-wrap gap-1.5">
           <button
-            v-for="entry in historyFrequentDomains"
+            v-for="entry in pagedHistoryFrequent"
             :key="entry.domain"
             type="button"
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-accent/40 hover:bg-accent/10"
@@ -122,9 +214,9 @@ function openUrl(url: string) {
           </button>
         </div>
 
-        <div v-else-if="frequentItems.length > 0" class="flex flex-wrap gap-1.5">
+        <div v-else-if="pagedFrequentItems.length > 0" class="flex flex-wrap gap-1.5">
           <button
-            v-for="item in frequentItems"
+            v-for="item in pagedFrequentItems"
             :key="item.id"
             type="button"
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-accent/40 hover:bg-accent/10"
@@ -158,21 +250,41 @@ function openUrl(url: string) {
           <h2 class="flex items-center gap-1.5 text-sm font-semibold">
             <Clock class="h-3.5 w-3.5 text-secondary" />
             {{ t.sections.recent }}
+            <span
+              v-if="hasBrowserHistory"
+              class="badge badge-secondary badge-soft badge-xs gap-1"
+              :title="t.sections.fromHistory"
+            >
+              <History class="h-3 w-3" />
+              {{ activeRecentCount }}
+            </span>
+            <span v-else class="badge badge-ghost badge-xs">{{ activeRecentCount }}</span>
           </h2>
-          <span
-            v-if="hasBrowserHistory"
-            class="badge badge-secondary badge-soft badge-xs gap-1"
-            :title="t.sections.fromHistory"
-          >
-            <History class="h-3 w-3" />
-            History
-          </span>
-          <span v-else class="badge badge-ghost badge-xs">{{ recentItems.length }}</span>
+
+          <div v-if="recentTotalPages > 1" class="flex items-center gap-0.5 text-[11px] tabular-nums">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              :disabled="recentPage <= 1"
+              @click="recentPage--"
+            >
+              <ChevronLeft class="h-3.5 w-3.5" />
+            </button>
+            <span class="px-1 opacity-70">{{ recentPage }}/{{ recentTotalPages }}</span>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              :disabled="recentPage >= recentTotalPages"
+              @click="recentPage++"
+            >
+              <ChevronRight class="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div v-if="hasBrowserHistory && historyRecentDomains.length > 0" class="flex flex-wrap gap-1.5">
+        <div v-if="hasBrowserHistory && pagedHistoryRecent.length > 0" class="flex flex-wrap gap-1.5">
           <button
-            v-for="entry in historyRecentDomains"
+            v-for="entry in pagedHistoryRecent"
             :key="entry.domain"
             type="button"
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-secondary/40 hover:bg-secondary/10"
@@ -190,9 +302,9 @@ function openUrl(url: string) {
           </button>
         </div>
 
-        <div v-else-if="recentItems.length > 0" class="flex flex-wrap gap-1.5">
+        <div v-else-if="pagedRecentItems.length > 0" class="flex flex-wrap gap-1.5">
           <button
-            v-for="item in recentItems"
+            v-for="item in pagedRecentItems"
             :key="item.id"
             type="button"
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-secondary/40 hover:bg-secondary/10"

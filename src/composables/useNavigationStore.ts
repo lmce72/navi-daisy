@@ -721,27 +721,33 @@ export function useNavigationStore() {
     ),
   )
 
-  const recentItems = computed(() =>
-    [...items.value]
+  const recentItems = computed(() => {
+    const list = [...items.value]
       .filter((item) => item.lastVisitedAt !== null)
       .sort((a, b) => (b.lastVisitedAt ?? 0) - (a.lastVisitedAt ?? 0))
-      .slice(0, 6),
-  )
+    const limit = Number(settings.value.recentLimit) || 0
+    return limit > 0 ? list.slice(0, limit) : list
+  })
 
-  const frequentItems = computed(() =>
-    [...items.value]
+  const frequentItems = computed(() => {
+    const list = [...items.value]
       .filter((item) => item.clicks > 0)
       .sort((a, b) => b.clicks - a.clicks)
-      .slice(0, 6),
-  )
+    const limit = Number(settings.value.frequentLimit) || 0
+    return limit > 0 ? list.slice(0, limit) : list
+  })
 
-  const historyRecentDomains = computed(() =>
-    [...historyDomains.value].sort((a, b) => b.lastVisitedAt - a.lastVisitedAt).slice(0, 8),
-  )
+  const historyRecentDomains = computed(() => {
+    const list = [...historyDomains.value].sort((a, b) => b.lastVisitedAt - a.lastVisitedAt)
+    const limit = Number(settings.value.recentLimit) || 0
+    return limit > 0 ? list.slice(0, limit) : list
+  })
 
-  const historyFrequentDomains = computed(() =>
-    [...historyDomains.value].sort((a, b) => b.visits - a.visits).slice(0, 8),
-  )
+  const historyFrequentDomains = computed(() => {
+    const list = [...historyDomains.value].sort((a, b) => b.visits - a.visits)
+    const limit = Number(settings.value.frequentLimit) || 0
+    return limit > 0 ? list.slice(0, limit) : list
+  })
 
   function itemsForCategory(categoryId: string): NavItem[] {
     const q = searchQuery.value.trim()
