@@ -15,6 +15,7 @@ import {
   Sun,
   Table2,
   Upload,
+  Wrench,
 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
@@ -25,6 +26,7 @@ const emit = defineEmits<{
   (e: 'open-add-site'): void
   (e: 'open-add-category'): void
   (e: 'open-batch-import'): void
+  (e: 'open-tools'): void
   (e: 'open-settings'): void
   (e: 'open-startup'): void
 }>()
@@ -172,6 +174,14 @@ const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
         >
           <Upload class="h-4 w-4" />
         </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm btn-square"
+          :title="t.tools.button"
+          @click="emit('open-tools')"
+        >
+          <Wrench class="h-4 w-4" />
+        </button>
       </div>
 
       <!-- Mobile Collapsed Action Menu -->
@@ -196,6 +206,11 @@ const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
           <li>
             <button type="button" @click="emit('open-batch-import')">
               <Upload class="h-4 w-4" /> {{ t.batchImport }}
+            </button>
+          </li>
+          <li>
+            <button type="button" @click="emit('open-tools')">
+              <Wrench class="h-4 w-4" /> {{ t.tools.button }}
             </button>
           </li>
           <div class="divider my-1" />

@@ -73,3 +73,14 @@ export interface UndoSnapshot {
   categories: NavCategory[]
   items: NavItem[]
 }
+
+export type SyncProvider = 'rest' | 'webdav'
+
+export interface CloudSyncConfig {
+  provider: SyncProvider
+  endpoint: string
+  username: string
+  password: string
+  token: string
+  lastSyncedAt: string | null
+}

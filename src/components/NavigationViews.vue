@@ -2,6 +2,7 @@
 import {
   ArrowDownAZ,
   ArrowUpDown,
+  Check,
   ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -14,8 +15,9 @@ import {
   Pin,
   Plus,
   Trash2,
+  X,
 } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavCategory, NavItem, SortMode } from '../types/navigation'
 
@@ -32,6 +34,7 @@ const {
   itemsForCategory,
   recordVisit,
   togglePin,
+  updateItem,
   deleteItem,
   reorderItem,
   toggleCategoryCollapse,
@@ -41,6 +44,34 @@ const {
 
 const draggedItemId = ref<string | null>(null)
 const dragOverItemId = ref<string | null>(null)
+
+const inlineEditId = ref<string | null>(null)
+const inlineDraft = reactive({
+  title: '',
+  url: '',
+  description: '',
+})
+
+function startInlineEdit(item: NavItem) {
+  inlineEditId.value = item.id
+  inlineDraft.title = item.title
+  inlineDraft.url = item.url
+  inlineDraft.description = item.description
+}
+
+function saveInlineEdit(item: NavItem) {
+  if (!inlineDraft.url.trim()) return
+  updateItem(item.id, {
+    title: inlineDraft.title.trim() || item.title,
+    url: inlineDraft.url.trim(),
+    description: inlineDraft.description.trim(),
+  })
+  inlineEditId.value = null
+}
+
+function cancelInlineEdit() {
+  inlineEditId.value = null
+}
 
 const sortOptions: Array<{ id: SortMode; icon: typeof ArrowUpDown }> = [
   { id: 'manual', icon: GripVertical },
@@ -486,19 +517,29 @@ function hostOf(url: string): string {
                     <tr
                       v-for="item in itemsForCategory(cat.id)"
                       :key="item.id"
-                      :draggable="settings.sortMode === 'manual'"
+                      :draggable="settings.sortMode === 'manual' && inlineEditId !== item.id"
                       class="hover:bg-base-200/50 transition-colors"
                       :class="{ 'bg-primary/10': dragOverItemId === item.id }"
                       @dragstart="onDragStart(item, $event)"
                       @dragover="onDragOver(item, $event)"
                       @drop="onDrop(item, $event)"
                       @dragend="onDragEnd"
+                      @dblclick="startInlineEdit(item)"
                     >
-                      <td v-if="settings.sortMode === 'manual'" class="cursor-grab opacity-55">
+                      <td v-if="settings.sortMode === 'manual'" class="cursor-grab opacity-55 align-middle">
                         <GripVertical class="h-4 w-4" />
                       </td>
-                      <td>
-                        <div class="flex items-center gap-2.5">
+                      <td class="align-middle">
+                        <div v-if="inlineEditId === item.id" class="mui-field">
+                          <input
+                            v-model="inlineDraft.title"
+                            type="text"
+                            class="input input-bordered input-xs w-full min-w-28"
+                            @keydown.enter="saveInlineEdit(item)"
+                            @keydown.esc="cancelInlineEdit"
+                          />
+                        </div>
+                        <div v-else class="flex items-center gap-2.5">
                           <img
                             v-if="item.icon"
                             :src="item.icon"
@@ -511,24 +552,62 @@ function hostOf(url: string): string {
                         </div>
                       </td>
                       <td
-                        class="max-w-44 truncate text-xs opacity-70"
+                        class="max-w-48 align-middle text-xs opacity-70"
                         :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
                       >
-                        {{ hostOf(item.url) }}
+                        <div v-if="inlineEditId === item.id" class="mui-field">
+                          <input
+                            v-model="inlineDraft.url"
+                            type="text"
+                            class="input input-bordered input-xs w-full min-w-36"
+                            @keydown.enter="saveInlineEdit(item)"
+                            @keydown.esc="cancelInlineEdit"
+                          />
+                        </div>
+                        <span v-else class="block truncate">{{ hostOf(item.url) }}</span>
                       </td>
                       <td
-                        class="max-w-64 truncate text-xs opacity-75"
+                        class="max-w-64 align-middle text-xs opacity-75"
                         :class="{ 'hidden md:table-cell': settings.mobileListMode === 'compact' }"
                       >
-                        {{ item.description || '—' }}
+                        <div v-if="inlineEditId === item.id" class="mui-field">
+                          <input
+                            v-model="inlineDraft.description"
+                            type="text"
+                            class="input input-bordered input-xs w-full min-w-40"
+                            @keydown.enter="saveInlineEdit(item)"
+                            @keydown.esc="cancelInlineEdit"
+                          />
+                        </div>
+                        <span v-else class="block truncate">{{ item.description || '—' }}</span>
                       </td>
                       <td
+                        class="align-middle"
                         :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
                       >
                         <span class="badge badge-ghost badge-xs">{{ item.clicks }}</span>
                       </td>
-                      <td>
-                        <div class="flex items-center gap-1">
+                      <td class="align-middle">
+                        <div v-if="inlineEditId === item.id" class="flex items-center gap-1">
+                          <button
+                            type="button"
+                            class="btn btn-success btn-xs gap-1"
+                            :title="t.inlineEdit.saveRow"
+                            @click="saveInlineEdit(item)"
+                          >
+                            <Check class="h-3.5 w-3.5" />
+                            <span>{{ t.form.save }}</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-xs btn-square"
+                            :title="t.inlineEdit.cancelRow"
+                            @click="cancelInlineEdit"
+                          >
+                            <X class="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div v-else class="flex items-center gap-1">
                           <button
                             type="button"
                             class="btn btn-primary btn-xs gap-1"
@@ -548,7 +627,8 @@ function hostOf(url: string): string {
                           <button
                             type="button"
                             class="btn btn-ghost btn-xs btn-square"
-                            @click="emit('edit-site', item)"
+                            :title="t.inlineEdit.toggle"
+                            @click="startInlineEdit(item)"
                           >
                             <Pencil class="h-3.5 w-3.5" />
                           </button>

@@ -253,6 +253,44 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
       </button>
     </div>
 
+    <!-- Simultaneous Multi-Engine Search Results Strip (up to 5 engines) -->
+    <div
+      v-if="searchQuery.trim()"
+      class="mt-4 rounded-2xl border border-base-content/10 p-3 shadow-sm"
+      :class="settings.ambientScene !== 'none' ? 'glass-card' : 'bg-base-100'"
+    >
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <span class="text-xs font-semibold opacity-70">
+          {{ t.multiSearch.title }} ({{ enabledSearchEngines.length }})
+        </span>
+        <button
+          type="button"
+          class="btn btn-xs btn-primary btn-soft gap-1"
+          @click="runAllEngines"
+        >
+          <ExternalLink class="h-3 w-3" />
+          {{ t.multiSearch.openAll }}
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+        <button
+          v-for="engine in enabledSearchEngines"
+          :key="engine.id"
+          type="button"
+          class="flex flex-col items-start rounded-xl border border-base-content/10 bg-base-200/55 p-2.5 text-left transition-all hover:border-primary/45 hover:bg-primary/10"
+          @click="runSearch(engine)"
+        >
+          <div class="flex w-full items-center justify-between gap-1">
+            <span class="text-xs font-semibold truncate">{{ engine.name }}</span>
+            <ArrowUpRight class="h-3.5 w-3.5 shrink-0 opacity-60" />
+          </div>
+          <span class="mt-1 w-full truncate text-[11px] opacity-65">
+            “{{ searchQuery.trim() }}”
+          </span>
+        </button>
+      </div>
+    </div>
+
     <!-- Exit Pure Search Button -->
     <div v-if="settings.pureSearchMode" class="mt-8 text-center">
       <button

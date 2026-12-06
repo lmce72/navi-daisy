@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import { Download, FileJson, FileSpreadsheet, Upload, X } from 'lucide-vue-next'
+import {
+  Cloud,
+  CloudDownload,
+  CloudUpload,
+  Code2,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  FileUp,
+  Play,
+  Upload,
+  X,
+} from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavigationConfigExport } from '../types/navigation'
@@ -14,18 +26,30 @@ const emit = defineEmits<{
 
 const {
   sortedCategories,
+  cloudSync,
   t,
   batchAddItems,
   exportConfig,
   importConfig,
+  pushToCloud,
+  pullFromCloud,
   pushToast,
 } = useNavigationStore()
 
-const activeTab = ref<'batch' | 'json'>('batch')
+const activeTab = ref<'batch' | 'js' | 'json' | 'cloud'>('batch')
 const targetCategoryId = ref('')
 const rawText = ref('')
 const includeDesc = ref(true)
 const includeIcon = ref(true)
+
+const jsCode = ref(`// Return an array of { title, url, description?, icon? }
+const sites = [
+  ['TypeScript Docs', 'https://www.typescriptlang.org/docs/', 'Official TS Handbook'],
+  ['Can I Use', 'https://caniuse.com', 'Browser support tables'],
+]
+return sites.map(([title, url, description]) => ({ title, url, description }))`)
+const jsPreview = ref<Array<{ title: string; url: string; description: string; icon?: string }>>([])
+const syncing = ref(false)
 
 watch(
   () => props.open,
@@ -40,10 +64,33 @@ interface ParsedRow {
   title: string
   url: string
   description: string
+  icon?: string
+}
+
+function parseBookmarksHtml(html: string): ParsedRow[] {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const anchors = Array.from(doc.querySelectorAll('a[href]'))
+  const out: ParsedRow[] = []
+  for (const a of anchors) {
+    const href = a.getAttribute('href')?.trim() || ''
+    if (!/^https?:\/\//i.test(href)) continue
+    const title = a.textContent?.trim() || href
+    const icon = a.getAttribute('icon') || undefined
+    out.push({ title, url: href, description: '', icon })
+  }
+  return out
 }
 
 const parsedRows = computed<ParsedRow[]>(() => {
-  const lines = rawText.value
+  const trimmed = rawText.value.trim()
+  if (!trimmed) return []
+
+  // Detect Browser Bookmarks HTML
+  if (/<a\s+[^>]*href=/i.test(trimmed)) {
+    return parseBookmarksHtml(trimmed)
+  }
+
+  const lines = trimmed
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean)
@@ -96,6 +143,16 @@ const parsedRows = computed<ParsedRow[]>(() => {
   return results
 })
 
+function handleBatchFileUpload(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    rawText.value = String(reader.result || '')
+  }
+  reader.readAsText(file)
+}
+
 function submitBatch() {
   if (!targetCategoryId.value || parsedRows.value.length === 0) return
   batchAddItems(targetCategoryId.value, parsedRows.value, {
@@ -103,6 +160,38 @@ function submitBatch() {
     includeIcon: includeIcon.value,
   })
   rawText.value = ''
+  emit('close')
+}
+
+function runJsPlugin() {
+  try {
+    // User-supplied local JS importer script
+    const runner = new Function(jsCode.value)
+    const output = runner()
+    if (!Array.isArray(output)) {
+      throw new Error('Must return an array')
+    }
+    jsPreview.value = output
+      .filter((x) => x && typeof x.url === 'string')
+      .map((x) => ({
+        title: String(x.title || x.url),
+        url: String(x.url),
+        description: String(x.description || ''),
+        icon: typeof x.icon === 'string' ? x.icon : undefined,
+      }))
+  } catch {
+    jsPreview.value = []
+    pushToast(t.value.toast.jsPluginError, 'error')
+  }
+}
+
+function submitJsPlugin() {
+  if (!targetCategoryId.value || jsPreview.value.length === 0) return
+  batchAddItems(targetCategoryId.value, jsPreview.value, {
+    includeDesc: includeDesc.value,
+    includeIcon: includeIcon.value,
+  })
+  jsPreview.value = []
   emit('close')
 }
 
@@ -162,6 +251,18 @@ function handleFileImport(e: Event) {
   }
   reader.readAsText(file)
 }
+
+async function handleCloudPush() {
+  syncing.value = true
+  await pushToCloud()
+  syncing.value = false
+}
+
+async function handleCloudPull() {
+  syncing.value = true
+  await pullFromCloud()
+  syncing.value = false
+}
 </script>
 
 <template>
@@ -175,11 +276,11 @@ function handleFileImport(e: Event) {
       </div>
 
       <!-- DaisyUI Tabs -->
-      <div role="tablist" class="tabs tabs-box mb-4">
+      <div role="tablist" class="tabs tabs-box mb-4 flex-wrap">
         <button
           type="button"
           role="tab"
-          class="tab gap-1.5"
+          class="tab gap-1.5 text-xs sm:text-sm"
           :class="{ 'tab-active': activeTab === 'batch' }"
           @click="activeTab = 'batch'"
         >
@@ -189,27 +290,60 @@ function handleFileImport(e: Event) {
         <button
           type="button"
           role="tab"
-          class="tab gap-1.5"
+          class="tab gap-1.5 text-xs sm:text-sm"
+          :class="{ 'tab-active': activeTab === 'js' }"
+          @click="activeTab = 'js'"
+        >
+          <Code2 class="h-4 w-4" />
+          {{ t.sync.tabJsPlugin }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab gap-1.5 text-xs sm:text-sm"
           :class="{ 'tab-active': activeTab === 'json' }"
           @click="activeTab = 'json'"
         >
           <FileJson class="h-4 w-4" />
           {{ t.importExport.tabJson }}
         </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab gap-1.5 text-xs sm:text-sm"
+          :class="{ 'tab-active': activeTab === 'cloud' }"
+          @click="activeTab = 'cloud'"
+        >
+          <Cloud class="h-4 w-4" />
+          {{ t.sync.tabCloud }}
+        </button>
       </div>
 
-      <!-- Smart Batch Import Tab -->
+      <!-- 1. Smart Batch Import Tab (Markdown / CSV / TSV / Browser HTML Bookmarks) -->
       <div v-if="activeTab === 'batch'" class="space-y-4">
         <p class="text-xs opacity-70">{{ t.importExport.batchHint }}</p>
 
-        <label class="floating-label mui-field block">
-          <span>{{ t.importExport.targetCategory }}</span>
-          <select v-model="targetCategoryId" class="select select-bordered w-full">
-            <option v-for="cat in sortedCategories" :key="cat.id" :value="cat.id">
-              {{ cat.icon }} {{ cat.name }}
-            </option>
-          </select>
-        </label>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label class="floating-label mui-field block">
+            <span>{{ t.importExport.targetCategory }}</span>
+            <select v-model="targetCategoryId" class="select select-bordered w-full">
+              <option v-for="cat in sortedCategories" :key="cat.id" :value="cat.id">
+                {{ cat.icon }} {{ cat.name }}
+              </option>
+            </select>
+          </label>
+
+          <label class="btn btn-outline btn-sm h-10 gap-2 font-normal">
+            <FileUp class="h-4 w-4" />
+            <span class="truncate text-xs">{{ t.sync.uploadFile }}</span>
+            <input
+              type="file"
+              accept=".md,.csv,.tsv,.txt,.html,.htm"
+              class="hidden"
+              @change="handleBatchFileUpload"
+            />
+          </label>
+        </div>
 
         <textarea
           v-model="rawText"
@@ -248,8 +382,62 @@ function handleFileImport(e: Event) {
         </div>
       </div>
 
-      <!-- JSON Import / Export Tab -->
-      <div v-else class="space-y-4">
+      <!-- 2. JavaScript Plugin Importer Tab -->
+      <div v-else-if="activeTab === 'js'" class="space-y-4">
+        <p class="text-xs opacity-70">{{ t.sync.jsHint }}</p>
+
+        <label class="floating-label mui-field block">
+          <span>{{ t.importExport.targetCategory }}</span>
+          <select v-model="targetCategoryId" class="select select-bordered w-full">
+            <option v-for="cat in sortedCategories" :key="cat.id" :value="cat.id">
+              {{ cat.icon }} {{ cat.name }}
+            </option>
+          </select>
+        </label>
+
+        <textarea
+          v-model="jsCode"
+          rows="7"
+          class="textarea textarea-bordered w-full font-mono text-xs leading-relaxed"
+        />
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" class="btn btn-secondary btn-sm gap-1.5" @click="runJsPlugin">
+            <Play class="h-3.5 w-3.5" />
+            {{ t.sync.jsRun }}
+          </button>
+          <span class="badge badge-primary badge-soft badge-sm">
+            {{ t.importExport.parsedCount }} {{ jsPreview.length }} {{ t.importExport.itemsUnit }}
+          </span>
+        </div>
+
+        <div
+          v-if="jsPreview.length > 0"
+          class="max-h-32 overflow-y-auto rounded-xl border border-base-content/10 bg-base-200/40 p-2 text-xs space-y-1"
+        >
+          <div v-for="(row, idx) in jsPreview" :key="idx" class="flex items-center justify-between gap-2">
+            <span class="font-medium truncate">{{ row.title }}</span>
+            <span class="opacity-60 truncate">{{ row.url }}</span>
+          </div>
+        </div>
+
+        <div class="modal-action">
+          <button type="button" class="btn btn-ghost btn-sm" @click="emit('close')">
+            {{ t.form.cancel }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            :disabled="jsPreview.length === 0"
+            @click="submitJsPlugin"
+          >
+            {{ t.importExport.parseAndAdd }} ({{ jsPreview.length }})
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. JSON Import / Export Tab -->
+      <div v-else-if="activeTab === 'json'" class="space-y-4">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button type="button" class="btn btn-primary btn-outline gap-2" @click="handleExport">
             <Download class="h-4 w-4" />
@@ -274,6 +462,76 @@ function handleFileImport(e: Event) {
           <span class="text-sm font-medium">{{ t.importExport.importJson }}</span>
           <input type="file" accept=".json,application/json" class="hidden" @change="handleFileImport" />
         </label>
+      </div>
+
+      <!-- 4. Online Cloud Sync Tab (Self-hosted REST / WebDAV) -->
+      <div v-else class="space-y-4">
+        <label class="floating-label mui-field block">
+          <span>{{ t.sync.provider }}</span>
+          <select v-model="cloudSync.provider" class="select select-bordered w-full">
+            <option value="rest">{{ t.sync.rest }}</option>
+            <option value="webdav">{{ t.sync.webdav }}</option>
+          </select>
+        </label>
+
+        <label class="floating-label mui-field block">
+          <span>{{ t.sync.endpoint }}</span>
+          <input
+            v-model="cloudSync.endpoint"
+            type="url"
+            class="input input-bordered w-full"
+            placeholder="https://your-server.example.com/dav/navi-daisy.json"
+          />
+        </label>
+
+        <label v-if="cloudSync.provider === 'rest'" class="floating-label mui-field block">
+          <span>{{ t.sync.token }}</span>
+          <input
+            v-model="cloudSync.token"
+            type="password"
+            class="input input-bordered w-full"
+            placeholder="eyJhbGciOi..."
+          />
+        </label>
+
+        <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label class="floating-label mui-field block">
+            <span>{{ t.sync.username }}</span>
+            <input v-model="cloudSync.username" type="text" class="input input-bordered w-full" />
+          </label>
+          <label class="floating-label mui-field block">
+            <span>{{ t.sync.password }}</span>
+            <input v-model="cloudSync.password" type="password" class="input input-bordered w-full" />
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between rounded-xl bg-base-200/60 px-3.5 py-2 text-xs">
+          <span class="opacity-70">{{ t.sync.lastSync }}:</span>
+          <span class="font-mono">
+            {{ cloudSync.lastSyncedAt ? new Date(cloudSync.lastSyncedAt).toLocaleString() : t.sync.never }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <button
+            type="button"
+            class="btn btn-primary gap-2"
+            :disabled="!cloudSync.endpoint.trim() || syncing"
+            @click="handleCloudPush"
+          >
+            <CloudUpload class="h-4 w-4" />
+            {{ t.sync.push }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary btn-outline gap-2"
+            :disabled="!cloudSync.endpoint.trim() || syncing"
+            @click="handleCloudPull"
+          >
+            <CloudDownload class="h-4 w-4" />
+            {{ t.sync.pull }}
+          </button>
+        </div>
       </div>
     </div>
     <form method="dialog" class="modal-backdrop" @click="emit('close')">

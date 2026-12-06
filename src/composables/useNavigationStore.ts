@@ -10,6 +10,7 @@ import { MESSAGES } from '../i18n/messages'
 import type {
   AmbientScene,
   AppSettings,
+  CloudSyncConfig,
   NavCategory,
   NavItem,
   NavigationConfigExport,
@@ -25,6 +26,7 @@ const STORAGE_KEYS = {
   items: 'navi_daisy_items_v1',
   engines: 'navi_daisy_engines_v1',
   settings: 'navi_daisy_settings_v1',
+  cloudSync: 'navi_daisy_cloud_sync_v1',
 }
 
 function loadJSON<T>(key: string, fallback: T): T {
@@ -48,6 +50,16 @@ const settings = ref<AppSettings>({
   ...DEFAULT_SETTINGS,
   ...loadJSON<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
 })
+const cloudSync = ref<CloudSyncConfig>(
+  loadJSON<CloudSyncConfig>(STORAGE_KEYS.cloudSync, {
+    provider: 'rest',
+    endpoint: '',
+    username: '',
+    password: '',
+    token: '',
+    lastSyncedAt: null,
+  }),
+)
 
 const searchQuery = ref('')
 const toasts = ref<ToastNotice[]>([])
@@ -80,6 +92,9 @@ watch(searchEngines, (val) => localStorage.setItem(STORAGE_KEYS.engines, JSON.st
   deep: true,
 })
 watch(settings, (val) => localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(val)), {
+  deep: true,
+})
+watch(cloudSync, (val) => localStorage.setItem(STORAGE_KEYS.cloudSync, JSON.stringify(val)), {
   deep: true,
 })
 
@@ -344,7 +359,7 @@ export function useNavigationStore() {
 
   function batchAddItems(
     categoryId: string,
-    parsed: Array<{ title: string; url: string; description: string }>,
+    parsed: Array<{ title: string; url: string; description: string; icon?: string }>,
     options: { includeDesc: boolean; includeIcon: boolean },
   ) {
     if (parsed.length === 0) return
@@ -359,7 +374,7 @@ export function useNavigationStore() {
         title: entry.title.trim() || url,
         url,
         description: options.includeDesc ? entry.description.trim() : '',
-        icon: options.includeIcon ? faviconForUrl(url) : '',
+        icon: options.includeIcon ? entry.icon?.trim() || faviconForUrl(url) : '',
         tags: [],
         pinned: false,
         clicks: 0,
@@ -368,6 +383,60 @@ export function useNavigationStore() {
       })
     }
     pushToast(`${t.value.toast.batchAdded} (${parsed.length})`, 'success', true)
+  }
+
+  function buildSyncHeaders(): HeadersInit {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    }
+    if (cloudSync.value.provider === 'webdav' && cloudSync.value.username) {
+      const creds = btoa(
+        unescape(encodeURIComponent(`${cloudSync.value.username}:${cloudSync.value.password}`)),
+      )
+      headers.Authorization = `Basic ${creds}`
+    } else if (cloudSync.value.provider === 'rest' && cloudSync.value.token.trim()) {
+      headers.Authorization = `Bearer ${cloudSync.value.token.trim()}`
+    }
+    return headers
+  }
+
+  async function pushToCloud(): Promise<boolean> {
+    const url = cloudSync.value.endpoint.trim()
+    if (!url) return false
+    try {
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: buildSyncHeaders(),
+        body: JSON.stringify(exportConfig(), null, 2),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      cloudSync.value.lastSyncedAt = new Date().toISOString()
+      pushToast(t.value.toast.syncPushed, 'success')
+      return true
+    } catch {
+      pushToast(t.value.toast.syncFailed, 'error')
+      return false
+    }
+  }
+
+  async function pullFromCloud(): Promise<boolean> {
+    const url = cloudSync.value.endpoint.trim()
+    if (!url) return false
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: buildSyncHeaders(),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = (await res.json()) as NavigationConfigExport
+      importConfig(data)
+      cloudSync.value.lastSyncedAt = new Date().toISOString()
+      pushToast(t.value.toast.syncPulled, 'success', true)
+      return true
+    } catch {
+      pushToast(t.value.toast.syncFailed, 'error')
+      return false
+    }
   }
 
   function exportConfig(): NavigationConfigExport {
@@ -452,6 +521,7 @@ export function useNavigationStore() {
     searchEngines,
     enabledSearchEngines,
     settings,
+    cloudSync,
     searchQuery,
     toasts,
     undoStack,
@@ -476,6 +546,8 @@ export function useNavigationStore() {
     batchAddItems,
     exportConfig,
     importConfig,
+    pushToCloud,
+    pullFromCloud,
     toggleSearchEngine,
     addSearchEngine,
     removeSearchEngine,

@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { defineAsyncComponent, ref } from 'vue'
 import AmbientBackground from './components/AmbientBackground.vue'
-import BatchImportModal from './components/BatchImportModal.vue'
-import CategoryModal from './components/CategoryModal.vue'
 import NavigationViews from './components/NavigationViews.vue'
 import QuickSections from './components/QuickSections.vue'
 import SearchHub from './components/SearchHub.vue'
-import SettingsDrawer from './components/SettingsDrawer.vue'
-import SiteModal from './components/SiteModal.vue'
-import StartupOverlay from './components/StartupOverlay.vue'
 import TopNavbar from './components/TopNavbar.vue'
 import UndoToast from './components/UndoToast.vue'
 import { useNavigationStore } from './composables/useNavigationStore'
 import type { NavCategory, NavItem } from './types/navigation'
+
+// Lazy-loaded modules (startup layer: load heavy modals/tools on demand)
+const SiteModal = defineAsyncComponent(() => import('./components/SiteModal.vue'))
+const CategoryModal = defineAsyncComponent(() => import('./components/CategoryModal.vue'))
+const BatchImportModal = defineAsyncComponent(() => import('./components/BatchImportModal.vue'))
+const SettingsDrawer = defineAsyncComponent(() => import('./components/SettingsDrawer.vue'))
+const StartupOverlay = defineAsyncComponent(() => import('./components/StartupOverlay.vue'))
+const ToolsWorkbench = defineAsyncComponent(() => import('./components/ToolsWorkbench.vue'))
 
 const { settings, showStartupModal } = useNavigationStore()
 
@@ -24,6 +27,7 @@ const categoryModalOpen = ref(false)
 const editingCategory = ref<NavCategory | null>(null)
 
 const batchModalOpen = ref(false)
+const toolsOpen = ref(false)
 const settingsOpen = ref(false)
 
 function openAddSite(categoryId?: string) {
@@ -59,6 +63,7 @@ function openEditCategory(cat: NavCategory) {
       @open-add-site="openAddSite()"
       @open-add-category="openAddCategory"
       @open-batch-import="batchModalOpen = true"
+      @open-tools="toolsOpen = true"
       @open-settings="settingsOpen = true"
       @open-startup="showStartupModal = true"
     />
@@ -84,8 +89,9 @@ function openEditCategory(cat: NavCategory) {
       Navi Daisy · Built with Vite + Vue 3 + Tailwind CSS + daisyUI
     </footer>
 
-    <!-- Modals & Right Settings Drawer -->
+    <!-- Lazy-Loaded Modals, Workbench & Right Settings Drawer -->
     <SiteModal
+      v-if="siteModalOpen"
       :open="siteModalOpen"
       :editing-item="editingItem"
       :default-category-id="defaultCategoryId"
@@ -93,20 +99,36 @@ function openEditCategory(cat: NavCategory) {
     />
 
     <CategoryModal
+      v-if="categoryModalOpen"
       :open="categoryModalOpen"
       :editing-category="editingCategory"
       @close="categoryModalOpen = false"
     />
 
-    <BatchImportModal :open="batchModalOpen" @close="batchModalOpen = false" />
+    <BatchImportModal
+      v-if="batchModalOpen"
+      :open="batchModalOpen"
+      @close="batchModalOpen = false"
+    />
+
+    <ToolsWorkbench
+      v-if="toolsOpen"
+      :open="toolsOpen"
+      @close="toolsOpen = false"
+    />
 
     <SettingsDrawer
+      v-if="settingsOpen"
       :open="settingsOpen"
       @close="settingsOpen = false"
       @open-startup="showStartupModal = true"
     />
 
-    <StartupOverlay :open="showStartupModal" @close="showStartupModal = false" />
+    <StartupOverlay
+      v-if="showStartupModal"
+      :open="showStartupModal"
+      @close="showStartupModal = false"
+    />
 
     <!-- Theme-adaptive Undo Toast -->
     <UndoToast />
