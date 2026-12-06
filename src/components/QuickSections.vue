@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, Clock, Flame, Globe, History, Pin, SlidersHorizontal } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavItem } from '../types/navigation'
 import { parseIconSpec } from '../utils/iconStyle'
@@ -23,52 +23,149 @@ const {
   recordVisit,
 } = useNavigationStore()
 
-const pageSize = computed(() => Math.max(Number(settings.value.quickCardPageSize) || 6, 1))
+const frequentBodyRef = ref<HTMLElement | null>(null)
+const recentBodyRef = ref<HTMLElement | null>(null)
+const autoFrequentPageSize = ref(6)
+const autoRecentPageSize = ref(6)
+
+function computeThreeRowCapacity(el: HTMLElement | null, withVisits: boolean): number {
+  if (!el || typeof window === 'undefined') return 6
+  const width = el.clientWidth
+  if (width <= 0) return 6
+
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  if (settings.value.showSiteUrl) {
+    // Matches .quick-items-grid: minmax(9.5rem, 1fr), gap 0.45rem
+    const minCell = 9.5 * rootPx
+    const gap = 0.45 * rootPx
+    const cols = Math.max(1, Math.floor((width + gap) / (minCell + gap)))
+    return cols * 3
+  }
+
+  // Icon-only or icon + visit count mode (flex-wrap, gap-1.5 = 0.375rem)
+  const gap = 0.375 * rootPx
+  const firstBtn = el.querySelector('button') as HTMLElement | null
+  let itemWidth = firstBtn && firstBtn.offsetWidth > 0 ? firstBtn.offsetWidth : 0
+  if (itemWidth <= 0) {
+    itemWidth = withVisits ? 3.8 * rootPx : 2.15 * rootPx
+  }
+  const cols = Math.max(1, Math.floor((width + gap) / (itemWidth + gap)))
+  return Math.max(3, cols * 3)
+}
+
+function recalcAutoCapacities() {
+  autoFrequentPageSize.value = computeThreeRowCapacity(
+    frequentBodyRef.value,
+    Boolean(settings.value.showClickCounts),
+  )
+  autoRecentPageSize.value = computeThreeRowCapacity(recentBodyRef.value, false)
+}
+
+let resizeObserver: ResizeObserver | null = null
+
+onMounted(() => {
+  nextTick(recalcAutoCapacities)
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      recalcAutoCapacities()
+    })
+    if (frequentBodyRef.value) resizeObserver.observe(frequentBodyRef.value)
+    if (recentBodyRef.value) resizeObserver.observe(recentBodyRef.value)
+  }
+  window.addEventListener('resize', recalcAutoCapacities, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  window.removeEventListener('resize', recalcAutoCapacities)
+})
+
+watch(
+  () => [
+    settings.value.showSiteUrl,
+    settings.value.showClickCounts,
+    settings.value.uiScale,
+    settings.value.fontSize,
+    settings.value.showPinned,
+    settings.value.showFrequent,
+    settings.value.showRecent,
+  ],
+  () => {
+    nextTick(() => {
+      if (resizeObserver) {
+        resizeObserver.disconnect()
+        if (frequentBodyRef.value) resizeObserver.observe(frequentBodyRef.value)
+        if (recentBodyRef.value) resizeObserver.observe(recentBodyRef.value)
+      }
+      recalcAutoCapacities()
+    })
+  },
+)
+
+const isManualPageSize = computed(() => Number(settings.value.quickCardPageSize) > 0)
+const pinnedPageSize = computed(() =>
+  isManualPageSize.value ? Math.max(1, Number(settings.value.quickCardPageSize)) : 6,
+)
+const frequentPageSize = computed(() =>
+  isManualPageSize.value
+    ? Math.max(1, Number(settings.value.quickCardPageSize))
+    : autoFrequentPageSize.value,
+)
+const recentPageSize = computed(() =>
+  isManualPageSize.value
+    ? Math.max(1, Number(settings.value.quickCardPageSize))
+    : autoRecentPageSize.value,
+)
 
 const pinnedPage = ref(1)
 const frequentPage = ref(1)
 const recentPage = ref(1)
 const openCardSettings = ref<'frequent' | 'recent' | null>(null)
 
-function adjustPageSize(delta: number) {
-  const next = Math.min(24, Math.max(2, (Number(settings.value.quickCardPageSize) || 8) + delta))
+function adjustPageSize(delta: number, currentEffective: number) {
+  const next = Math.min(60, Math.max(1, currentEffective + delta))
   settings.value.quickCardPageSize = next
 }
 
-const pinnedTotalPages = computed(() => Math.max(1, Math.ceil(pinnedItems.value.length / pageSize.value)))
+function resetAutoPageSize() {
+  settings.value.quickCardPageSize = 0
+  nextTick(recalcAutoCapacities)
+}
+
+const pinnedTotalPages = computed(() => Math.max(1, Math.ceil(pinnedItems.value.length / pinnedPageSize.value)))
 const pagedPinned = computed(() => {
-  const start = (pinnedPage.value - 1) * pageSize.value
-  return pinnedItems.value.slice(start, start + pageSize.value)
+  const start = (pinnedPage.value - 1) * pinnedPageSize.value
+  return pinnedItems.value.slice(start, start + pinnedPageSize.value)
 })
 
 const activeFrequentCount = computed(() =>
   hasBrowserHistory.value ? historyFrequentDomains.value.length : frequentItems.value.length,
 )
 const frequentTotalPages = computed(() =>
-  Math.max(1, Math.ceil(activeFrequentCount.value / pageSize.value)),
+  Math.max(1, Math.ceil(activeFrequentCount.value / frequentPageSize.value)),
 )
 const pagedHistoryFrequent = computed(() => {
-  const start = (frequentPage.value - 1) * pageSize.value
-  return historyFrequentDomains.value.slice(start, start + pageSize.value)
+  const start = (frequentPage.value - 1) * frequentPageSize.value
+  return historyFrequentDomains.value.slice(start, start + frequentPageSize.value)
 })
 const pagedFrequentItems = computed(() => {
-  const start = (frequentPage.value - 1) * pageSize.value
-  return frequentItems.value.slice(start, start + pageSize.value)
+  const start = (frequentPage.value - 1) * frequentPageSize.value
+  return frequentItems.value.slice(start, start + frequentPageSize.value)
 })
 
 const activeRecentCount = computed(() =>
   hasBrowserHistory.value ? historyRecentDomains.value.length : recentItems.value.length,
 )
 const recentTotalPages = computed(() =>
-  Math.max(1, Math.ceil(activeRecentCount.value / pageSize.value)),
+  Math.max(1, Math.ceil(activeRecentCount.value / recentPageSize.value)),
 )
 const pagedHistoryRecent = computed(() => {
-  const start = (recentPage.value - 1) * pageSize.value
-  return historyRecentDomains.value.slice(start, start + pageSize.value)
+  const start = (recentPage.value - 1) * recentPageSize.value
+  return historyRecentDomains.value.slice(start, start + recentPageSize.value)
 })
 const pagedRecentItems = computed(() => {
-  const start = (recentPage.value - 1) * pageSize.value
-  return recentItems.value.slice(start, start + pageSize.value)
+  const start = (recentPage.value - 1) * recentPageSize.value
+  return recentItems.value.slice(start, start + recentPageSize.value)
 })
 
 watch(pinnedTotalPages, (max) => {
@@ -241,11 +338,24 @@ function openUrl(url: string) {
                   <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
                 </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                  <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
+                  <div class="flex items-center gap-1">
+                    <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
+                    <button
+                      v-if="isManualPageSize"
+                      type="button"
+                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                      @click="resetAutoPageSize"
+                    >
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </button>
+                    <span v-else class="badge badge-ghost badge-xs">
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </span>
+                  </div>
                   <div class="flex items-center gap-1 tabular-nums">
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-2)">-</button>
-                    <span class="w-5 text-center font-semibold">{{ pageSize }}</span>
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(2)">+</button>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-1, frequentPageSize)">-</button>
+                    <span class="w-6 text-center font-semibold">{{ frequentPageSize }}</span>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(1, frequentPageSize)">+</button>
                   </div>
                 </div>
               </div>
@@ -253,10 +363,11 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <div
-          v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0"
-          :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
-        >
+        <div ref="frequentBodyRef">
+          <div
+            v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0"
+            :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+          >
           <button
             v-for="entry in pagedHistoryFrequent"
             :key="entry.domain"
@@ -312,7 +423,8 @@ function openUrl(url: string) {
           </button>
         </div>
 
-        <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
+          <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
+        </div>
       </div>
     </div>
 
@@ -384,11 +496,24 @@ function openUrl(url: string) {
                   <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
                 </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                  <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
+                  <div class="flex items-center gap-1">
+                    <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
+                    <button
+                      v-if="isManualPageSize"
+                      type="button"
+                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                      @click="resetAutoPageSize"
+                    >
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </button>
+                    <span v-else class="badge badge-ghost badge-xs">
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </span>
+                  </div>
                   <div class="flex items-center gap-1 tabular-nums">
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-2)">-</button>
-                    <span class="w-5 text-center font-semibold">{{ pageSize }}</span>
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(2)">+</button>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-1, recentPageSize)">-</button>
+                    <span class="w-6 text-center font-semibold">{{ recentPageSize }}</span>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(1, recentPageSize)">+</button>
                   </div>
                 </div>
               </div>
@@ -396,10 +521,11 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <div
-          v-if="hasBrowserHistory && pagedHistoryRecent.length > 0"
-          :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
-        >
+        <div ref="recentBodyRef">
+          <div
+            v-if="hasBrowserHistory && pagedHistoryRecent.length > 0"
+            :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+          >
           <button
             v-for="entry in pagedHistoryRecent"
             :key="entry.domain"
@@ -453,7 +579,8 @@ function openUrl(url: string) {
           </button>
         </div>
 
-        <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
+          <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
+        </div>
       </div>
     </div>
   </section>
