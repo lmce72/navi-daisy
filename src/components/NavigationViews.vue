@@ -690,13 +690,13 @@ function hostOf(url: string): string {
               <!-- ICON VIEW -->
               <div
                 v-else-if="settings.viewMode === 'icon'"
-                class="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10"
+                :class="settings.floatingIconLabels ? 'icon-view-grid' : 'icon-view-grid-labeled'"
               >
                 <div
                   v-for="item in itemsForCategory(cat.id)"
                   :key="item.id"
                   :draggable="settings.sortMode === 'manual' && !selectionMode"
-                  class="group relative flex flex-col items-center rounded-2xl border border-transparent p-2.5 text-center transition-all hover:border-primary/30 hover:bg-base-200/75"
+                  class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:border-primary/30 hover:bg-base-200/75"
                   :class="[
                     settings.floatingIconLabels ? 'tooltip tooltip-top' : '',
                     {

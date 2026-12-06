@@ -154,10 +154,28 @@
 .site-icon-box-grid {
   width: calc(var(--site-icon-size, 28px) + 20px);
   height: calc(var(--site-icon-size, 28px) + 20px);
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
 }
 .site-icon-img-grid {
-  width: calc(var(--site-icon-size, 28px) * 1.1);
-  height: calc(var(--site-icon-size, 28px) * 1.1);
+  width: var(--site-icon-size, 28px);
+  height: var(--site-icon-size, 28px);
+  min-width: var(--site-icon-size, 28px);
+  min-height: var(--site-icon-size, 28px);
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+}
+.icon-view-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--site-icon-size, 28px) + 34px), 1fr));
+  gap: 0.65rem;
+  justify-items: center;
+}
+.icon-view-grid-labeled {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: 0.65rem;
+  justify-items: center;
 }
 .site-icon-img-sm {
   width: calc(var(--site-icon-size, 28px) * 0.72);
