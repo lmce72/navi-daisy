@@ -482,56 +482,62 @@ function applyTypography() {
 
   root.style.setProperty('--font-latin', latinStack)
   root.style.setProperty('--font-cjk', cjkStack)
+  root.style.fontFamily = `${latinStack}, ${cjkStack}, system-ui, -apple-system, sans-serif`
 
-  // Also inject @font-face CSS fallback for standard web contexts
   let styleEl = document.getElementById('astro-custom-font-faces') as HTMLStyleElement | null
   if (!styleEl) {
     styleEl = document.createElement('style')
     styleEl.id = 'astro-custom-font-faces'
     document.head.appendChild(styleEl)
   }
-  const rules: string[] = []
-  if (resolvedLatinUrl) {
-    rules.push(`@font-face {
+
+  // Load via native FontFace(ArrayBuffer) from IndexedDB/fetch (works reliably in MV3 extensions & offline),
+  // falling back to CSS @font-face only if binary loading fails.
+  const applyCssFallback = (latinFallback: string, cjkFallback: string) => {
+    const rules: string[] = []
+    if (latinFallback) {
+      rules.push(`@font-face {
   font-family: "AstroLatinCloud";
-  src: url("${resolvedLatinUrl}");
+  src: url("${latinFallback}");
   font-display: swap;
   unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F;
 }`)
-  }
-  if (resolvedCjkUrl) {
-    rules.push(`@font-face {
+    }
+    if (cjkFallback) {
+      rules.push(`@font-face {
   font-family: "AstroCjkCloud";
-  src: url("${resolvedCjkUrl}");
+  src: url("${cjkFallback}");
   font-display: swap;
   unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
 }`)
+    }
+    if (styleEl) styleEl.textContent = rules.join('\n')
   }
-  styleEl.textContent = rules.join('\n')
 
-  // Load via native FontFace(ArrayBuffer) from IndexedDB/fetch — works 100% reliably in MV3 extensions & offline!
-  if (resolvedLatinUrl) {
-    void registerBinaryFontFace(
-      'AstroLatinCloud',
-      resolvedLatinUrl,
-      'U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F',
-    ).then((ok) => {
-      if (ok && seq === fontApplySeq) {
-        root.style.setProperty('--font-latin', '"AstroLatinCloud"')
-      }
-    })
+  if (!resolvedLatinUrl && !resolvedCjkUrl) {
+    styleEl.textContent = ''
+    return
   }
-  if (resolvedCjkUrl) {
-    void registerBinaryFontFace(
-      'AstroCjkCloud',
-      resolvedCjkUrl,
-      'U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F',
-    ).then((ok) => {
-      if (ok && seq === fontApplySeq) {
-        root.style.setProperty('--font-cjk', '"AstroCjkCloud"')
-      }
-    })
-  }
+
+  void Promise.all([
+    resolvedLatinUrl
+      ? registerBinaryFontFace(
+          'AstroLatinCloud',
+          resolvedLatinUrl,
+          'U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F',
+        )
+      : Promise.resolve(true),
+    resolvedCjkUrl
+      ? registerBinaryFontFace(
+          'AstroCjkCloud',
+          resolvedCjkUrl,
+          'U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F',
+        )
+      : Promise.resolve(true),
+  ]).then(([latinOk, cjkOk]) => {
+    if (seq !== fontApplySeq) return
+    applyCssFallback(latinOk ? '' : resolvedLatinUrl, cjkOk ? '' : resolvedCjkUrl)
+  })
 }
 
 function applyRootSizing() {
