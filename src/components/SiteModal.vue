@@ -1,0 +1,227 @@
+<script setup lang="ts">
+import { Globe, X } from 'lucide-vue-next'
+import { computed, reactive, watch } from 'vue'
+import { useNavigationStore } from '../composables/useNavigationStore'
+import { faviconForUrl } from '../data/defaults'
+import type { NavItem } from '../types/navigation'
+
+const props = defineProps<{
+  open: boolean
+  editingItem: NavItem | null
+  defaultCategoryId?: string
+}>()
+
+const emit = defineEmits<{
+  (e: 'close'): void
+}>()
+
+const { sortedCategories, t, addItem, updateItem, deleteItem } = useNavigationStore()
+
+const form = reactive({
+  title: '',
+  url: '',
+  categoryId: '',
+  description: '',
+  icon: '',
+  tagsText: '',
+  pinned: false,
+})
+
+watch(
+  () => [props.open, props.editingItem, props.defaultCategoryId] as const,
+  ([isOpen, item, defaultCat]) => {
+    if (!isOpen) return
+    if (item) {
+      form.title = item.title
+      form.url = item.url
+      form.categoryId = item.categoryId
+      form.description = item.description
+      form.icon = item.icon
+      form.tagsText = item.tags.join(', ')
+      form.pinned = item.pinned
+    } else {
+      form.title = ''
+      form.url = ''
+      form.categoryId = defaultCat || sortedCategories.value[0]?.id || ''
+      form.description = ''
+      form.icon = ''
+      form.tagsText = ''
+      form.pinned = false
+    }
+  },
+  { immediate: true },
+)
+
+const previewIcon = computed(() => {
+  if (form.icon.trim()) return form.icon.trim()
+  if (form.url.trim()) {
+    const normalized = /^https?:\/\//i.test(form.url.trim())
+      ? form.url.trim()
+      : `https://${form.url.trim()}`
+    return faviconForUrl(normalized)
+  }
+  return ''
+})
+
+function submit() {
+  if (!form.url.trim() || !form.categoryId) return
+  const tags = form.tagsText
+    .split(/[,，]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+  if (props.editingItem) {
+    updateItem(props.editingItem.id, {
+      title: form.title.trim() || form.url.trim(),
+      url: form.url.trim(),
+      categoryId: form.categoryId,
+      description: form.description.trim(),
+      icon: form.icon.trim(),
+      tags,
+      pinned: form.pinned,
+    })
+  } else {
+    addItem({
+      title: form.title.trim(),
+      url: form.url.trim(),
+      categoryId: form.categoryId,
+      description: form.description.trim(),
+      icon: form.icon.trim(),
+      tags,
+      pinned: form.pinned,
+    })
+  }
+  emit('close')
+}
+
+function remove() {
+  if (!props.editingItem) return
+  deleteItem(props.editingItem.id)
+  emit('close')
+}
+</script>
+
+<template>
+  <dialog class="modal" :class="{ 'modal-open': open }">
+    <div class="modal-box max-w-lg rounded-2xl border border-base-content/10">
+      <div class="mb-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div
+            class="flex h-9 w-9 items-center justify-center rounded-xl border border-base-content/10 bg-base-200"
+          >
+            <img
+              v-if="previewIcon"
+              :src="previewIcon"
+              alt=""
+              class="h-5 w-5 rounded object-contain"
+            />
+            <Globe v-else class="h-4 w-4 opacity-60" />
+          </div>
+          <h3 class="text-lg font-bold">
+            {{ editingItem ? t.editSite : t.addSite }}
+          </h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm btn-circle" @click="emit('close')">
+          <X class="h-4 w-4" />
+        </button>
+      </div>
+
+      <form class="space-y-4" @submit.prevent="submit">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <!-- MUI-inspired DaisyUI floating-label -->
+          <label class="floating-label mui-field">
+            <span>{{ t.form.title }}</span>
+            <input
+              v-model="form.title"
+              type="text"
+              class="input input-bordered w-full"
+              :placeholder="t.form.title"
+              required
+            />
+          </label>
+
+          <label class="floating-label mui-field">
+            <span>{{ t.form.category }}</span>
+            <select v-model="form.categoryId" class="select select-bordered w-full" required>
+              <option v-for="cat in sortedCategories" :key="cat.id" :value="cat.id">
+                {{ cat.icon }} {{ cat.name }}
+              </option>
+            </select>
+          </label>
+        </div>
+
+        <label class="floating-label mui-field block">
+          <span>{{ t.form.url }}</span>
+          <input
+            v-model="form.url"
+            type="text"
+            class="input input-bordered w-full"
+            placeholder="https://example.com"
+            required
+          />
+        </label>
+
+        <label class="floating-label mui-field block">
+          <span>{{ t.form.description }}</span>
+          <input
+            v-model="form.description"
+            type="text"
+            class="input input-bordered w-full"
+            :placeholder="t.form.description"
+          />
+        </label>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label class="floating-label mui-field">
+            <span>{{ t.form.icon }}</span>
+            <input
+              v-model="form.icon"
+              type="text"
+              class="input input-bordered w-full"
+              :placeholder="t.form.icon"
+            />
+          </label>
+
+          <label class="floating-label mui-field">
+            <span>{{ t.form.tags }}</span>
+            <input
+              v-model="form.tagsText"
+              type="text"
+              class="input input-bordered w-full"
+              placeholder="dev, ui, ai"
+            />
+          </label>
+        </div>
+
+        <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-base-200/60 px-3 py-2.5">
+          <input v-model="form.pinned" type="checkbox" class="toggle toggle-primary toggle-sm" />
+          <span class="text-sm">{{ t.form.pinned }}</span>
+        </label>
+
+        <div class="modal-action mt-5 flex items-center justify-between">
+          <div>
+            <button
+              v-if="editingItem"
+              type="button"
+              class="btn btn-error btn-soft btn-sm"
+              @click="remove"
+            >
+              {{ t.form.delete }}
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" class="btn btn-ghost btn-sm" @click="emit('close')">
+              {{ t.form.cancel }}
+            </button>
+            <button type="submit" class="btn btn-primary btn-sm px-5">
+              {{ t.form.save }}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+    <form method="dialog" class="modal-backdrop" @click="emit('close')">
+      <button type="button">close</button>
+    </form>
+  </dialog>
+</template>

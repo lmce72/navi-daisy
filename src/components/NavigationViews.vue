@@ -1,0 +1,574 @@
+<script setup lang="ts">
+import {
+  ArrowDownAZ,
+  ArrowUpDown,
+  ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Clock,
+  ExternalLink,
+  Flame,
+  Globe,
+  GripVertical,
+  Pencil,
+  Pin,
+  Plus,
+  Trash2,
+} from 'lucide-vue-next'
+import { ref } from 'vue'
+import { useNavigationStore } from '../composables/useNavigationStore'
+import type { NavCategory, NavItem, SortMode } from '../types/navigation'
+
+const emit = defineEmits<{
+  (e: 'add-site', categoryId: string): void
+  (e: 'edit-site', item: NavItem): void
+  (e: 'edit-category', category: NavCategory): void
+}>()
+
+const {
+  sortedCategories,
+  settings,
+  t,
+  itemsForCategory,
+  recordVisit,
+  togglePin,
+  deleteItem,
+  reorderItem,
+  toggleCategoryCollapse,
+  setAllCategoriesCollapsed,
+  setSortMode,
+} = useNavigationStore()
+
+const draggedItemId = ref<string | null>(null)
+const dragOverItemId = ref<string | null>(null)
+
+const sortOptions: Array<{ id: SortMode; icon: typeof ArrowUpDown }> = [
+  { id: 'manual', icon: GripVertical },
+  { id: 'name', icon: ArrowDownAZ },
+  { id: 'frequency', icon: Flame },
+  { id: 'recent', icon: Clock },
+]
+
+function onDragStart(item: NavItem, e: DragEvent) {
+  if (settings.value.sortMode !== 'manual') {
+    e.preventDefault()
+    return
+  }
+  draggedItemId.value = item.id
+  e.dataTransfer?.setData('text/plain', item.id)
+}
+
+function onDragOver(item: NavItem, e: DragEvent) {
+  if (settings.value.sortMode !== 'manual') return
+  e.preventDefault()
+  dragOverItemId.value = item.id
+}
+
+function onDrop(target: NavItem, e: DragEvent) {
+  if (settings.value.sortMode !== 'manual') return
+  e.preventDefault()
+  const sourceId = draggedItemId.value || e.dataTransfer?.getData('text/plain')
+  if (sourceId && sourceId !== target.id) {
+    reorderItem(sourceId, target.id)
+  }
+  draggedItemId.value = null
+  dragOverItemId.value = null
+}
+
+function onDragEnd() {
+  draggedItemId.value = null
+  dragOverItemId.value = null
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+</script>
+
+<template>
+  <section class="space-y-4">
+    <!-- Toolbar: Sort controls + Expand/Collapse all -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-xs font-medium opacity-65">{{ t.sort.label }}:</span>
+        <div class="join rounded-xl bg-base-200/70 p-0.5">
+          <button
+            v-for="opt in sortOptions"
+            :key="opt.id"
+            type="button"
+            class="btn btn-xs join-item border-0 gap-1"
+            :class="
+              settings.sortMode === opt.id
+                ? 'btn-neutral shadow-xs'
+                : 'btn-ghost opacity-75 hover:opacity-100'
+            "
+            @click="setSortMode(opt.id)"
+          >
+            <component :is="opt.icon" class="h-3 w-3" />
+            <span>{{ t.sort[opt.id] }}</span>
+          </button>
+        </div>
+        <span
+          v-if="settings.sortMode === 'manual'"
+          class="hidden md:inline-flex items-center gap-1 text-xs opacity-60 ml-1"
+        >
+          <GripVertical class="h-3.5 w-3.5" />
+          {{ t.sort.dragHint }}
+        </span>
+      </div>
+
+      <div v-if="settings.viewMode !== 'category'" class="flex items-center gap-1">
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs gap-1"
+          @click="setAllCategoriesCollapsed(false)"
+        >
+          <ChevronsUpDown class="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs gap-1"
+          @click="setAllCategoriesCollapsed(true)"
+        >
+          <ChevronsDownUp class="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- CATEGORY GRID VIEW (Max 4 columns per row, modal editing)    -->
+    <!-- ============================================================ -->
+    <div
+      v-if="settings.viewMode === 'category'"
+      class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+    >
+      <div
+        v-for="cat in sortedCategories"
+        :key="cat.id"
+        class="card border border-base-content/10 shadow-sm transition-all hover:shadow-md"
+        :class="settings.ambientScene !== 'none' ? 'glass-card' : 'bg-base-100'"
+      >
+        <div class="card-body p-4">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <h3 class="flex min-w-0 items-center gap-2 text-base font-bold">
+              <span class="text-lg">{{ cat.icon }}</span>
+              <span class="truncate">{{ cat.name }}</span>
+              <span class="badge badge-ghost badge-xs">
+                {{ itemsForCategory(cat.id).length }}
+              </span>
+            </h3>
+            <div class="flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-square"
+                :title="t.addSite"
+                @click="emit('add-site', cat.id)"
+              >
+                <Plus class="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-square"
+                :title="t.editCategory"
+                @click="emit('edit-category', cat)"
+              >
+                <Pencil class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div class="divider my-0.5" />
+
+          <ul class="space-y-1">
+            <li
+              v-for="item in itemsForCategory(cat.id)"
+              :key="item.id"
+              :draggable="settings.sortMode === 'manual'"
+              class="group flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-base-200/75"
+              :class="{
+                'ring-2 ring-primary/50': dragOverItemId === item.id,
+                'cursor-grab': settings.sortMode === 'manual',
+              }"
+              @dragstart="onDragStart(item, $event)"
+              @dragover="onDragOver(item, $event)"
+              @drop="onDrop(item, $event)"
+              @dragend="onDragEnd"
+            >
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                @click="recordVisit(item)"
+              >
+                <img
+                  v-if="item.icon"
+                  :src="item.icon"
+                  alt=""
+                  class="h-4 w-4 shrink-0 rounded object-contain"
+                  loading="lazy"
+                />
+                <Globe v-else class="h-4 w-4 shrink-0 opacity-60" />
+                <span class="truncate text-sm font-medium">{{ item.title }}</span>
+              </button>
+              <div
+                class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+              >
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-square"
+                  @click.stop="emit('edit-site', item)"
+                >
+                  <Pencil class="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-square text-error"
+                  @click.stop="deleteItem(item.id)"
+                >
+                  <Trash2 class="h-3 w-3" />
+                </button>
+              </div>
+            </li>
+          </ul>
+
+          <div
+            v-if="itemsForCategory(cat.id).length === 0"
+            class="py-4 text-center text-xs opacity-55"
+          >
+            {{ t.sections.empty }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- TILE / ICON / LIST VIEWS (Grouped by Collapsible Categories) -->
+    <!-- ============================================================ -->
+    <div v-else class="space-y-5">
+      <div
+        v-for="cat in sortedCategories"
+        :key="cat.id"
+        class="rounded-2xl border border-base-content/10 p-3 sm:p-4 shadow-sm transition-colors"
+        :class="settings.ambientScene !== 'none' ? 'glass-card' : 'bg-base-100'"
+      >
+        <!-- Category Header -->
+        <div class="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            class="flex min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-base-200/60"
+            @click="toggleCategoryCollapse(cat.id)"
+          >
+            <ChevronDown
+              class="h-4 w-4 shrink-0 opacity-65 transition-transform duration-200"
+              :class="{ '-rotate-90': cat.collapsed }"
+            />
+            <span class="text-lg">{{ cat.icon }}</span>
+            <h3 class="truncate text-base font-bold">{{ cat.name }}</h3>
+            <span class="badge badge-ghost badge-sm">
+              {{ itemsForCategory(cat.id).length }}
+            </span>
+          </button>
+
+          <div class="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs gap-1"
+              @click="emit('add-site', cat.id)"
+            >
+              <Plus class="h-3.5 w-3.5" />
+              <span class="hidden sm:inline">{{ t.addSite }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-square"
+              :title="t.editCategory"
+              @click="emit('edit-category', cat)"
+            >
+              <Pencil class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <!-- Animated Accordion Content -->
+        <div class="accordion-grid" :data-collapsed="cat.collapsed">
+          <div class="accordion-inner">
+            <div class="pt-3">
+              <div
+                v-if="itemsForCategory(cat.id).length === 0"
+                class="py-6 text-center text-xs opacity-55"
+              >
+                {{ t.sections.empty }}
+              </div>
+
+              <!-- TILE VIEW -->
+              <div
+                v-else-if="settings.viewMode === 'tile'"
+                class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+              >
+                <article
+                  v-for="item in itemsForCategory(cat.id)"
+                  :key="item.id"
+                  :draggable="settings.sortMode === 'manual'"
+                  class="group relative flex flex-col justify-between rounded-xl border border-base-content/10 bg-base-200/45 p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-base-200/80 hover:shadow-md"
+                  :class="{
+                    'ring-2 ring-primary/60': dragOverItemId === item.id,
+                    'cursor-grab active:cursor-grabbing': settings.sortMode === 'manual',
+                  }"
+                  @dragstart="onDragStart(item, $event)"
+                  @dragover="onDragOver(item, $event)"
+                  @drop="onDrop(item, $event)"
+                  @dragend="onDragEnd"
+                >
+                  <div class="flex items-start gap-3">
+                    <button
+                      type="button"
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-base-100 shadow-xs border border-base-content/10"
+                      @click="recordVisit(item)"
+                    >
+                      <img
+                        v-if="item.icon"
+                        :src="item.icon"
+                        alt=""
+                        class="h-6 w-6 rounded object-contain"
+                        loading="lazy"
+                      />
+                      <Globe v-else class="h-5 w-5 opacity-60" />
+                    </button>
+
+                    <div class="min-w-0 flex-1">
+                      <button
+                        type="button"
+                        class="flex w-full items-center gap-1.5 text-left"
+                        @click="recordVisit(item)"
+                      >
+                        <span class="truncate font-semibold text-sm group-hover:text-primary">
+                          {{ item.title }}
+                        </span>
+                        <ExternalLink
+                          class="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-60"
+                        />
+                      </button>
+                      <p class="mt-0.5 line-clamp-2 text-xs opacity-70">
+                        {{ item.description || hostOf(item.url) }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="mt-3 flex items-center justify-between gap-2">
+                    <div class="flex min-w-0 flex-wrap items-center gap-1">
+                      <span
+                        v-for="tag in item.tags.slice(0, 2)"
+                        :key="tag"
+                        class="badge badge-ghost badge-xs"
+                      >
+                        #{{ tag }}
+                      </span>
+                      <span v-if="item.clicks > 0" class="badge badge-primary badge-soft badge-xs">
+                        {{ item.clicks }}
+                      </span>
+                    </div>
+
+                    <div
+                      class="flex shrink-0 items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                    >
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-square"
+                        :class="{ 'text-primary': item.pinned }"
+                        @click.stop="togglePin(item.id)"
+                      >
+                        <Pin class="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-square"
+                        @click.stop="emit('edit-site', item)"
+                      >
+                        <Pencil class="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-square text-error"
+                        @click.stop="deleteItem(item.id)"
+                      >
+                        <Trash2 class="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+
+              <!-- ICON VIEW -->
+              <div
+                v-else-if="settings.viewMode === 'icon'"
+                class="grid grid-cols-3 gap-2.5 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8"
+              >
+                <div
+                  v-for="item in itemsForCategory(cat.id)"
+                  :key="item.id"
+                  :draggable="settings.sortMode === 'manual'"
+                  class="group relative flex flex-col items-center rounded-2xl border border-transparent p-3 text-center transition-all hover:border-primary/30 hover:bg-base-200/75"
+                  :class="{
+                    'ring-2 ring-primary/60': dragOverItemId === item.id,
+                    'cursor-grab': settings.sortMode === 'manual',
+                  }"
+                  @dragstart="onDragStart(item, $event)"
+                  @dragover="onDragOver(item, $event)"
+                  @drop="onDrop(item, $event)"
+                  @dragend="onDragEnd"
+                >
+                  <button
+                    type="button"
+                    class="flex flex-col items-center gap-2 w-full"
+                    :title="item.description || item.url"
+                    @click="recordVisit(item)"
+                  >
+                    <div
+                      class="flex h-12 w-12 items-center justify-center rounded-2xl border border-base-content/10 bg-base-100 shadow-sm transition-transform group-hover:scale-105"
+                    >
+                      <img
+                        v-if="item.icon"
+                        :src="item.icon"
+                        alt=""
+                        class="h-7 w-7 rounded object-contain"
+                        loading="lazy"
+                      />
+                      <Globe v-else class="h-6 w-6 opacity-60" />
+                    </div>
+                    <span class="w-full truncate text-xs font-medium">{{ item.title }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle absolute top-1 right-1 opacity-0 group-hover:opacity-100"
+                    @click.stop="emit('edit-site', item)"
+                  >
+                    <Pencil class="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+
+              <!-- LIST VIEW (Left-aligned table headers + Mobile compact/scroll) -->
+              <div
+                v-else
+                class="overflow-x-auto rounded-xl border border-base-content/10"
+              >
+                <table class="table table-sm w-full">
+                  <thead class="bg-base-200/60">
+                    <tr>
+                      <th class="text-left w-10" v-if="settings.sortMode === 'manual'"></th>
+                      <th class="text-left">{{ t.table.site }}</th>
+                      <th
+                        class="text-left"
+                        :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
+                      >
+                        {{ t.table.url }}
+                      </th>
+                      <th
+                        class="text-left"
+                        :class="{ 'hidden md:table-cell': settings.mobileListMode === 'compact' }"
+                      >
+                        {{ t.table.description }}
+                      </th>
+                      <th
+                        class="text-left w-20"
+                        :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
+                      >
+                        {{ t.table.clicks }}
+                      </th>
+                      <th class="text-left w-36">{{ t.table.actions }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="item in itemsForCategory(cat.id)"
+                      :key="item.id"
+                      :draggable="settings.sortMode === 'manual'"
+                      class="hover:bg-base-200/50 transition-colors"
+                      :class="{ 'bg-primary/10': dragOverItemId === item.id }"
+                      @dragstart="onDragStart(item, $event)"
+                      @dragover="onDragOver(item, $event)"
+                      @drop="onDrop(item, $event)"
+                      @dragend="onDragEnd"
+                    >
+                      <td v-if="settings.sortMode === 'manual'" class="cursor-grab opacity-55">
+                        <GripVertical class="h-4 w-4" />
+                      </td>
+                      <td>
+                        <div class="flex items-center gap-2.5">
+                          <img
+                            v-if="item.icon"
+                            :src="item.icon"
+                            alt=""
+                            class="h-5 w-5 shrink-0 rounded object-contain"
+                            loading="lazy"
+                          />
+                          <Globe v-else class="h-4 w-4 shrink-0 opacity-60" />
+                          <span class="font-medium whitespace-nowrap">{{ item.title }}</span>
+                        </div>
+                      </td>
+                      <td
+                        class="max-w-44 truncate text-xs opacity-70"
+                        :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
+                      >
+                        {{ hostOf(item.url) }}
+                      </td>
+                      <td
+                        class="max-w-64 truncate text-xs opacity-75"
+                        :class="{ 'hidden md:table-cell': settings.mobileListMode === 'compact' }"
+                      >
+                        {{ item.description || '—' }}
+                      </td>
+                      <td
+                        :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
+                      >
+                        <span class="badge badge-ghost badge-xs">{{ item.clicks }}</span>
+                      </td>
+                      <td>
+                        <div class="flex items-center gap-1">
+                          <button
+                            type="button"
+                            class="btn btn-primary btn-xs gap-1"
+                            @click="recordVisit(item)"
+                          >
+                            <ExternalLink class="h-3 w-3" />
+                            <span>{{ t.table.launch }}</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-xs btn-square"
+                            :class="{ 'text-primary': item.pinned }"
+                            @click="togglePin(item.id)"
+                          >
+                            <Pin class="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-xs btn-square"
+                            @click="emit('edit-site', item)"
+                          >
+                            <Pencil class="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-xs btn-square text-error"
+                            @click="deleteItem(item.id)"
+                          >
+                            <Trash2 class="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>

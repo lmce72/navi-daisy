@@ -1,0 +1,96 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes:
+    nord --default,
+    night --prefersdark,
+    light,
+    dark,
+    cupcake,
+    emerald,
+    corporate,
+    synthwave,
+    retro,
+    valentine,
+    garden,
+    forest,
+    lofi,
+    pastel,
+    winter,
+    dim,
+    sunset,
+    dracula,
+    silk,
+    abyss;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* Left-aligned table headers */
+  .table th {
+    text-align: left;
+  }
+}
+
+/* Smooth category expand/collapse animation */
+.accordion-grid {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+.accordion-grid[data-collapsed="true"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.accordion-grid > .accordion-inner {
+  overflow: hidden;
+}
+
+/* Glass surface for ambient mode */
+.glass-panel {
+  background: color-mix(in oklab, var(--color-base-100) 72%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+.glass-card {
+  background: color-mix(in oklab, var(--color-base-100) 64%, transparent);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+}
+
+/* MUI-inspired floating label refinement on top of DaisyUI floating-label */
+.mui-field {
+  position: relative;
+}
+.mui-field .input,
+.mui-field .textarea,
+.mui-field .select {
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+.mui-field .input:focus,
+.mui-field .textarea:focus,
+.mui-field .select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
+}
+
+/* Ambient animated gradients */
+@keyframes ambientFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2%, -2%, 0) scale(1.06);
+  }
+}
+
+.ambient-orb {
+  animation: ambientFloat 16s ease-in-out infinite;
+}
+.ambient-orb-delayed {
+  animation: ambientFloat 22s ease-in-out infinite reverse;
+}
