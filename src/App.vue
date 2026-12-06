@@ -18,7 +18,7 @@ import UndoToast from './components/UndoToast.vue'
 import { useNavigationStore } from './composables/useNavigationStore'
 import type { NavCategory, NavItem } from './types/navigation'
 
-const { settings, surfaceClass, showStartupModal } = useNavigationStore()
+const { settings, surfaceClass, showStartupModal, searchOpen, searchQuery } = useNavigationStore()
 
 const showBackToTop = ref(false)
 
@@ -39,6 +39,10 @@ function onGlobalEsc(e: KeyboardEvent) {
   else if (installExtModalOpen.value) installExtModalOpen.value = false
   else if (settingsOpen.value) settingsOpen.value = false
   else if (showStartupModal.value) showStartupModal.value = false
+  else if (searchOpen.value) {
+    searchOpen.value = false
+    searchQuery.value = ''
+  }
 }
 
 onMounted(() => {

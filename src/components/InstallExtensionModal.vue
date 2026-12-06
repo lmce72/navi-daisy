@@ -122,7 +122,13 @@ async function handleDownloadExtension() {
 </script>
 
 <template>
-  <dialog class="modal" :class="{ 'modal-open': open }">
+  <dialog
+    class="modal"
+    :class="{ 'modal-open': open }"
+    :open="open"
+    role="dialog"
+    aria-modal="true"
+  >
     <div
       class="modal-box max-w-xl border border-base-content/15 bg-base-100/95 p-5 shadow-2xl backdrop-blur-xl"
     >
