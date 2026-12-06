@@ -1331,9 +1331,7 @@ async function hydrateExtensionBootstrapAndSync() {
           safeSaveLocalStorage(STORAGE_KEYS.engines, searchEngines.value)
           safeSaveLocalStorage(STORAGE_KEYS.profiles, profiles.value)
           safeSaveLocalStorage(STORAGE_KEYS.settings, settings.value)
-          window.setTimeout(() => {
-            isHydratingFromCloud = false
-          }, 200)
+          isHydratingFromCloud = false
         }
       }
     } catch {
@@ -1528,11 +1526,17 @@ export function useNavigationStore() {
     pinned: boolean
   }) {
     const url = normalizeUrl(payload.url)
+    let fallbackHost = url
+    try {
+      fallbackHost = new URL(url).hostname
+    } catch {
+      fallbackHost = url || 'Site'
+    }
     const categoryItems = items.value.filter((i) => i.categoryId === payload.categoryId)
     const newItem: NavItem = {
       id: uid('site'),
       categoryId: payload.categoryId,
-      title: payload.title.trim() || new URL(url).hostname,
+      title: payload.title.trim() || fallbackHost,
       url,
       description: payload.description.trim(),
       icon: payload.icon.trim() || faviconForUrl(url),

@@ -16,7 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { AI_JUMP_ENGINES } from '../data/defaults'
 import type { NavItem, SearchEngine } from '../types/navigation'
@@ -448,6 +448,12 @@ onMounted(() => {
   if (hasBrowserHistory.value) {
     void fetchBrowserHistory()
   }
+})
+
+onBeforeUnmount(() => {
+  if (suggestTimer !== null) window.clearTimeout(suggestTimer)
+  if (historyTimer !== null) window.clearTimeout(historyTimer)
+  if (suggestAbort) suggestAbort.abort()
 })
 </script>
 

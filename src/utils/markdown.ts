@@ -211,13 +211,28 @@ export function renderMarkdown(source: string): string {
 }
 
 /**
- * Toggle the N-th markdown task checkbox (- [ ] <-> - [x]) in source text.
+ * Toggle the N-th markdown task checkbox (- [ ] <-> - [x]) in source text,
+ * skipping any lines inside fenced code blocks so indices match renderMarkdown().
  */
 export function toggleMarkdownTask(source: string, targetIndex: number): string {
+  const lines = source.split('\n')
   let idx = 0
-  return source.replace(/^([-*+]\s+\[)([ xX])(\])/gm, (full, pre: string, state: string, post: string) => {
-    const current = idx++
-    if (current !== targetIndex) return full
-    return `${pre}${state.toLowerCase() === 'x' ? ' ' : 'x'}${post}`
-  })
+  let inFence = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    if (/^```/.test(line.trim())) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+    const match = line.match(/^([-*+]\s+\[)([ xX])(\])(.*)$/)
+    if (match) {
+      if (idx === targetIndex) {
+        lines[i] = `${match[1]}${match[2]!.toLowerCase() === 'x' ? ' ' : 'x'}${match[3]}${match[4]}`
+        break
+      }
+      idx += 1
+    }
+  }
+  return lines.join('\n')
 }

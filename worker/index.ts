@@ -204,13 +204,15 @@ export default {
           .replace(/&gt;/g, '>')
           .replace(/&quot;/g, '"')
           .replace(/&#39;|&apos;/g, "'")
-          .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
+          .replace(/&nbsp;/g, ' ')
+          .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+          .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
           .replace(/\s+/g, ' ')
           .trim()
 
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), 4500)
       try {
-        const ctrl = new AbortController()
-        const timer = setTimeout(() => ctrl.abort(), 4500)
         const res = await fetch(target.toString(), {
           signal: ctrl.signal,
           redirect: 'follow',
@@ -221,7 +223,6 @@ export default {
             'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
           },
         })
-        clearTimeout(timer)
 
         let html = ''
         if (res.ok && res.body) {
@@ -254,6 +255,8 @@ export default {
         return jsonResponse({ title: resolvedTitle, description: resolvedDesc, hostname: host })
       } catch {
         return jsonResponse({ title: prettyFallback, description: '', hostname: host })
+      } finally {
+        clearTimeout(timer)
       }
     }
 
@@ -404,7 +407,7 @@ export default {
           description: String(body.description || '').trim(),
           icon:
             String(body.icon || '').trim() ||
-            `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsedHost)}&sz=64`,
+            `/api/favicon?domain=${encodeURIComponent(parsedHost.toLowerCase())}`,
           tags: Array.isArray(body.tags) ? body.tags.map((x) => String(x).trim()).filter(Boolean) : [],
           pinned: Boolean(body.pinned),
           clicks: 0,
@@ -444,7 +447,13 @@ export default {
           return jsonResponse({ error: 'Unauthorized: invalid sync secret' }, 401)
         }
 
-        const rawName = decodeURIComponent(request.headers.get('X-Font-Name') || 'custom-font.woff2')
+        const rawHeaderName = request.headers.get('X-Font-Name') || 'custom-font.woff2'
+        let rawName = rawHeaderName
+        try {
+          rawName = decodeURIComponent(rawHeaderName)
+        } catch {
+          rawName = rawHeaderName
+        }
         const target = request.headers.get('X-Font-Target') === 'cjk' ? 'cjk' : 'latin'
         const buf = await request.arrayBuffer()
         if (buf.byteLength === 0 || buf.byteLength > 20 * 1024 * 1024) {
@@ -526,7 +535,8 @@ export default {
     // 2. On miss, fetch from multiple online sources server-side & save to KV
     // 3. Always return 200 (never 404 console spam), using X-Favicon-Source header
     // =========================================================================
-    if (url.pathname === '/api/favicon' && request.method === 'GET') {
+    if (url.pathname === '/api/favicon' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const isHead = request.method === 'HEAD'
       const rawDomain = (url.searchParams.get('domain') || '').trim().toLowerCase()
       const domain = rawDomain
         .replace(/^https?:\/\//, '')
@@ -535,7 +545,7 @@ export default {
         .trim()
 
       const fallbackSvgResponse = (maxAge = 86400) =>
-        new Response(UNIFIED_FALLBACK_SVG, {
+        new Response(isHead ? null : UNIFIED_FALLBACK_SVG, {
           status: 200,
           headers: {
             'Content-Type': 'image/svg+xml; charset=utf-8',
@@ -569,7 +579,7 @@ export default {
             return fallbackSvgResponse(86400)
           }
           if (cached.value && cached.value.byteLength > 0) {
-            return new Response(cached.value, {
+            return new Response(isHead ? null : cached.value, {
               status: 200,
               headers: {
                 'Content-Type': cached.metadata?.mime || 'image/png',
@@ -641,7 +651,7 @@ export default {
             // ignore KV write error
           }
         }
-        return new Response(found.buf, {
+        return new Response(isHead ? null : found.buf, {
           status: 200,
           headers: {
             'Content-Type': found.mime,
