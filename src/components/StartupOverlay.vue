@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Compass, LayoutGrid, Search } from 'lucide-vue-next'
+import { LayoutGrid, Orbit, Search } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 
@@ -32,7 +32,7 @@ function confirmAndEnter() {
         <div
           class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-content shadow-md"
         >
-          <Compass class="h-6 w-6" />
+          <Orbit class="h-6 w-6" />
         </div>
         <h3 class="text-xl font-bold">{{ t.startup.title }}</h3>
         <p class="mt-1 text-xs opacity-65">{{ t.startup.subtitle }}</p>

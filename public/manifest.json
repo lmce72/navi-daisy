@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "KaleidScope — Navigation Homepage",
+  "name": "AstroScope Navi",
   "version": "2.0.0",
-  "description": "Replace your browser New Tab with KaleidScope personal navigation homepage.",
+  "description": "Replace your browser New Tab with AstroScope Navi personal navigation homepage.",
   "permissions": ["history"],
   "chrome_url_overrides": {
     "newtab": "index.html"

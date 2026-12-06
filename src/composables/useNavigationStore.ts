@@ -236,6 +236,21 @@ const effectiveDarkMode = computed<boolean>(() => {
   return systemPrefersDark.value
 })
 
+function updateDynamicFavicon(accentHex: string, isDark: boolean) {
+  if (typeof document === 'undefined') return
+  const [h, s] = hexToHsl(accentHex || '#4c78dd')
+  const stroke = `hsl(${h}, ${Math.max(s, 35)}%, ${isDark ? 68 : 48}%)`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.941-15.416"/><path d="M13.5 2.1a10 10 0 0 0-9.841 15.416"/></svg>`
+  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+  if (!link) {
+    link = document.createElement('link')
+    link.rel = 'icon'
+    document.head.appendChild(link)
+  }
+  link.type = 'image/svg+xml'
+  link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
 function applyThemeVariables() {
   if (typeof document === 'undefined') return
   const prof = activeProfile.value
@@ -249,16 +264,21 @@ function applyThemeVariables() {
   root.style.setProperty('--accent-fg', accentL > 0.42 ? '#0f172a' : '#ffffff')
   root.style.setProperty('--surface-opacity', `${prof.surfaceOpacity}%`)
 
+  const setMode = (mode: 'dark' | 'light') => {
+    root.setAttribute('data-mode', mode)
+    updateDynamicFavicon(prof.accentColor || '#4c78dd', mode === 'dark')
+  }
+
   // Determine light/dark mode (with WCAG luminance override for custom color/image when colorMode === 'system')
   if (prof.colorMode === 'light' || prof.colorMode === 'dark') {
-    root.setAttribute('data-mode', prof.colorMode)
+    setMode(prof.colorMode)
     return
   }
 
   if (prof.bgType === 'color') {
     const l1 = hexLuminance(prof.bgColor || '#111827')
     const l2 = prof.bgColor2?.trim() ? hexLuminance(prof.bgColor2) : l1
-    root.setAttribute('data-mode', (l1 + l2) / 2 < 0.34 ? 'dark' : 'light')
+    setMode((l1 + l2) / 2 < 0.34 ? 'dark' : 'light')
     return
   }
 
@@ -283,19 +303,19 @@ function applyThemeVariables() {
             0.7152 * srgbToLinear(data[i + 1]! * dimFactor) +
             0.0722 * srgbToLinear(data[i + 2]! * dimFactor)
         }
-        root.setAttribute('data-mode', total / px < 0.34 ? 'dark' : 'light')
+        setMode(total / px < 0.34 ? 'dark' : 'light')
       } catch {
-        root.setAttribute('data-mode', effectiveDarkMode.value ? 'dark' : 'light')
+        setMode(effectiveDarkMode.value ? 'dark' : 'light')
       }
     }
     img.onerror = () => {
-      root.setAttribute('data-mode', effectiveDarkMode.value ? 'dark' : 'light')
+      setMode(effectiveDarkMode.value ? 'dark' : 'light')
     }
     img.src = prof.bgImage
     return
   }
 
-  root.setAttribute('data-mode', systemPrefersDark.value ? 'dark' : 'light')
+  setMode(systemPrefersDark.value ? 'dark' : 'light')
 }
 
 watch([activeProfile, systemPrefersDark], applyThemeVariables, { immediate: true, deep: true })

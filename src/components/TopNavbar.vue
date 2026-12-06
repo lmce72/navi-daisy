@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   ChevronDown,
-  Compass,
   FolderPlus,
   Grid2x2,
   Languages,
@@ -9,6 +8,7 @@ import {
   LayoutList,
   Monitor,
   Moon,
+  Orbit,
   Plus,
   Search,
   Settings,
@@ -118,11 +118,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             <span
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm"
             >
-              <Compass class="h-4 w-4" />
+              <Orbit class="h-4 w-4" />
             </span>
             <div class="leading-tight">
               <div class="flex items-center gap-1 text-sm font-bold tracking-tight">
-                <span>KaleidScope</span>
+                <span>AstroScope Navi</span>
                 <ChevronDown class="h-3.5 w-3.5 opacity-60" />
               </div>
               <div class="max-w-36 truncate text-[11px] opacity-70">
@@ -164,7 +164,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             </li>
             <li>
               <button type="button" @click="emit('open-startup'); closeDropdown()">
-                <Compass class="h-3.5 w-3.5" />
+                <Orbit class="h-3.5 w-3.5" />
                 {{ t.drawer.showStartupNow }}
               </button>
             </li>

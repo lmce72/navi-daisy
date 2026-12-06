@@ -86,7 +86,7 @@ function openEditCategory(cat: NavCategory) {
 
     <!-- Subtle Footer -->
     <footer class="py-5 text-center text-xs opacity-50">
-      KaleidScope · Accent-Driven Navigation Homepage
+      AstroScope Navi · Accent-Driven Navigation Homepage
     </footer>
 
     <!-- Lazy-Loaded Modals, Workbench & Right Settings Drawer -->

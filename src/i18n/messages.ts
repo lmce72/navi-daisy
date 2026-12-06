@@ -1,7 +1,7 @@
 import type { Locale } from '../types/navigation'
 
 const zh = {
-  appName: 'KaleidScope',
+  appName: 'AstroScope Navi',
   appSubtitle: '强调色驱动的个人导航主页',
   searchPlaceholder: '搜索站内导航或输入关键词跳转搜索引擎… (/)',
   searchAction: '搜索',
@@ -135,7 +135,7 @@ const zh = {
   },
   startup: {
     title: '选择你的主页氛围',
-    subtitle: '随时可以在左上角 KaleidScope 或右上角设置中切换与自定义',
+    subtitle: '随时可以在左上角 AstroScope Navi 或右上角设置中切换与自定义',
     remember: '记住我的选择（下次不再弹出）',
     enter: '进入主页',
     pureSearchCard: '纯搜索极简模式',
@@ -240,7 +240,7 @@ const zh = {
 }
 
 const en: typeof zh = {
-  appName: 'KaleidScope',
+  appName: 'AstroScope Navi',
   appSubtitle: 'Accent-driven personal navigation homepage',
   searchPlaceholder: 'Search bookmarks or type to search the web… (/)',
   searchAction: 'Search',
@@ -374,7 +374,7 @@ const en: typeof zh = {
   },
   startup: {
     title: 'Choose Your Homepage Atmosphere',
-    subtitle: 'Customize or switch anytime from KaleidScope header or Settings',
+    subtitle: 'Customize or switch anytime from AstroScope Navi header or Settings',
     remember: 'Remember my choice (do not show again)',
     enter: 'Launch Homepage',
     pureSearchCard: 'Pure Search Mode',
