@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { Contrast, Globe, Loader2, Plus, Sparkles, Tag, Wand2, X } from 'lucide-vue-next'
+import { Contrast, Globe, Loader2, Plus, RotateCcw, Sparkles, Tag, Wand2, X } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
 import type { NavItem } from '../types/navigation'
-import { type IconBlendMode, buildStyledIcon, contrastBwForHex, iconImgStyle, parseIconSpec } from '../utils/iconStyle'
+import {
+  type IconBlendMode,
+  buildStyledIcon,
+  contrastBwForHex,
+  iconImgStyle,
+  parseIconSpec,
+  resolveDisplayIconUrl,
+} from '../utils/iconStyle'
 import IconPicker from './IconPicker.vue'
 
 const props = defineProps<{
@@ -20,6 +27,7 @@ const emit = defineEmits<{
 const {
   sortedCategories,
   activeProfile,
+  effectivePrimaryHex,
   settings,
   allTags,
   t,
@@ -30,7 +38,7 @@ const {
 } = useNavigationStore()
 
 const showIconPicker = ref(false)
-const iconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd')
+const iconColor = ref<string>('')
 const iconBg = ref<string>('')
 const iconBlend = ref<IconBlendMode>('')
 const iconInvert = ref(false)
@@ -126,7 +134,26 @@ function applyBgToIcon(hex: string) {
 function clearIconBg() {
   iconBg.value = ''
   if (!form.icon.trim()) return
-  form.icon = buildStyledIcon(form.icon, { bg: '', fg: iconColor.value })
+  form.icon = buildStyledIcon(form.icon, {
+    bg: '',
+    fg: iconColor.value,
+    blend: iconBlend.value,
+    invert: iconInvert.value,
+  })
+}
+
+function resetIconColors() {
+  iconBg.value = ''
+  iconColor.value = ''
+  iconBlend.value = ''
+  iconInvert.value = false
+  if (!form.icon.trim()) return
+  form.icon = buildStyledIcon(form.icon, {
+    bg: '',
+    fg: '',
+    blend: '',
+    invert: false,
+  })
 }
 
 function autoContrastBw() {
@@ -161,14 +188,14 @@ function toggleIconInvert() {
 
 function selectPickedIcon(url: string) {
   const parsed = parseIconSpec(url)
-  const fgToUse = parsed.fg || (iconBg.value ? iconColor.value : '')
+  const fgToUse = parsed.fg || iconColor.value
   form.icon = buildStyledIcon(parsed.base || url, {
     bg: iconBg.value,
     fg: fgToUse,
     blend: iconBlend.value,
     invert: iconInvert.value,
   })
-  if (fgToUse) iconColor.value = fgToUse
+  iconColor.value = fgToUse
 }
 
 const form = reactive({
@@ -196,7 +223,7 @@ watch(
       form.pinned = item.pinned
       const parsed = parseIconSpec(item.icon)
       iconBg.value = parsed.bg
-      iconColor.value = parsed.fg || activeProfile.value.accentColor || '#4c78dd'
+      iconColor.value = parsed.fg
       iconBlend.value = parsed.blend
       iconInvert.value = parsed.invert
     } else {
@@ -208,7 +235,7 @@ watch(
       form.tags = []
       form.pinned = false
       iconBg.value = ''
-      iconColor.value = activeProfile.value.accentColor || '#4c78dd'
+      iconColor.value = ''
       iconBlend.value = ''
       iconInvert.value = false
     }
@@ -400,7 +427,7 @@ function remove() {
               >
                 <img
                   v-if="previewIcon"
-                  :src="previewIcon"
+                  :src="resolveDisplayIconUrl(previewIcon, effectivePrimaryHex)"
                   alt=""
                   class="h-5 w-5 rounded object-contain"
                   :style="iconImgStyle(previewIcon)"
@@ -435,7 +462,7 @@ function remove() {
               <div class="flex items-center gap-1">
                 <span class="opacity-70">{{ settings.locale === 'zh' ? '图标' : 'Icon' }}</span>
                 <input
-                  :value="iconColor"
+                  :value="iconColor || effectivePrimaryHex || activeProfile.accentColor || '#4c78dd'"
                   type="color"
                   class="color-circle h-5 w-5 shrink-0 border border-base-content/25"
                   :title="t.iconPicker.iconColor"
@@ -449,6 +476,16 @@ function remove() {
                 >
                   <Contrast class="h-3 w-3" />
                   <span>{{ settings.locale === 'zh' ? '黑白' : 'B/W' }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 rounded-full border border-base-content/15 px-1.5 text-[10px]"
+                  :class="{ 'opacity-45': !iconBg && !iconColor && !iconBlend && !iconInvert }"
+                  :title="settings.locale === 'zh' ? '恢复默认（跟随强调色）' : 'Reset to default (follow accent)'"
+                  @click="resetIconColors"
+                >
+                  <RotateCcw class="h-3 w-3" />
+                  <span>{{ settings.locale === 'zh' ? '恢复默认' : 'Reset' }}</span>
                 </button>
               </div>
             </div>
