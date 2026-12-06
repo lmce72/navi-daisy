@@ -12,6 +12,7 @@ import {
   Flame,
   Globe,
   GripVertical,
+  MoreHorizontal,
   Pencil,
   Pin,
   Plus,
@@ -29,6 +30,8 @@ function iconBgStyle(icon?: string): Record<string, string> | undefined {
   const bg = parseIconSpec(icon).bg
   return bg ? { backgroundColor: bg } : undefined
 }
+
+const mobileCatMenuId = ref<string | null>(null)
 
 const emit = defineEmits<{
   (e: 'add-site', categoryId: string): void
@@ -326,7 +329,7 @@ function hostOf(url: string): string {
       <div
         v-for="cat in sortedCategories"
         :key="cat.id"
-        class="card border border-base-content/10 shadow-sm transition-all hover:shadow-md"
+        class="card group/catcard border border-base-content/10 shadow-sm transition-all hover:shadow-md"
         :class="surfaceClass"
       >
         <div class="card-body p-4">
@@ -348,22 +351,67 @@ function hostOf(url: string): string {
               >
                 {{ t.batchSelect.selectCategory }}
               </button>
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-square"
-                :title="t.addSite"
-                @click="emit('add-site', cat.id)"
+
+              <!-- Desktop: hover-only actions -->
+              <div
+                class="hidden sm:flex items-center gap-0.5 opacity-0 pointer-events-none transition-opacity duration-150 group-hover/catcard:opacity-100 group-hover/catcard:pointer-events-auto"
               >
-                <Plus class="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-square"
-                :title="t.editCategory"
-                @click="emit('edit-category', cat)"
-              >
-                <Pencil class="h-3.5 w-3.5" />
-              </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-circle"
+                  :title="t.addSite"
+                  @click="emit('add-site', cat.id)"
+                >
+                  <Plus class="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-circle"
+                  :title="t.editCategory"
+                  @click="emit('edit-category', cat)"
+                >
+                  <Pencil class="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <!-- Mobile: compact overflow menu button -->
+              <div class="relative sm:hidden">
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-circle opacity-65 hover:opacity-100"
+                  @click.stop="mobileCatMenuId = mobileCatMenuId === cat.id ? null : cat.id"
+                >
+                  <MoreHorizontal class="h-4 w-4" />
+                </button>
+                <div
+                  v-if="mobileCatMenuId === cat.id"
+                  class="fixed inset-0 z-30"
+                  @click="mobileCatMenuId = null"
+                />
+                <ul
+                  v-if="mobileCatMenuId === cat.id"
+                  class="menu absolute right-0 top-full z-40 mt-1 w-36 rounded-xl border border-base-content/15 bg-base-100 p-1.5 shadow-xl text-xs"
+                >
+                  <li>
+                    <button
+                      type="button"
+                      @click="mobileCatMenuId = null; emit('add-site', cat.id)"
+                    >
+                      <Plus class="h-3.5 w-3.5" />
+                      {{ t.addSite }}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      @click="mobileCatMenuId = null; emit('edit-category', cat)"
+                    >
+                      <Pencil class="h-3.5 w-3.5" />
+                      {{ t.editCategory }}
+                    </button>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
 
