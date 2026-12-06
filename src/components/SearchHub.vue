@@ -6,11 +6,14 @@ import {
   Bot,
   ChevronLeft,
   ChevronRight,
+  Clock,
   ExternalLink,
   Globe,
+  History,
   Loader2,
   Search,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -19,6 +22,38 @@ import { AI_JUMP_ENGINES } from '../data/defaults'
 import type { NavItem, SearchEngine } from '../types/navigation'
 import { parseIconSpec } from '../utils/iconStyle'
 import SiteIcon from './SiteIcon.vue'
+
+interface BrowserHistoryResult {
+  id: string
+  title: string
+  url: string
+  visitCount: number
+  lastVisitTime: number
+}
+
+const SEARCH_HISTORY_KEY = 'navi_daisy_search_history_v1'
+const MAX_SEARCH_HISTORY = 24
+
+function loadSearchHistory(): string[] {
+  try {
+    const raw = localStorage.getItem(SEARCH_HISTORY_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed)
+      ? parsed.map((x) => String(x || '').trim()).filter(Boolean).slice(0, MAX_SEARCH_HISTORY)
+      : []
+  } catch {
+    return []
+  }
+}
+
+function saveSearchHistory(list: string[]) {
+  try {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(list.slice(0, MAX_SEARCH_HISTORY)))
+  } catch {
+    // ignore
+  }
+}
 
 function iconBgStyle(icon?: string): Record<string, string> | undefined {
   const bg = parseIconSpec(icon).bg
@@ -35,6 +70,8 @@ const {
   searchOpen,
   enabledSearchEngines,
   matchingItems,
+  recentItems,
+  hasBrowserHistory,
   settings,
   surfaceClass,
   t,
@@ -42,16 +79,145 @@ const {
 } = useNavigationStore()
 
 const inputRef = ref<HTMLInputElement | null>(null)
-const activeTab = ref<'local' | 'web' | 'ai'>('local')
+const activeTab = ref<'local' | 'web' | 'history' | 'ai'>('local')
 const activeEngineIndex = ref(0)
 const selectedResultIndex = ref(0)
 const selectedSuggestIndex = ref(-1)
+const selectedHistoryIndex = ref(0)
 const currentPage = ref(1)
 const PAGE_SIZE = 7
 const suggestions = ref<string[]>([])
 const suggestLoading = ref(false)
 let suggestTimer: number | null = null
 let suggestAbort: AbortController | null = null
+
+const searchHistory = ref<string[]>(loadSearchHistory())
+const browserHistoryResults = ref<BrowserHistoryResult[]>([])
+const historyLoading = ref(false)
+let historyTimer: number | null = null
+
+function recordSearchQuery(raw: string) {
+  const q = raw.trim()
+  if (!q) return
+  const next = [q, ...searchHistory.value.filter((item) => item.toLowerCase() !== q.toLowerCase())].slice(
+    0,
+    MAX_SEARCH_HISTORY,
+  )
+  searchHistory.value = next
+  saveSearchHistory(next)
+}
+
+function removeSearchHistoryItem(kw: string) {
+  searchHistory.value = searchHistory.value.filter((item) => item !== kw)
+  saveSearchHistory(searchHistory.value)
+}
+
+function clearSearchHistory() {
+  searchHistory.value = []
+  saveSearchHistory([])
+}
+
+const filteredSearchHistory = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return searchHistory.value
+  return searchHistory.value.filter((kw) => kw.toLowerCase().includes(q))
+})
+
+const fallbackRecentHistory = computed<BrowserHistoryResult[]>(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return recentItems.value
+    .filter((item) => {
+      if (!q) return true
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.url.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q)
+      )
+    })
+    .slice(0, 25)
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      url: item.url,
+      visitCount: item.clicks,
+      lastVisitTime: item.lastVisitedAt ?? 0,
+    }))
+})
+
+const displayedHistoryPages = computed<BrowserHistoryResult[]>(() =>
+  hasBrowserHistory.value ? browserHistoryResults.value : fallbackRecentHistory.value,
+)
+
+async function fetchBrowserHistory() {
+  const chromeApi = (window as unknown as { chrome?: { history?: { search: Function } } }).chrome
+  if (!chromeApi?.history?.search) {
+    browserHistoryResults.value = []
+    historyLoading.value = false
+    return
+  }
+  historyLoading.value = true
+  try {
+    const q = searchQuery.value.trim()
+    const ninetyDaysAgo = Date.now() - 1000 * 60 * 60 * 24 * 90
+    const rawItems: Array<{
+      id?: string
+      url?: string
+      title?: string
+      visitCount?: number
+      lastVisitTime?: number
+    }> = await new Promise((resolve) => {
+      chromeApi.history!.search(
+        { text: q, startTime: ninetyDaysAgo, maxResults: 35 },
+        (results: Array<unknown>) => resolve((results as typeof rawItems) || []),
+      )
+    })
+    const seen = new Set<string>()
+    const cleaned: BrowserHistoryResult[] = []
+    for (const entry of rawItems) {
+      if (!entry.url || !/^https?:\/\//i.test(entry.url)) continue
+      const key = entry.url.replace(/\/$/, '')
+      if (seen.has(key)) continue
+      seen.add(key)
+      cleaned.push({
+        id: entry.id || key,
+        title: (entry.title || '').trim() || hostOf(entry.url),
+        url: entry.url,
+        visitCount: entry.visitCount ?? 1,
+        lastVisitTime: entry.lastVisitTime ?? 0,
+      })
+      if (cleaned.length >= 25) break
+    }
+    browserHistoryResults.value = cleaned
+    selectedHistoryIndex.value = 0
+  } catch {
+    browserHistoryResults.value = []
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+function scheduleFetchBrowserHistory() {
+  if (historyTimer !== null) window.clearTimeout(historyTimer)
+  historyTimer = window.setTimeout(() => {
+    void fetchBrowserHistory()
+  }, 140)
+}
+
+function formatRelativeTime(ts: number): string {
+  if (!ts) return ''
+  const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000))
+  const isZh = settings.value.locale === 'zh'
+  if (diffMin < 1) return isZh ? '刚刚' : 'just now'
+  if (diffMin < 60) return isZh ? `${diffMin}分钟前` : `${diffMin}m ago`
+  const diffHour = Math.floor(diffMin / 60)
+  if (diffHour < 24) return isZh ? `${diffHour}小时前` : `${diffHour}h ago`
+  const diffDay = Math.floor(diffHour / 24)
+  return isZh ? `${diffDay}天前` : `${diffDay}d ago`
+}
+
+function openHistoryEntry(entry: BrowserHistoryResult) {
+  window.open(entry.url, '_blank', 'noopener,noreferrer')
+}
 
 const activeEngine = computed<SearchEngine | undefined>(
   () => enabledSearchEngines.value[activeEngineIndex.value] ?? enabledSearchEngines.value[0],
@@ -124,11 +290,14 @@ watch(searchQuery, () => {
   currentPage.value = 1
   selectedResultIndex.value = 0
   selectedSuggestIndex.value = -1
-  if (matchingItems.value.length === 0 && searchQuery.value.trim()) {
+  selectedHistoryIndex.value = 0
+  if (activeTab.value === 'local' && matchingItems.value.length === 0 && searchQuery.value.trim()) {
     activeTab.value = 'web'
   }
   if (activeTab.value === 'web') {
     scheduleFetchSuggestions()
+  } else if (activeTab.value === 'history') {
+    scheduleFetchBrowserHistory()
   }
 })
 
@@ -136,6 +305,8 @@ watch([activeTab, activeEngineIndex], () => {
   selectedSuggestIndex.value = -1
   if (activeTab.value === 'web') {
     scheduleFetchSuggestions()
+  } else if (activeTab.value === 'history') {
+    void fetchBrowserHistory()
   }
 })
 
@@ -158,12 +329,14 @@ function runSearch(engine?: SearchEngine, overrideQuery?: string) {
   if (!target) return
   const q = (overrideQuery ?? searchQuery.value).trim()
   if (!q && !target.isAI) return
+  if (q) recordSearchQuery(q)
   window.open(buildSearchUrl(target, q), '_blank', 'noopener,noreferrer')
 }
 
 function runAllEngines() {
   const q = searchQuery.value.trim()
   if (!q) return
+  recordSearchQuery(q)
   for (const engine of enabledSearchEngines.value) {
     window.open(buildSearchUrl(engine, q), '_blank', 'noopener,noreferrer')
   }
@@ -198,6 +371,11 @@ function handleKeydown(e: KeyboardEvent) {
       selectedSuggestIndex.value = (selectedSuggestIndex.value + 1) % suggestions.value.length
       return
     }
+    if (activeTab.value === 'history' && displayedHistoryPages.value.length > 0) {
+      e.preventDefault()
+      selectedHistoryIndex.value = (selectedHistoryIndex.value + 1) % displayedHistoryPages.value.length
+      return
+    }
   }
 
   if (e.key === 'ArrowUp') {
@@ -212,6 +390,12 @@ function handleKeydown(e: KeyboardEvent) {
       const len = suggestions.value.length
       selectedSuggestIndex.value =
         selectedSuggestIndex.value <= 0 ? len - 1 : selectedSuggestIndex.value - 1
+      return
+    }
+    if (activeTab.value === 'history' && displayedHistoryPages.value.length > 0) {
+      e.preventDefault()
+      const len = displayedHistoryPages.value.length
+      selectedHistoryIndex.value = (selectedHistoryIndex.value - 1 + len) % len
       return
     }
   }
@@ -236,6 +420,14 @@ function handleKeydown(e: KeyboardEvent) {
       return
     }
     if (
+      activeTab.value === 'history' &&
+      displayedHistoryPages.value[selectedHistoryIndex.value]
+    ) {
+      e.preventDefault()
+      openHistoryEntry(displayedHistoryPages.value[selectedHistoryIndex.value]!)
+      return
+    }
+    if (
       activeTab.value === 'web' &&
       selectedSuggestIndex.value >= 0 &&
       suggestions.value[selectedSuggestIndex.value]
@@ -252,6 +444,9 @@ function handleKeydown(e: KeyboardEvent) {
 onMounted(() => {
   if (props.compact) {
     void nextTick(() => inputRef.value?.focus())
+  }
+  if (hasBrowserHistory.value) {
+    void fetchBrowserHistory()
   }
 })
 </script>
@@ -332,6 +527,23 @@ onMounted(() => {
             <Globe class="h-3.5 w-3.5" />
             <span>{{ t.searchAction }}</span>
             <span class="badge badge-ghost badge-xs tabular-nums">{{ enabledSearchEngines.length }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors"
+            :class="
+              activeTab === 'history'
+                ? 'border-primary text-primary'
+                : 'border-transparent opacity-65 hover:opacity-100'
+            "
+            @click="activeTab = 'history'"
+          >
+            <History class="h-3.5 w-3.5" />
+            <span>{{ settings.locale === 'zh' ? '历史' : 'History' }}</span>
+            <span class="badge badge-ghost badge-xs tabular-nums">
+              {{ displayedHistoryPages.length || searchHistory.length }}
+            </span>
           </button>
 
           <button
@@ -445,16 +657,64 @@ onMounted(() => {
               </button>
             </div>
 
-            <!-- Live Suggestions / Matching Keywords -->
-            <div v-if="!searchQuery.trim()" class="flex flex-col items-center justify-center gap-1.5 py-6 text-xs opacity-60">
-              <Search class="h-5 w-5 opacity-45" />
-              <span>
-                {{
-                  settings.locale === 'zh'
-                    ? '输入关键词获取搜索引擎实时匹配词…'
-                    : 'Type a keyword to get live search suggestions…'
-                }}
-              </span>
+            <!-- Live Suggestions / Recent Search History -->
+            <div v-if="!searchQuery.trim()">
+              <div v-if="searchHistory.length > 0" class="space-y-1">
+                <div class="flex items-center justify-between px-2 pt-0.5 text-[11px] opacity-65">
+                  <span class="inline-flex items-center gap-1 font-medium">
+                    <Clock class="h-3 w-3" />
+                    {{ settings.locale === 'zh' ? '最近搜索' : 'Recent Searches' }}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 px-1.5 text-[11px] opacity-75 hover:opacity-100"
+                    @click="clearSearchHistory"
+                  >
+                    <Trash2 class="h-3 w-3" />
+                    <span>{{ settings.locale === 'zh' ? '清空' : 'Clear' }}</span>
+                  </button>
+                </div>
+                <div
+                  v-for="kw in searchHistory.slice(0, 8)"
+                  :key="kw"
+                  class="group flex items-center gap-1 rounded-xl transition-colors hover:bg-base-200/75"
+                >
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-left text-sm"
+                    @click="runSearch(activeEngine, kw)"
+                  >
+                    <History class="h-3.5 w-3.5 shrink-0 opacity-45" />
+                    <span class="truncate">{{ kw }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-0 group-hover:opacity-75 hover:!opacity-100"
+                    :title="settings.locale === 'zh' ? '填入搜索框' : 'Fill into search box'"
+                    @click.stop="searchQuery = kw; inputRef?.focus()"
+                  >
+                    <ArrowUpLeft class="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle mr-1 h-6 w-6 min-h-0 opacity-0 group-hover:opacity-75 hover:!opacity-100"
+                    :title="settings.locale === 'zh' ? '删除' : 'Remove'"
+                    @click.stop="removeSearchHistoryItem(kw)"
+                  >
+                    <X class="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+              <div v-else class="flex flex-col items-center justify-center gap-1.5 py-6 text-xs opacity-60">
+                <Search class="h-5 w-5 opacity-45" />
+                <span>
+                  {{
+                    settings.locale === 'zh'
+                      ? '输入关键词获取搜索引擎实时匹配词…'
+                      : 'Type a keyword to get live search suggestions…'
+                  }}
+                </span>
+              </div>
             </div>
 
             <div v-else class="space-y-1">
@@ -515,7 +775,109 @@ onMounted(() => {
           </div>
         </template>
 
-        <!-- Tab 3: Direct AI Jump -->
+        <!-- Tab 3: Search Keyword History & Browser Browsing History -->
+        <template v-else-if="activeTab === 'history'">
+          <div class="space-y-2">
+            <!-- Recent Search Keywords Pills -->
+            <div v-if="filteredSearchHistory.length > 0" class="space-y-1.5 px-1">
+              <div class="flex items-center justify-between text-[11px] opacity-65">
+                <span class="inline-flex items-center gap-1 font-medium">
+                  <Search class="h-3 w-3" />
+                  {{ settings.locale === 'zh' ? '搜索记录' : 'Search History' }}
+                </span>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 px-1.5 text-[11px] opacity-75 hover:opacity-100"
+                  @click="clearSearchHistory"
+                >
+                  <Trash2 class="h-3 w-3" />
+                  <span>{{ settings.locale === 'zh' ? '清空' : 'Clear' }}</span>
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <div
+                  v-for="kw in filteredSearchHistory.slice(0, 12)"
+                  :key="kw"
+                  class="inline-flex items-center rounded-full border border-base-content/10 bg-base-200/70 pl-2.5 pr-1 py-0.5 text-xs"
+                >
+                  <button
+                    type="button"
+                    class="max-w-36 truncate hover:text-primary"
+                    @click="runSearch(activeEngine, kw)"
+                  >
+                    {{ kw }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle ml-0.5 h-4 w-4 min-h-0 opacity-55 hover:opacity-100"
+                    @click.stop="removeSearchHistoryItem(kw)"
+                  >
+                    <X class="h-2.5 w-2.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Browser History / Recently Visited Pages -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between px-1.5 text-[11px] opacity-65">
+                <span class="inline-flex items-center gap-1 font-medium">
+                  <History class="h-3 w-3" />
+                  {{
+                    hasBrowserHistory
+                      ? settings.locale === 'zh'
+                        ? '浏览器访问历史'
+                        : 'Browser History'
+                      : settings.locale === 'zh'
+                        ? '最近访问站点'
+                        : 'Recently Visited'
+                  }}
+                </span>
+                <span v-if="historyLoading" class="loading loading-spinner loading-xs" />
+              </div>
+
+              <div v-if="displayedHistoryPages.length > 0" class="space-y-1">
+                <button
+                  v-for="(entry, hIdx) in displayedHistoryPages"
+                  :key="entry.id"
+                  type="button"
+                  class="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-colors"
+                  :class="
+                    selectedHistoryIndex === hIdx
+                      ? 'bg-primary/15 ring-1 ring-primary/35'
+                      : 'hover:bg-base-200/75'
+                  "
+                  @mouseenter="selectedHistoryIndex = hIdx"
+                  @click="openHistoryEntry(entry)"
+                >
+                  <div
+                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-base-content/10 bg-base-200/70"
+                  >
+                    <SiteIcon :url="entry.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="solid" />
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="truncate text-xs font-medium">{{ entry.title }}</span>
+                      <span v-if="entry.lastVisitTime" class="shrink-0 text-[10px] opacity-55">
+                        {{ formatRelativeTime(entry.lastVisitTime) }}
+                      </span>
+                    </div>
+                    <div class="truncate font-mono text-[11px] opacity-55">{{ hostOf(entry.url) }}</div>
+                  </div>
+                  <span v-if="entry.visitCount > 1" class="badge badge-ghost badge-xs shrink-0 tabular-nums">
+                    {{ entry.visitCount }}
+                  </span>
+                </button>
+              </div>
+
+              <div v-else-if="!historyLoading && filteredSearchHistory.length === 0" class="py-6 text-center text-xs opacity-55">
+                {{ settings.locale === 'zh' ? '暂无匹配的历史记录' : 'No matching history found' }}
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <!-- Tab 4: Direct AI Jump -->
         <template v-else>
           <div class="grid grid-cols-2 gap-1.5">
             <button
@@ -659,6 +1021,50 @@ onMounted(() => {
         <Bot class="h-3 w-3" />
         {{ ai.name }}
       </button>
+    </div>
+
+    <!-- Recent Search History Strip in Pure Search Mode -->
+    <div
+      v-if="!searchQuery.trim() && searchHistory.length > 0"
+      class="mt-4 rounded-2xl border border-base-content/10 p-3 shadow-sm"
+      :class="surfaceClass"
+    >
+      <div class="mb-2 flex items-center justify-between gap-2 text-xs">
+        <span class="inline-flex items-center gap-1.5 font-medium opacity-75">
+          <History class="h-3.5 w-3.5 text-primary" />
+          {{ settings.locale === 'zh' ? '最近搜索' : 'Recent Searches' }}
+        </span>
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 px-1.5 text-[11px]"
+          @click="clearSearchHistory"
+        >
+          <Trash2 class="h-3 w-3" />
+          <span>{{ settings.locale === 'zh' ? '清空' : 'Clear' }}</span>
+        </button>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <div
+          v-for="kw in searchHistory.slice(0, 14)"
+          :key="kw"
+          class="inline-flex items-center rounded-full border border-base-content/10 bg-base-200/70 pl-2.5 pr-1 py-0.5 text-xs"
+        >
+          <button
+            type="button"
+            class="max-w-44 truncate hover:text-primary"
+            @click="runSearch(activeEngine, kw)"
+          >
+            {{ kw }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle ml-0.5 h-4 w-4 min-h-0 opacity-55 hover:opacity-100"
+            @click.stop="removeSearchHistoryItem(kw)"
+          >
+            <X class="h-2.5 w-2.5" />
+          </button>
+        </div>
+      </div>
     </div>
 
     <div
