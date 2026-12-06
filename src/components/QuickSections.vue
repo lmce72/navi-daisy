@@ -106,23 +106,23 @@ function openUrl(url: string) {
             {{ t.sections.pinned }}
             <span class="badge badge-ghost badge-xs">{{ pinnedItems.length }}</span>
           </h2>
-          <div v-if="pinnedTotalPages > 1" class="flex items-center gap-0.5 text-[11px] tabular-nums">
+          <div v-if="pinnedTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
             <button
               type="button"
-              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
               :disabled="pinnedPage <= 1"
               @click="pinnedPage--"
             >
-              <ChevronLeft class="h-3.5 w-3.5" />
+              <ChevronLeft class="h-4 w-4" />
             </button>
-            <span class="px-1 opacity-70">{{ pinnedPage }}/{{ pinnedTotalPages }}</span>
+            <span class="px-1 opacity-85">{{ pinnedPage }}/{{ pinnedTotalPages }}</span>
             <button
               type="button"
-              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
               :disabled="pinnedPage >= pinnedTotalPages"
               @click="pinnedPage++"
             >
-              <ChevronRight class="h-3.5 w-3.5" />
+              <ChevronRight class="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -172,23 +172,23 @@ function openUrl(url: string) {
             <span v-else class="badge badge-ghost badge-xs">{{ activeFrequentCount }}</span>
           </h2>
 
-          <div v-if="frequentTotalPages > 1" class="flex items-center gap-0.5 text-[11px] tabular-nums">
+          <div v-if="frequentTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
             <button
               type="button"
-              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
               :disabled="frequentPage <= 1"
               @click="frequentPage--"
             >
-              <ChevronLeft class="h-3.5 w-3.5" />
+              <ChevronLeft class="h-4 w-4" />
             </button>
-            <span class="px-1 opacity-70">{{ frequentPage }}/{{ frequentTotalPages }}</span>
+            <span class="px-1 opacity-85">{{ frequentPage }}/{{ frequentTotalPages }}</span>
             <button
               type="button"
-              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
               :disabled="frequentPage >= frequentTotalPages"
               @click="frequentPage++"
             >
-              <ChevronRight class="h-3.5 w-3.5" />
+              <ChevronRight class="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -261,23 +261,23 @@ function openUrl(url: string) {
             <span v-else class="badge badge-ghost badge-xs">{{ activeRecentCount }}</span>
           </h2>
 
-          <div v-if="recentTotalPages > 1" class="flex items-center gap-0.5 text-[11px] tabular-nums">
+          <div v-if="recentTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
             <button
               type="button"
-              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
               :disabled="recentPage <= 1"
               @click="recentPage--"
             >
-              <ChevronLeft class="h-3.5 w-3.5" />
+              <ChevronLeft class="h-4 w-4" />
             </button>
-            <span class="px-1 opacity-70">{{ recentPage }}/{{ recentTotalPages }}</span>
+            <span class="px-1 opacity-85">{{ recentPage }}/{{ recentTotalPages }}</span>
             <button
               type="button"
-              class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
               :disabled="recentPage >= recentTotalPages"
               @click="recentPage++"
             >
-              <ChevronRight class="h-3.5 w-3.5" />
+              <ChevronRight class="h-4 w-4" />
             </button>
           </div>
         </div>
