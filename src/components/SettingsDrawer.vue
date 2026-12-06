@@ -744,6 +744,15 @@ function handleWallpaperUpload(e: Event) {
           </h3>
           <div class="space-y-1.5 rounded-xl bg-base-200/50 p-3">
             <label class="flex cursor-pointer items-center justify-between text-sm">
+              <span>{{ t.sections.clockCalendar }}</span>
+              <input v-model="settings.showClockCalendar" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between text-sm">
+              <span>{{ t.sections.floatingIconLabels }}</span>
+              <input v-model="settings.floatingIconLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <div class="divider my-0.5" />
+            <label class="flex cursor-pointer items-center justify-between text-sm">
               <span>{{ t.sections.pinned }}</span>
               <input v-model="settings.showPinned" type="checkbox" class="toggle toggle-primary toggle-xs" />
             </label>

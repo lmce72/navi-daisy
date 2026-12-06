@@ -592,18 +592,22 @@ function hostOf(url: string): string {
               <!-- ICON VIEW -->
               <div
                 v-else-if="settings.viewMode === 'icon'"
-                class="grid grid-cols-3 gap-2.5 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8"
+                class="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10"
               >
                 <div
                   v-for="item in itemsForCategory(cat.id)"
                   :key="item.id"
                   :draggable="settings.sortMode === 'manual' && !selectionMode"
-                  class="group relative flex flex-col items-center rounded-2xl border border-transparent p-3 text-center transition-all hover:border-primary/30 hover:bg-base-200/75"
-                  :class="{
-                    'ring-2 ring-primary/60': dragOverItemId === item.id,
-                    'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
-                    'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
-                  }"
+                  class="group relative flex flex-col items-center rounded-2xl border border-transparent p-2.5 text-center transition-all hover:border-primary/30 hover:bg-base-200/75"
+                  :class="[
+                    settings.floatingIconLabels ? 'tooltip tooltip-top' : '',
+                    {
+                      'ring-2 ring-primary/60': dragOverItemId === item.id,
+                      'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
+                      'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
+                    },
+                  ]"
+                  :data-tip="settings.floatingIconLabels ? item.title : undefined"
                   @dragstart="onDragStart(item, $event)"
                   @dragover="onDragOver(item, $event)"
                   @drop="onDrop(item, $event)"
@@ -618,8 +622,7 @@ function hostOf(url: string): string {
                   />
                   <button
                     type="button"
-                    class="flex flex-col items-center gap-2 w-full"
-                    :title="item.description || item.url"
+                    class="flex flex-col items-center gap-1.5 w-full"
                     @click="handleItemPrimaryClick(item)"
                   >
                     <div
@@ -634,7 +637,12 @@ function hostOf(url: string): string {
                       />
                       <Globe v-else class="site-icon-img-grid opacity-60" />
                     </div>
-                    <span class="w-full truncate text-xs font-medium">{{ item.title }}</span>
+                    <span
+                      v-if="!settings.floatingIconLabels"
+                      class="w-full truncate text-xs font-medium"
+                    >
+                      {{ item.title }}
+                    </span>
                   </button>
 
                   <button

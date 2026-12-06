@@ -186,6 +186,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showPinned: true,
   showRecent: true,
   showFrequent: true,
+  showClockCalendar: true,
+  floatingIconLabels: true,
   showAIBar: true,
   rememberStartup: true,
   startupMode: 'full',

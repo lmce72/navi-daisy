@@ -94,6 +94,8 @@ export interface AppSettings {
   showPinned: boolean
   showRecent: boolean
   showFrequent: boolean
+  showClockCalendar: boolean
+  floatingIconLabels: boolean
   showAIBar: boolean
   rememberStartup: boolean
   startupMode: StartupMode

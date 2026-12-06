@@ -122,16 +122,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             <span
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm"
             >
-              <Orbit class="h-4 w-4" />
+              <AppIcon :name="activeProfile.icon" size-class="h-4 w-4" />
             </span>
             <div class="min-w-0 leading-tight">
               <div class="flex items-center gap-1 text-xs sm:text-sm font-bold tracking-tight">
                 <span class="truncate">{{ settings.siteTitle || 'AstroScope Navi' }}</span>
                 <ChevronDown class="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 opacity-60" />
               </div>
-              <div class="flex items-center gap-1 max-w-40 sm:max-w-44 text-[10px] sm:text-[11px] opacity-70">
-                <AppIcon :name="activeProfile.icon" size-class="h-3 w-3 shrink-0" />
-                <span class="truncate">{{ activeProfile.name }}</span>
+              <div class="max-w-40 sm:max-w-44 truncate text-[10px] sm:text-[11px] opacity-70">
+                {{ activeProfile.name }}
               </div>
             </div>
           </div>
@@ -187,7 +186,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
         <!-- Search Toggle Button -->
         <div
           v-if="!settings.pureSearchMode"
-          class="tooltip tooltip-bottom"
+          :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
           :data-tip="`${t.searchAction} (/)`"
         >
           <button
@@ -204,14 +203,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
         <div class="hidden md:flex items-center gap-1">
           <!-- View Switcher -->
           <div v-if="!settings.pureSearchMode" class="dropdown dropdown-end">
-            <div class="tooltip tooltip-bottom" :data-tip="t.views[settings.viewMode]">
+            <div
+              :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
+              :data-tip="t.views[settings.viewMode]"
+            >
               <div
                 tabindex="0"
                 role="button"
                 class="btn btn-ghost btn-sm gap-1 px-2 hover:bg-base-content/10"
               >
                 <component :is="currentViewIcon" class="h-4 w-4" />
-                <span class="hidden xl:inline text-xs">{{ t.views[settings.viewMode] }}</span>
+                <span v-if="!settings.floatingIconLabels" class="hidden xl:inline text-xs">
+                  {{ t.views[settings.viewMode] }}
+                </span>
                 <ChevronDown class="h-3 w-3 opacity-60" />
               </div>
             </div>
@@ -232,15 +236,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             </ul>
           </div>
 
-          <button
-            type="button"
-            class="btn btn-primary btn-sm gap-1.5"
-            @click="emit('open-add-site')"
+          <div
+            :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
+            :data-tip="t.addSite"
           >
-            <Plus class="h-4 w-4" />
-            <span class="hidden lg:inline">{{ t.addSite }}</span>
-          </button>
-          <div class="tooltip tooltip-bottom" :data-tip="t.addCategory">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              :class="settings.floatingIconLabels ? 'btn-square' : 'gap-1.5'"
+              @click="emit('open-add-site')"
+            >
+              <Plus class="h-4 w-4" />
+              <span v-if="!settings.floatingIconLabels" class="hidden lg:inline">{{ t.addSite }}</span>
+            </button>
+          </div>
+          <div
+            :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
+            :data-tip="t.addCategory"
+          >
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
@@ -249,7 +262,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
               <FolderPlus class="h-4 w-4" />
             </button>
           </div>
-          <div class="tooltip tooltip-bottom" :data-tip="t.batchImport">
+          <div
+            :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
+            :data-tip="t.batchImport"
+          >
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
@@ -258,7 +274,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
               <Upload class="h-4 w-4" />
             </button>
           </div>
-          <div class="tooltip tooltip-bottom" :data-tip="t.tools.button">
+          <div
+            :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
+            :data-tip="t.tools.button"
+          >
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
@@ -268,7 +287,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             </button>
           </div>
           <div
-            class="tooltip tooltip-bottom"
+            :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="settings.locale === 'zh' ? 'Switch to English' : '切换中文'"
           >
             <button
@@ -280,7 +299,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             </button>
           </div>
           <div
-            class="tooltip tooltip-bottom"
+            :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="
               activeProfile.colorMode === 'system'
                 ? t.drawer.modeSystem
@@ -297,7 +316,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
               <component :is="modeIcon" class="h-4 w-4" />
             </button>
           </div>
-          <div class="tooltip tooltip-bottom tooltip-left" :data-tip="t.settings">
+          <div
+            :class="{ 'tooltip tooltip-bottom tooltip-left': settings.floatingIconLabels }"
+            :data-tip="t.settings"
+          >
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"

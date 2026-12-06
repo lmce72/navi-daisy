@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, ref } from 'vue'
 import AmbientBackground from './components/AmbientBackground.vue'
+import ClockCalendarBar from './components/ClockCalendarBar.vue'
 import NavigationViews from './components/NavigationViews.vue'
 import QuickSections from './components/QuickSections.vue'
 import SearchHub from './components/SearchHub.vue'
@@ -75,6 +76,7 @@ function openEditCategory(cat: NavCategory) {
 
       <!-- Full Navigation Workspace -->
       <template v-else>
+        <ClockCalendarBar v-if="settings.showClockCalendar" />
         <QuickSections />
         <NavigationViews
           @add-site="openAddSite"
