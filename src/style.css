@@ -204,15 +204,21 @@
   text-shadow: none;
 }
 
-/* Fix daisyUI .btn-ghost hover background (defaults to --color-base-200) on flipped glass surfaces */
-:root[data-mode="light"][data-glass-tone="dark"]
-  :is(.surface-glass, .surface-minimal, .surface-neon)
-  .btn-ghost:not([class^="bg-base-"]):not([class*=" bg-base-"]):hover,
-:root[data-mode="dark"][data-glass-tone="light"]
-  :is(.surface-glass, .surface-minimal, .surface-neon)
-  .btn-ghost:not([class^="bg-base-"]):not([class*=" bg-base-"]):hover {
-  background-color: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+/* Use accent color background + WCAG ink on .btn-ghost hover inside glass surfaces */
+:is(.surface-glass, .surface-minimal, .surface-neon)
+  .btn-ghost:not([class^="bg-base-"]):not([class*=" bg-base-"]):not(.text-error):hover {
+  background-color: var(--color-primary);
+  color: var(--color-primary-content);
   border-color: transparent;
+  text-shadow: none;
+}
+
+:is(.surface-glass, .surface-minimal, .surface-neon)
+  .btn-ghost.text-error:hover {
+  background-color: var(--color-error);
+  color: var(--color-error-content);
+  border-color: transparent;
+  text-shadow: none;
 }
 
 /* Text floating directly over the wallpaper (outside cards, e.g., sort label & footer) */
