@@ -608,9 +608,14 @@ function hostOf(url: string): string {
                           class="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-60"
                         />
                       </button>
-                      <p class="mt-0.5 line-clamp-2 text-xs opacity-70">
-                        {{ item.description || hostOf(item.url) }}
-                      </p>
+                      <div class="mt-0.5 text-xs">
+                        <p class="line-clamp-2 opacity-70 group-hover:hidden">
+                          {{ item.description || hostOf(item.url) }}
+                        </p>
+                        <p class="hidden line-clamp-2 break-all font-mono text-[11px] text-primary/85 group-hover:block">
+                          {{ item.url.replace(/^https?:\/\//i, '').replace(/\/$/, '') }}
+                        </p>
+                      </div>
                     </div>
                   </div>
 
