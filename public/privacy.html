@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — AstroScope Navi</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 20px 64px;
+        line-height: 1.7;
+        color: #1e293b;
+        background: #f8fafc;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          color: #e2e8f0;
+          background: #0f172a;
+        }
+        .card {
+          background: #1e293b;
+          border-color: rgba(148, 163, 184, 0.2);
+        }
+        a {
+          color: #60a5fa;
+        }
+      }
+      .card {
+        background: #ffffff;
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        border-radius: 16px;
+        padding: 28px 32px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+      }
+      h1 {
+        margin-top: 0;
+        font-size: 1.75rem;
+      }
+      h2 {
+        margin-top: 1.6rem;
+        font-size: 1.15rem;
+      }
+      .meta {
+        font-size: 0.875rem;
+        opacity: 0.7;
+        margin-bottom: 1.5rem;
+      }
+      ul {
+        padding-left: 1.25rem;
+      }
+      a {
+        color: #2563eb;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Privacy Policy — AstroScope Navi</h1>
+      <p class="meta">Last Updated: December 6, 2026</p>
+
+      <p>
+        <strong>AstroScope Navi</strong> is a personal browser New Tab navigation homepage extension.
+        We respect your privacy and designed the extension to operate locally on your device by default.
+      </p>
+
+      <h2>1. Data Accessed &amp; How It Is Used</h2>
+      <ul>
+        <li>
+          <strong>Browser History (<code>history</code> permission):</strong>
+          Read strictly locally inside your browser to aggregate your most-visited and recently-visited
+          domains on the New Tab page and to power the built-in History search tab. Your browsing
+          history is <strong>never</strong> transmitted to third-party servers, never logged, and never
+          shared.
+        </li>
+        <li>
+          <strong>Bookmarks, Categories, Themes &amp; Settings:</strong>
+          Stored locally in your browser (<code>localStorage</code> and <code>IndexedDB</code>).
+        </li>
+        <li>
+          <strong>Optional User-Configured Cloud Sync:</strong>
+          If you enable Cloud Sync, your navigation configuration (categories, saved links, layout
+          settings, and board notes — never raw browser history) is synchronized only with the personal
+          sync endpoint you configure (such as your own Cloudflare Workers KV or WebDAV server).
+        </li>
+        <li>
+          <strong>Favicon &amp; Search Suggestions Proxy:</strong>
+          When loading site icons or optional search autocomplete suggestions, only the target website
+          hostname or your active search query is sent to the configured Worker proxy to retrieve
+          favicons or autocomplete suggestions. No personal identifiers or cookies are collected.
+        </li>
+      </ul>
+
+      <h2>2. No Tracking, Advertising, or Data Selling</h2>
+      <p>
+        AstroScope Navi does <strong>not</strong> include analytics, ad trackers, telemetry SDKs, or
+        remote executable scripts. We do not sell, rent, or transfer user data to any third parties.
+      </p>
+
+      <h2>3. Data Control &amp; Deletion</h2>
+      <p>
+        You can export, reset, or clear all locally cached data at any time from the extension's
+        Settings panel, or by uninstalling the extension from your browser.
+      </p>
+
+      <h2>4. Contact</h2>
+      <p>
+        Source code and issue tracker:
+        <a href="https://github.com/lmce72/navi-daisy" target="_blank" rel="noopener noreferrer">
+          https://github.com/lmce72/navi-daisy
+        </a>
+      </p>
+    </main>
+  </body>
+</html>

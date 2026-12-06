@@ -3,6 +3,7 @@
   "name": "AstroScope Navi",
   "version": "2.0.0",
   "description": "Replace your browser New Tab with AstroScope Navi personal navigation homepage.",
+  "homepage_url": "https://navi-daisy.rss-cf-proxy.workers.dev",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
