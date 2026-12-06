@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Clock, Flame, Globe, History, Pin } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Clock, Flame, Globe, History, Pin, SlidersHorizontal } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavItem } from '../types/navigation'
@@ -28,6 +28,12 @@ const pageSize = computed(() => Math.max(Number(settings.value.quickCardPageSize
 const pinnedPage = ref(1)
 const frequentPage = ref(1)
 const recentPage = ref(1)
+const openCardSettings = ref<'frequent' | 'recent' | null>(null)
+
+function adjustPageSize(delta: number) {
+  const next = Math.min(24, Math.max(2, (Number(settings.value.quickCardPageSize) || 8) + delta))
+  settings.value.quickCardPageSize = next
+}
 
 const pinnedTotalPages = computed(() => Math.max(1, Math.ceil(pinnedItems.value.length / pageSize.value)))
 const pagedPinned = computed(() => {
@@ -166,7 +172,7 @@ function openUrl(url: string) {
     <!-- 2. Most Frequent -->
     <div
       v-if="settings.showFrequent"
-      class="card border border-base-content/10 shadow-sm"
+      class="card relative overflow-visible border border-base-content/10 shadow-sm"
       :class="surfaceClass"
     >
       <div class="card-body p-4">
@@ -185,33 +191,79 @@ function openUrl(url: string) {
             <span v-else class="badge badge-ghost badge-xs">{{ activeFrequentCount }}</span>
           </h2>
 
-          <div v-if="frequentTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
-              :disabled="frequentPage <= 1"
-              @click="frequentPage--"
-            >
-              <ChevronLeft class="h-4 w-4" />
-            </button>
-            <span class="px-1 opacity-85">{{ frequentPage }}/{{ frequentTotalPages }}</span>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
-              :disabled="frequentPage >= frequentTotalPages"
-              @click="frequentPage++"
-            >
-              <ChevronRight class="h-4 w-4" />
-            </button>
+          <div class="flex items-center gap-1">
+            <div v-if="frequentTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                :disabled="frequentPage <= 1"
+                @click="frequentPage--"
+              >
+                <ChevronLeft class="h-4 w-4" />
+              </button>
+              <span class="px-1 opacity-85">{{ frequentPage }}/{{ frequentTotalPages }}</span>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                :disabled="frequentPage >= frequentTotalPages"
+                @click="frequentPage++"
+              >
+                <ChevronRight class="h-4 w-4" />
+              </button>
+            </div>
+
+            <!-- Inline Quick Customize Popover -->
+            <div class="relative">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                :class="openCardSettings === 'frequent' ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+                :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
+                @click.stop="openCardSettings = openCardSettings === 'frequent' ? null : 'frequent'"
+              >
+                <SlidersHorizontal class="h-3.5 w-3.5" />
+              </button>
+              <div
+                v-if="openCardSettings === 'frequent'"
+                class="fixed inset-0 z-20"
+                @click="openCardSettings = null"
+              />
+              <div
+                v-if="openCardSettings === 'frequent'"
+                class="absolute right-0 top-full z-30 mt-1.5 w-52 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
+              >
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示访问次数' : 'Show visits' }}</span>
+                  <input v-model="settings.showClickCounts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
+                  <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                  <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
+                  <div class="flex items-center gap-1 tabular-nums">
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-2)">-</button>
+                    <span class="w-5 text-center font-semibold">{{ pageSize }}</span>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(2)">+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0" class="quick-items-grid">
+        <div
+          v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0"
+          :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+        >
           <button
             v-for="entry in pagedHistoryFrequent"
             :key="entry.domain"
             type="button"
-            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-accent/40 hover:bg-accent/10"
+            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-accent/40 hover:bg-accent/10"
+            :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"
+            :data-tip="!settings.showSiteUrl ? `${entry.domain} (${entry.visits})` : undefined"
             @click="openUrl(entry.url)"
           >
             <img
@@ -222,17 +274,22 @@ function openUrl(url: string) {
               loading="lazy"
             />
             <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
-            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
+            <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
             <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ entry.visits }}</span>
           </button>
         </div>
 
-        <div v-else-if="pagedFrequentItems.length > 0" class="quick-items-grid">
+        <div
+          v-else-if="pagedFrequentItems.length > 0"
+          :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+        >
           <button
             v-for="item in pagedFrequentItems"
             :key="item.id"
             type="button"
-            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-accent/40 hover:bg-accent/10"
+            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-accent/40 hover:bg-accent/10"
+            :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"
+            :data-tip="!settings.showSiteUrl ? `${item.title} (${item.clicks})` : undefined"
             @click="openItem(item)"
           >
             <span
@@ -250,7 +307,7 @@ function openUrl(url: string) {
               loading="lazy"
             />
             <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
-            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
+            <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
             <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ item.clicks }}</span>
           </button>
         </div>
@@ -262,7 +319,7 @@ function openUrl(url: string) {
     <!-- 3. Recently Visited -->
     <div
       v-if="settings.showRecent"
-      class="card border border-base-content/10 shadow-sm"
+      class="card relative overflow-visible border border-base-content/10 shadow-sm"
       :class="surfaceClass"
     >
       <div class="card-body p-4">
@@ -281,33 +338,75 @@ function openUrl(url: string) {
             <span v-else class="badge badge-ghost badge-xs">{{ activeRecentCount }}</span>
           </h2>
 
-          <div v-if="recentTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
-              :disabled="recentPage <= 1"
-              @click="recentPage--"
-            >
-              <ChevronLeft class="h-4 w-4" />
-            </button>
-            <span class="px-1 opacity-85">{{ recentPage }}/{{ recentTotalPages }}</span>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
-              :disabled="recentPage >= recentTotalPages"
-              @click="recentPage++"
-            >
-              <ChevronRight class="h-4 w-4" />
-            </button>
+          <div class="flex items-center gap-1">
+            <div v-if="recentTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                :disabled="recentPage <= 1"
+                @click="recentPage--"
+              >
+                <ChevronLeft class="h-4 w-4" />
+              </button>
+              <span class="px-1 opacity-85">{{ recentPage }}/{{ recentTotalPages }}</span>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                :disabled="recentPage >= recentTotalPages"
+                @click="recentPage++"
+              >
+                <ChevronRight class="h-4 w-4" />
+              </button>
+            </div>
+
+            <!-- Inline Quick Customize Popover -->
+            <div class="relative">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                :class="openCardSettings === 'recent' ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+                :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
+                @click.stop="openCardSettings = openCardSettings === 'recent' ? null : 'recent'"
+              >
+                <SlidersHorizontal class="h-3.5 w-3.5" />
+              </button>
+              <div
+                v-if="openCardSettings === 'recent'"
+                class="fixed inset-0 z-20"
+                @click="openCardSettings = null"
+              />
+              <div
+                v-if="openCardSettings === 'recent'"
+                class="absolute right-0 top-full z-30 mt-1.5 w-52 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
+              >
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
+                  <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                  <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
+                  <div class="flex items-center gap-1 tabular-nums">
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-2)">-</button>
+                    <span class="w-5 text-center font-semibold">{{ pageSize }}</span>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(2)">+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div v-if="hasBrowserHistory && pagedHistoryRecent.length > 0" class="quick-items-grid">
+        <div
+          v-if="hasBrowserHistory && pagedHistoryRecent.length > 0"
+          :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+        >
           <button
             v-for="entry in pagedHistoryRecent"
             :key="entry.domain"
             type="button"
-            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-secondary/40 hover:bg-secondary/10"
+            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-secondary/40 hover:bg-secondary/10"
+            :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"
+            :data-tip="!settings.showSiteUrl ? entry.domain : undefined"
             @click="openUrl(entry.url)"
           >
             <img
@@ -318,16 +417,21 @@ function openUrl(url: string) {
               loading="lazy"
             />
             <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
-            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
+            <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
           </button>
         </div>
 
-        <div v-else-if="pagedRecentItems.length > 0" class="quick-items-grid">
+        <div
+          v-else-if="pagedRecentItems.length > 0"
+          :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+        >
           <button
             v-for="item in pagedRecentItems"
             :key="item.id"
             type="button"
-            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-secondary/40 hover:bg-secondary/10"
+            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-secondary/40 hover:bg-secondary/10"
+            :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"
+            :data-tip="!settings.showSiteUrl ? item.title : undefined"
             @click="openItem(item)"
           >
             <span
@@ -345,7 +449,7 @@ function openUrl(url: string) {
               loading="lazy"
             />
             <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
-            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
+            <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
           </button>
         </div>
 
