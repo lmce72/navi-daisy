@@ -92,6 +92,77 @@ export default {
     }
 
     // =========================================================================
+    // Search Engine Autocomplete Suggestions Proxy: GET /api/suggest?q=&engine=
+    // =========================================================================
+    if (url.pathname === '/api/suggest' && request.method === 'GET') {
+      const q = (url.searchParams.get('q') || '').trim()
+      const engine = (url.searchParams.get('engine') || 'google').toLowerCase()
+      if (!q) {
+        return jsonResponse({ query: '', engine, suggestions: [] })
+      }
+
+      const fetchSuggestList = async (targetEngine: string): Promise<string[]> => {
+        const enc = encodeURIComponent(q)
+        if (targetEngine.includes('bilibili')) {
+          const r = await fetch(`https://s.search.bilibili.com/main/suggest?term=${enc}`, {
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+          })
+          if (!r.ok) return []
+          const data = (await r.json()) as { result?: { tag?: Array<{ value?: string }> } }
+          return (data.result?.tag || []).map((t) => String(t.value || '').trim()).filter(Boolean)
+        }
+        if (targetEngine.includes('duckduckgo')) {
+          const r = await fetch(`https://duckduckgo.com/ac/?q=${enc}&type=list`, {
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+          })
+          if (!r.ok) return []
+          const data = (await r.json()) as [string, string[]]
+          return Array.isArray(data?.[1]) ? data[1].map((s) => String(s).trim()).filter(Boolean) : []
+        }
+        if (targetEngine.includes('bing')) {
+          const r = await fetch(`https://api.bing.com/osjson.aspx?query=${enc}`, {
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+          })
+          if (!r.ok) return []
+          const data = (await r.json()) as [string, string[]]
+          return Array.isArray(data?.[1]) ? data[1].map((s) => String(s).trim()).filter(Boolean) : []
+        }
+        // Default: Google Firefox suggest endpoint (fast, clean JSON array)
+        const r = await fetch(
+          `https://suggestqueries.google.com/complete/search?client=firefox&q=${enc}`,
+          { headers: { 'User-Agent': 'Mozilla/5.0' } },
+        )
+        if (!r.ok) return []
+        const data = (await r.json()) as [string, string[]]
+        return Array.isArray(data?.[1]) ? data[1].map((s) => String(s).trim()).filter(Boolean) : []
+      }
+
+      let suggestions: string[] = []
+      try {
+        suggestions = await fetchSuggestList(engine)
+        if (suggestions.length === 0 && engine !== 'bing') {
+          suggestions = await fetchSuggestList('bing')
+        }
+      } catch {
+        try {
+          suggestions = await fetchSuggestList('bing')
+        } catch {
+          suggestions = []
+        }
+      }
+
+      const unique = Array.from(new Set(suggestions)).slice(0, 8)
+      return new Response(JSON.stringify({ query: q, engine, suggestions: unique }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'public, max-age=60',
+          ...CORS_HEADERS,
+        },
+      })
+    }
+
+    // =========================================================================
     // Config Sync API: GET / PUT /api/sync
     // =========================================================================
     if (url.pathname === '/api/sync') {
