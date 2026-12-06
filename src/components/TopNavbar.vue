@@ -242,6 +242,7 @@ onBeforeUnmount(() => {
             type="button"
             class="btn btn-sm btn-circle"
             :class="searchOpen ? 'btn-primary' : 'btn-ghost hover:bg-base-content/10'"
+            :aria-label="t.searchAction"
             @click="searchOpen = !searchOpen"
           >
             <Search class="h-4 w-4" />
@@ -303,6 +304,7 @@ onBeforeUnmount(() => {
               type="button"
               class="btn btn-primary btn-sm"
               :class="settings.floatingIconLabels ? 'btn-circle' : 'rounded-full gap-1.5'"
+              :aria-label="t.addSite"
               @click="emit('open-add-site')"
             >
               <Plus class="h-4 w-4" />
@@ -316,6 +318,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
+              :aria-label="t.addCategory"
               @click="emit('open-add-category')"
             >
               <FolderPlus class="h-4 w-4" />
@@ -329,6 +332,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10 text-primary"
+              :aria-label="settings.locale === 'zh' ? '安装浏览器扩展' : 'Install Browser Extension'"
               @click="emit('open-install-ext')"
             >
               <Puzzle class="h-4 w-4" />
@@ -341,6 +345,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
+              :aria-label="t.batchImport"
               @click="emit('open-batch-import')"
             >
               <Cloud class="h-4 w-4" />
@@ -353,6 +358,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
+              :aria-label="t.tools.button"
               @click="emit('open-tools')"
             >
               <Wrench class="h-4 w-4" />
@@ -365,6 +371,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
+              :aria-label="settings.locale === 'zh' ? 'Switch to English' : '切换中文'"
               @click="toggleLocale"
             >
               <Languages class="h-4 w-4" />
@@ -383,6 +390,13 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
+              :aria-label="
+                activeProfile.colorMode === 'system'
+                  ? t.drawer.modeSystem
+                  : activeProfile.colorMode === 'dark'
+                    ? t.drawer.modeDark
+                    : t.drawer.modeLight
+              "
               @click="cycleColorMode"
             >
               <component :is="modeIcon" class="h-4 w-4" />
@@ -395,6 +409,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
+              :aria-label="t.settings"
               @click="emit('open-settings')"
             >
               <Settings class="h-4 w-4" />
@@ -407,6 +422,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
+            :aria-label="settings.locale === 'zh' ? '打开菜单' : 'Open menu'"
             @click="mobileMenuOpen = !mobileMenuOpen"
           >
             <Menu class="h-4 w-4" />

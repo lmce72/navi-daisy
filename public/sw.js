@@ -1,5 +1,5 @@
 /* AstroScope Navi Service Worker: Instant Local App-Shell & Font/Icon Cache */
-const SHELL_CACHE = 'astroscope-shell-v1'
+const SHELL_CACHE = 'astroscope-shell-v2'
 const ASSET_CACHE = 'astroscope-assets-v1'
 
 self.addEventListener('install', (event) => {
@@ -65,18 +65,38 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Stale-While-Revalidate for same-origin app shell & hashed static assets
+  // Network-First for HTML navigation requests so deploys never serve stale index.html -> missing hashed JS
+  if (
+    url.origin === self.location.origin &&
+    (req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html')
+  ) {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        try {
+          const fresh = await fetch(req)
+          if (fresh.ok) cache.put(req, fresh.clone())
+          return fresh
+        } catch {
+          return (await cache.match(req)) || (await cache.match('/index.html')) || Response.error()
+        }
+      }),
+    )
+    return
+  }
+
+  // Cache-First for immutable hashed static assets (/assets/*)
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
         const cached = await cache.match(req)
-        const networkPromise = fetch(req)
-          .then((fresh) => {
-            if (fresh.ok) cache.put(req, fresh.clone())
-            return fresh
-          })
-          .catch(() => cached)
-        return cached || networkPromise
+        if (cached) return cached
+        try {
+          const fresh = await fetch(req)
+          if (fresh.ok) cache.put(req, fresh.clone())
+          return fresh
+        } catch {
+          return Response.error()
+        }
       }),
     )
   }

@@ -76,12 +76,14 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
     background-color: var(--color-base-100);
     color: var(--color-base-content);
     font-family: var(--font-latin, 'Inter'), var(--font-cjk, 'PingFang SC'), system-ui, -apple-system, sans-serif;
   }
 
   body {
+    overflow-x: clip;
     background-color: transparent;
     color: var(--color-base-content);
     font-family: inherit;
