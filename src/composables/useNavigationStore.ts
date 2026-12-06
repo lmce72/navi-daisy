@@ -659,6 +659,16 @@ export function useNavigationStore() {
     pushToast(`${t.value.toast.deleted}: ${target.title}`, 'warning', true)
   }
 
+  function batchDeleteItems(ids: string[]) {
+    if (ids.length === 0) return
+    const idSet = new Set(ids)
+    const count = items.value.filter((i) => idSet.has(i.id)).length
+    if (count === 0) return
+    pushUndoSnapshot(`batch-delete:${count}`)
+    items.value = items.value.filter((i) => !idSet.has(i.id))
+    pushToast(`${t.value.toast.deleted} (${count})`, 'warning', true)
+  }
+
   function togglePin(id: string) {
     const target = items.value.find((i) => i.id === id)
     if (!target) return
@@ -903,6 +913,7 @@ export function useNavigationStore() {
     addItem,
     updateItem,
     deleteItem,
+    batchDeleteItems,
     togglePin,
     reorderItem,
     addCategory,

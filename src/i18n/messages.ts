@@ -161,6 +161,14 @@ const zh = {
     saveRow: '保存行',
     cancelRow: '取消',
   },
+  batchSelect: {
+    toggle: '批量选择',
+    done: '退出选择',
+    selected: '已选',
+    selectCategory: '全选本类',
+    clear: '清空',
+    deleteSelected: '批量删除',
+  },
   sync: {
     tabCloud: '云端同步',
     tabJsPlugin: 'JS 插件导入',
@@ -371,6 +379,14 @@ const en: typeof zh = {
     toggle: 'Inline Table Edit',
     saveRow: 'Save Row',
     cancelRow: 'Cancel',
+  },
+  batchSelect: {
+    toggle: 'Select',
+    done: 'Done',
+    selected: 'Selected',
+    selectCategory: 'Select All',
+    clear: 'Clear',
+    deleteSelected: 'Delete Selected',
   },
   sync: {
     tabCloud: 'Cloud Sync',

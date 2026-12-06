@@ -3,6 +3,7 @@ import {
   ArrowDownAZ,
   ArrowUpDown,
   Check,
+  CheckSquare,
   ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -37,11 +38,69 @@ const {
   togglePin,
   updateItem,
   deleteItem,
+  batchDeleteItems,
   reorderItem,
   toggleCategoryCollapse,
   setAllCategoriesCollapsed,
   setSortMode,
 } = useNavigationStore()
+
+const selectionMode = ref(false)
+const selectedIds = ref<Set<string>>(new Set())
+
+function toggleSelectionMode() {
+  selectionMode.value = !selectionMode.value
+  if (!selectionMode.value) {
+    selectedIds.value = new Set()
+  }
+}
+
+function isSelected(id: string): boolean {
+  return selectedIds.value.has(id)
+}
+
+function toggleSelect(id: string) {
+  const next = new Set(selectedIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selectedIds.value = next
+}
+
+function isCategoryAllSelected(categoryId: string): boolean {
+  const list = itemsForCategory(categoryId)
+  return list.length > 0 && list.every((i) => selectedIds.value.has(i.id))
+}
+
+function toggleSelectCategory(categoryId: string) {
+  const list = itemsForCategory(categoryId)
+  if (list.length === 0) return
+  const next = new Set(selectedIds.value)
+  const allSelected = list.every((i) => next.has(i.id))
+  for (const item of list) {
+    if (allSelected) next.delete(item.id)
+    else next.add(item.id)
+  }
+  selectedIds.value = next
+}
+
+function clearSelection() {
+  selectedIds.value = new Set()
+}
+
+function confirmBatchDelete() {
+  const ids = Array.from(selectedIds.value)
+  if (ids.length === 0) return
+  batchDeleteItems(ids)
+  selectedIds.value = new Set()
+}
+
+function handleItemPrimaryClick(item: NavItem) {
+  if (selectionMode.value) {
+    toggleSelect(item.id)
+  } else {
+    recordVisit(item)
+  }
+}
 
 const draggedItemId = ref<string | null>(null)
 const dragOverItemId = ref<string | null>(null)
@@ -153,20 +212,66 @@ function hostOf(url: string): string {
         </span>
       </div>
 
-      <div v-if="settings.viewMode !== 'category'" class="flex items-center gap-1">
+      <div class="flex items-center gap-1.5">
         <button
           type="button"
-          class="btn btn-ghost btn-xs gap-1"
-          @click="setAllCategoriesCollapsed(false)"
+          class="btn btn-xs gap-1"
+          :class="selectionMode ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+          @click="toggleSelectionMode"
         >
-          <ChevronsUpDown class="h-3.5 w-3.5" />
+          <CheckSquare class="h-3.5 w-3.5" />
+          <span>{{ selectionMode ? t.batchSelect.done : t.batchSelect.toggle }}</span>
+        </button>
+
+        <template v-if="settings.viewMode !== 'category'">
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs gap-1"
+            @click="setAllCategoriesCollapsed(false)"
+          >
+            <ChevronsUpDown class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs gap-1"
+            @click="setAllCategoriesCollapsed(true)"
+          >
+            <ChevronsDownUp class="h-3.5 w-3.5" />
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <!-- Batch Selection Action Bar -->
+    <div
+      v-if="selectionMode"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/35 px-3.5 py-2.5 shadow-sm"
+      :class="surfaceClass"
+    >
+      <div class="flex items-center gap-2 text-xs font-medium">
+        <CheckSquare class="h-4 w-4 text-primary" />
+        <span>
+          {{ t.batchSelect.selected }}:
+          <strong class="text-primary">{{ selectedIds.size }}</strong>
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs"
+          :disabled="selectedIds.size === 0"
+          @click="clearSelection"
+        >
+          {{ t.batchSelect.clear }}
         </button>
         <button
           type="button"
-          class="btn btn-ghost btn-xs gap-1"
-          @click="setAllCategoriesCollapsed(true)"
+          class="btn btn-error btn-xs gap-1"
+          :disabled="selectedIds.size === 0"
+          @click="confirmBatchDelete"
         >
-          <ChevronsDownUp class="h-3.5 w-3.5" />
+          <Trash2 class="h-3.5 w-3.5" />
+          <span>{{ t.batchSelect.deleteSelected }} ({{ selectedIds.size }})</span>
         </button>
       </div>
     </div>
@@ -195,6 +300,15 @@ function hostOf(url: string): string {
             </h3>
             <div class="flex shrink-0 items-center gap-0.5">
               <button
+                v-if="selectionMode"
+                type="button"
+                class="btn btn-xs"
+                :class="isCategoryAllSelected(cat.id) ? 'btn-primary' : 'btn-ghost'"
+                @click="toggleSelectCategory(cat.id)"
+              >
+                {{ t.batchSelect.selectCategory }}
+              </button>
+              <button
                 type="button"
                 class="btn btn-ghost btn-xs btn-square"
                 :title="t.addSite"
@@ -219,11 +333,12 @@ function hostOf(url: string): string {
             <li
               v-for="item in itemsForCategory(cat.id)"
               :key="item.id"
-              :draggable="settings.sortMode === 'manual'"
+              :draggable="settings.sortMode === 'manual' && !selectionMode"
               class="group flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-base-200/75"
               :class="{
                 'ring-2 ring-primary/50': dragOverItemId === item.id,
-                'cursor-grab': settings.sortMode === 'manual',
+                'bg-primary/15 ring-1 ring-primary/50': selectionMode && isSelected(item.id),
+                'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
               }"
               @dragstart="onDragStart(item, $event)"
               @dragover="onDragOver(item, $event)"
@@ -233,8 +348,15 @@ function hostOf(url: string): string {
               <button
                 type="button"
                 class="flex min-w-0 flex-1 items-center gap-2 text-left"
-                @click="recordVisit(item)"
+                @click="handleItemPrimaryClick(item)"
               >
+                <input
+                  v-if="selectionMode"
+                  type="checkbox"
+                  class="checkbox checkbox-primary checkbox-xs pointer-events-none"
+                  :checked="isSelected(item.id)"
+                  tabindex="-1"
+                />
                 <img
                   v-if="item.icon"
                   :src="item.icon"
@@ -306,6 +428,15 @@ function hostOf(url: string): string {
 
           <div class="flex shrink-0 items-center gap-1">
             <button
+              v-if="selectionMode"
+              type="button"
+              class="btn btn-xs"
+              :class="isCategoryAllSelected(cat.id) ? 'btn-primary' : 'btn-ghost'"
+              @click="toggleSelectCategory(cat.id)"
+            >
+              {{ t.batchSelect.selectCategory }}
+            </button>
+            <button
               type="button"
               class="btn btn-ghost btn-xs gap-1"
               @click="emit('add-site', cat.id)"
@@ -343,22 +474,32 @@ function hostOf(url: string): string {
                 <article
                   v-for="item in itemsForCategory(cat.id)"
                   :key="item.id"
-                  :draggable="settings.sortMode === 'manual'"
+                  :draggable="settings.sortMode === 'manual' && !selectionMode"
                   class="group relative flex flex-col justify-between rounded-xl border border-base-content/10 bg-base-200/45 p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-base-200/80 hover:shadow-md"
                   :class="{
                     'ring-2 ring-primary/60': dragOverItemId === item.id,
-                    'cursor-grab active:cursor-grabbing': settings.sortMode === 'manual',
+                    'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
+                    'cursor-pointer': selectionMode,
+                    'cursor-grab active:cursor-grabbing': settings.sortMode === 'manual' && !selectionMode,
                   }"
+                  @click="selectionMode ? toggleSelect(item.id) : undefined"
                   @dragstart="onDragStart(item, $event)"
                   @dragover="onDragOver(item, $event)"
                   @drop="onDrop(item, $event)"
                   @dragend="onDragEnd"
                 >
+                  <input
+                    v-if="selectionMode"
+                    type="checkbox"
+                    class="checkbox checkbox-primary checkbox-xs absolute top-2.5 right-2.5 pointer-events-none"
+                    :checked="isSelected(item.id)"
+                    tabindex="-1"
+                  />
                   <div class="flex items-start gap-3">
                     <button
                       type="button"
                       class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-base-100 shadow-xs border border-base-content/10"
-                      @click="recordVisit(item)"
+                      @click.stop="handleItemPrimaryClick(item)"
                     >
                       <img
                         v-if="item.icon"
@@ -374,12 +515,13 @@ function hostOf(url: string): string {
                       <button
                         type="button"
                         class="flex w-full items-center gap-1.5 text-left"
-                        @click="recordVisit(item)"
+                        @click.stop="handleItemPrimaryClick(item)"
                       >
                         <span class="truncate font-semibold text-sm group-hover:text-primary">
                           {{ item.title }}
                         </span>
                         <ExternalLink
+                          v-if="!selectionMode"
                           class="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-60"
                         />
                       </button>
@@ -441,22 +583,30 @@ function hostOf(url: string): string {
                 <div
                   v-for="item in itemsForCategory(cat.id)"
                   :key="item.id"
-                  :draggable="settings.sortMode === 'manual'"
+                  :draggable="settings.sortMode === 'manual' && !selectionMode"
                   class="group relative flex flex-col items-center rounded-2xl border border-transparent p-3 text-center transition-all hover:border-primary/30 hover:bg-base-200/75"
                   :class="{
                     'ring-2 ring-primary/60': dragOverItemId === item.id,
-                    'cursor-grab': settings.sortMode === 'manual',
+                    'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
+                    'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
                   }"
                   @dragstart="onDragStart(item, $event)"
                   @dragover="onDragOver(item, $event)"
                   @drop="onDrop(item, $event)"
                   @dragend="onDragEnd"
                 >
+                  <input
+                    v-if="selectionMode"
+                    type="checkbox"
+                    class="checkbox checkbox-primary checkbox-xs absolute top-2 left-2 pointer-events-none"
+                    :checked="isSelected(item.id)"
+                    tabindex="-1"
+                  />
                   <button
                     type="button"
                     class="flex flex-col items-center gap-2 w-full"
                     :title="item.description || item.url"
-                    @click="recordVisit(item)"
+                    @click="handleItemPrimaryClick(item)"
                   >
                     <div
                       class="flex h-12 w-12 items-center justify-center rounded-2xl border border-base-content/10 bg-base-100 shadow-sm transition-transform group-hover:scale-105"
@@ -491,7 +641,15 @@ function hostOf(url: string): string {
                 <table class="table table-sm w-full">
                   <thead class="bg-base-200/60">
                     <tr>
-                      <th class="text-left w-10" v-if="settings.sortMode === 'manual'"></th>
+                      <th class="text-left w-10" v-if="selectionMode">
+                        <input
+                          type="checkbox"
+                          class="checkbox checkbox-primary checkbox-xs"
+                          :checked="isCategoryAllSelected(cat.id)"
+                          @change="toggleSelectCategory(cat.id)"
+                        />
+                      </th>
+                      <th class="text-left w-10" v-if="settings.sortMode === 'manual' && !selectionMode"></th>
                       <th class="text-left">{{ t.table.site }}</th>
                       <th
                         class="text-left"
@@ -518,16 +676,28 @@ function hostOf(url: string): string {
                     <tr
                       v-for="item in itemsForCategory(cat.id)"
                       :key="item.id"
-                      :draggable="settings.sortMode === 'manual' && inlineEditId !== item.id"
+                      :draggable="settings.sortMode === 'manual' && inlineEditId !== item.id && !selectionMode"
                       class="hover:bg-base-200/50 transition-colors"
-                      :class="{ 'bg-primary/10': dragOverItemId === item.id }"
+                      :class="{
+                        'bg-primary/10': dragOverItemId === item.id || (selectionMode && isSelected(item.id)),
+                        'cursor-pointer': selectionMode,
+                      }"
+                      @click="selectionMode ? toggleSelect(item.id) : undefined"
                       @dragstart="onDragStart(item, $event)"
                       @dragover="onDragOver(item, $event)"
                       @drop="onDrop(item, $event)"
                       @dragend="onDragEnd"
-                      @dblclick="startInlineEdit(item)"
+                      @dblclick="!selectionMode ? startInlineEdit(item) : undefined"
                     >
-                      <td v-if="settings.sortMode === 'manual'" class="cursor-grab opacity-55 align-middle">
+                      <td v-if="selectionMode" class="align-middle">
+                        <input
+                          type="checkbox"
+                          class="checkbox checkbox-primary checkbox-xs pointer-events-none"
+                          :checked="isSelected(item.id)"
+                          tabindex="-1"
+                        />
+                      </td>
+                      <td v-if="settings.sortMode === 'manual' && !selectionMode" class="cursor-grab opacity-55 align-middle">
                         <GripVertical class="h-4 w-4" />
                       </td>
                       <td class="align-middle">
