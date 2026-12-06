@@ -72,6 +72,54 @@ export async function idbGet<T>(key: string): Promise<T | null> {
 
 /**
  * Fetch a remote binary resource (cloud font, wallpaper) and cache its Blob in IndexedDB.
+ * Returns the raw Blob directly (ideal for FontFace ArrayBuffer loading in MV3 extensions).
+ */
+export async function getOrCacheBlob(url: string): Promise<Blob | null> {
+  const clean = url.trim()
+  if (!clean || !/^https?:\/\//i.test(clean)) return null
+
+  try {
+    const db = await openDb()
+    const cached = await new Promise<BlobRecord | undefined>((resolve, reject) => {
+      const tx = db.transaction(STORE_BLOBS, 'readonly')
+      const req = tx.objectStore(STORE_BLOBS).get(clean)
+      req.onsuccess = () => resolve(req.result as BlobRecord | undefined)
+      req.onerror = () => reject(req.error)
+    })
+    if (cached?.blob) return cached.blob
+  } catch {
+    // fall through to network fetch
+  }
+
+  try {
+    const res = await fetch(clean, { mode: 'cors' })
+    if (!res.ok) return null
+    const blob = await res.blob()
+    const record: BlobRecord = {
+      url: clean,
+      blob,
+      size: blob.size,
+      updatedAt: Date.now(),
+    }
+    try {
+      const db = await openDb()
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_BLOBS, 'readwrite')
+        tx.objectStore(STORE_BLOBS).put(record)
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+      })
+    } catch {
+      // ignore IDB write error
+    }
+    return blob
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Fetch a remote binary resource (cloud font, wallpaper) and cache its Blob in IndexedDB.
  * Returns a local `blob:` object URL for instant reuse.
  */
 export async function getOrCacheBlobUrl(url: string): Promise<string> {
@@ -81,48 +129,11 @@ export async function getOrCacheBlobUrl(url: string): Promise<string> {
   const inMem = memoryBlobUrls.get(clean)
   if (inMem) return inMem
 
-  // 1. Try IndexedDB first (instant local hit)
-  try {
-    const db = await openDb()
-    const cached = await new Promise<BlobRecord | undefined>((resolve, reject) => {
-      const tx = db.transaction(STORE_BLOBS, 'readonly')
-      const req = tx.objectStore(STORE_BLOBS).get(clean)
-      req.onsuccess = () => resolve(req.result as BlobRecord | undefined)
-      req.onerror = () => reject(req.error)
-    })
-    if (cached?.blob) {
-      const objUrl = URL.createObjectURL(cached.blob)
-      memoryBlobUrls.set(clean, objUrl)
-      return objUrl
-    }
-  } catch {
-    // fall through to network fetch
-  }
-
-  // 2. Fetch once from network and save into IndexedDB
-  try {
-    const res = await fetch(clean, { mode: 'cors' })
-    if (!res.ok) return clean
-    const blob = await res.blob()
-    const record: BlobRecord = {
-      url: clean,
-      blob,
-      size: blob.size,
-      updatedAt: Date.now(),
-    }
-    const db = await openDb()
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_BLOBS, 'readwrite')
-      tx.objectStore(STORE_BLOBS).put(record)
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-    })
-    const objUrl = URL.createObjectURL(blob)
-    memoryBlobUrls.set(clean, objUrl)
-    return objUrl
-  } catch {
-    return clean
-  }
+  const blob = await getOrCacheBlob(clean)
+  if (!blob) return clean
+  const objUrl = URL.createObjectURL(blob)
+  memoryBlobUrls.set(clean, objUrl)
+  return objUrl
 }
 
 export interface LocalCacheStats {

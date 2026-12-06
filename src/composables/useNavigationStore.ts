@@ -14,6 +14,7 @@ import {
   type LocalCacheStats,
   clearAllLocalCache,
   getLocalCacheStats,
+  getOrCacheBlob,
   getOrCacheBlobUrl,
   idbGet,
   idbSet,
@@ -430,6 +431,28 @@ function ensureWebFontLink(id: string, href: string) {
 }
 
 let fontApplySeq = 0
+const loadedFontFaces = new Map<string, FontFace>()
+
+async function registerBinaryFontFace(family: string, url: string, unicodeRange: string): Promise<boolean> {
+  if (typeof FontFace === 'undefined' || typeof document === 'undefined') return false
+  try {
+    const blob = await getOrCacheBlob(url)
+    if (!blob) return false
+    const buf = await blob.arrayBuffer()
+    const prev = loadedFontFaces.get(family)
+    if (prev) {
+      document.fonts.delete(prev)
+      loadedFontFaces.delete(family)
+    }
+    const face = new FontFace(family, buf, { unicodeRange, display: 'swap' })
+    const loaded = await face.load()
+    document.fonts.add(loaded)
+    loadedFontFaces.set(family, loaded)
+    return true
+  } catch {
+    return false
+  }
+}
 
 function applyTypography() {
   if (typeof document === 'undefined') return
@@ -443,61 +466,69 @@ function applyTypography() {
   ensureWebFontLink('astro-font-latin-css', !fonts.latinUrl && latinPreset ? latinPreset.cssUrl : '')
   ensureWebFontLink('astro-font-cjk-css', !fonts.cjkUrl && cjkPreset ? cjkPreset.cssUrl : '')
 
-  const renderFontFaces = (latinSrc: string, cjkSrc: string) => {
-    let styleEl = document.getElementById('astro-custom-font-faces') as HTMLStyleElement | null
-    if (!styleEl) {
-      styleEl = document.createElement('style')
-      styleEl.id = 'astro-custom-font-faces'
-      document.head.appendChild(styleEl)
-    }
-
-    const rules: string[] = []
-    let latinStack = fonts.latinFamily.trim()
-      ? `"${fonts.latinFamily.trim()}"`
-      : 'system-ui'
-    let cjkStack = fonts.cjkFamily.trim()
-      ? `"${fonts.cjkFamily.trim()}"`
-      : '"PingFang SC", "Microsoft YaHei", sans-serif'
-
-    if (latinSrc) {
-      rules.push(`@font-face {
-  font-family: "AstroLatinCloud";
-  src: url("${latinSrc}");
-  font-display: swap;
-  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F;
-}`)
-      latinStack = '"AstroLatinCloud"'
-    }
-
-    if (cjkSrc) {
-      rules.push(`@font-face {
-  font-family: "AstroCjkCloud";
-  src: url("${cjkSrc}");
-  font-display: swap;
-  unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
-}`)
-      cjkStack = '"AstroCjkCloud"'
-    }
-
-    styleEl.textContent = rules.join('\n')
-    root.style.setProperty('--font-latin', latinStack)
-    root.style.setProperty('--font-cjk', cjkStack)
-  }
-
   const resolvedLatinUrl = resolveCloudAssetUrl(fonts.latinUrl)
   const resolvedCjkUrl = resolveCloudAssetUrl(fonts.cjkUrl)
 
-  // Immediate render so there's zero wait, then swap in instant local IndexedDB blob URLs
-  renderFontFaces(resolvedLatinUrl, resolvedCjkUrl)
+  const latinStack = resolvedLatinUrl
+    ? '"AstroLatinCloud"'
+    : fonts.latinFamily.trim()
+      ? `"${fonts.latinFamily.trim()}"`
+      : 'system-ui'
+  const cjkStack = resolvedCjkUrl
+    ? '"AstroCjkCloud"'
+    : fonts.cjkFamily.trim()
+      ? `"${fonts.cjkFamily.trim()}"`
+      : '"PingFang SC", "Microsoft YaHei", sans-serif'
 
-  if (resolvedLatinUrl || resolvedCjkUrl) {
-    void Promise.all([
-      resolvedLatinUrl ? getOrCacheBlobUrl(resolvedLatinUrl) : Promise.resolve(''),
-      resolvedCjkUrl ? getOrCacheBlobUrl(resolvedCjkUrl) : Promise.resolve(''),
-    ]).then(([cachedLatin, cachedCjk]) => {
-      if (seq !== fontApplySeq) return
-      if (cachedLatin !== resolvedLatinUrl || cachedCjk !== resolvedCjkUrl) {
-        renderFontFaces(cachedLatin, cachedCjk)
+  root.style.setProperty('--font-latin', latinStack)
+  root.style.setProperty('--font-cjk', cjkStack)
+
+  // Also inject @font-face CSS fallback for standard web contexts
+  let styleEl = document.getElementById('astro-custom-font-faces') as HTMLStyleElement | null
+  if (!styleEl) {
+    styleEl = document.createElement('style')
+    styleEl.id = 'astro-custom-font-faces'
+    document.head.appendChild(styleEl)
+  }
+  const rules: string[] = []
+  if (resolvedLatinUrl) {
+    rules.push(`@font-face {
+  font-family: "AstroLatinCloud";
+  src: url("${resolvedLatinUrl}");
+  font-display: swap;
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F;
+}`)
+  }
+  if (resolvedCjkUrl) {
+    rules.push(`@font-face {
+  font-family: "AstroCjkCloud";
+  src: url("${resolvedCjkUrl}");
+  font-display: swap;
+  unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
+}`)
+  }
+  styleEl.textContent = rules.join('\n')
+
+  // Load via native FontFace(ArrayBuffer) from IndexedDB/fetch — works 100% reliably in MV3 extensions & offline!
+  if (resolvedLatinUrl) {
+    void registerBinaryFontFace(
+      'AstroLatinCloud',
+      resolvedLatinUrl,
+      'U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F',
+    ).then((ok) => {
+      if (ok && seq === fontApplySeq) {
+        root.style.setProperty('--font-latin', '"AstroLatinCloud"')
+      }
+    })
+  }
+  if (resolvedCjkUrl) {
+    void registerBinaryFontFace(
+      'AstroCjkCloud',
+      resolvedCjkUrl,
+      'U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F',
+    ).then((ok) => {
+      if (ok && seq === fontApplySeq) {
+        root.style.setProperty('--font-cjk', '"AstroCjkCloud"')
       }
     })
   }
@@ -779,6 +810,7 @@ if (typeof window !== 'undefined') {
 watch(
   categories,
   (val) => {
+    markLocalModified()
     safeSaveLocalStorage(STORAGE_KEYS.categories, val)
     scheduleIdbSnapshot()
     scheduleAutoPush()
@@ -788,6 +820,7 @@ watch(
 watch(
   items,
   (val) => {
+    markLocalModified()
     safeSaveLocalStorage(STORAGE_KEYS.items, val)
     scheduleIdbSnapshot()
     scheduleAutoPush()
@@ -797,6 +830,7 @@ watch(
 watch(
   searchEngines,
   (val) => {
+    markLocalModified()
     safeSaveLocalStorage(STORAGE_KEYS.engines, val)
     scheduleIdbSnapshot()
     scheduleAutoPush()
@@ -806,6 +840,7 @@ watch(
 watch(
   profiles,
   (val) => {
+    markLocalModified()
     safeSaveLocalStorage(STORAGE_KEYS.profiles, val)
     scheduleIdbSnapshot()
     scheduleAutoPush()
@@ -815,6 +850,7 @@ watch(
 watch(
   settings,
   (val) => {
+    markLocalModified()
     safeSaveLocalStorage(STORAGE_KEYS.settings, val)
     scheduleIdbSnapshot()
     scheduleAutoPush()
@@ -828,8 +864,173 @@ watch(aiConfig, (val) => localStorage.setItem(STORAGE_KEYS.aiConfig, JSON.string
   deep: true,
 })
 
+const LOCAL_MODIFIED_KEY = 'navi_daisy_local_modified_v1'
+let localModifiedAt = Number(localStorage.getItem(LOCAL_MODIFIED_KEY) || '0') || Date.now()
+
+function markLocalModified() {
+  if (isHydratingFromCloud) return
+  localModifiedAt = Date.now()
+  try {
+    localStorage.setItem(LOCAL_MODIFIED_KEY, String(localModifiedAt))
+  } catch {
+    // ignore
+  }
+}
+
+async function syncBidirectionalInternal(silent = false): Promise<boolean> {
+  const url = resolveSyncEndpoint(cloudSync.value.endpoint)
+  if (!url) return false
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: buildSyncHeaders(),
+    })
+
+    // Remote is empty -> simply push local up
+    if (res.status === 404) {
+      return await pushToCloudInternal(silent)
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+
+    const remote = (await res.json()) as Partial<NavigationConfigExport>
+    const remoteTs = remote.exportedAt ? Date.parse(remote.exportedAt) || 0 : 0
+    const remoteIsNewer = remoteTs > localModifiedAt
+
+    isHydratingFromCloud = true
+    if (!silent) pushUndoSnapshot('sync-bidirectional')
+
+    // 1. Merge Categories (union by id; newer side wins on conflict)
+    const remoteCats = Array.isArray(remote.categories) ? remote.categories : []
+    if (remoteCats.length > 0) {
+      const catMap = new Map<string, NavCategory>()
+      const first = remoteIsNewer ? categories.value : remoteCats
+      const second = remoteIsNewer ? remoteCats : categories.value
+      for (const c of first) catMap.set(c.id, deepClone(c))
+      for (const c of second) catMap.set(c.id, deepClone(c))
+      categories.value = Array.from(catMap.values()).sort((a, b) => a.order - b.order)
+    }
+
+    // 2. Merge Items (union by id; merge tags, max clicks, latest lastVisitedAt)
+    const remoteItems = Array.isArray(remote.items) ? normalizeIncomingItems(remote.items) : []
+    if (remoteItems.length > 0) {
+      const itemMap = new Map<string, NavItem>()
+      const first = remoteIsNewer ? items.value : remoteItems
+      const second = remoteIsNewer ? remoteItems : items.value
+      for (const it of first) itemMap.set(it.id, deepClone(it))
+      for (const it of second) {
+        const prev = itemMap.get(it.id)
+        if (!prev) {
+          itemMap.set(it.id, deepClone(it))
+        } else {
+          const mergedTags = Array.from(new Set([...(prev.tags || []), ...(it.tags || [])]))
+          itemMap.set(it.id, {
+            ...deepClone(it),
+            tags: mergedTags,
+            clicks: Math.max(prev.clicks || 0, it.clicks || 0),
+            lastVisitedAt:
+              Math.max(prev.lastVisitedAt || 0, it.lastVisitedAt || 0) || null,
+          })
+        }
+      }
+      items.value = Array.from(itemMap.values())
+    }
+
+    // 3. Merge Search Engines (union by id)
+    const remoteEngines = Array.isArray(remote.searchEngines) ? remote.searchEngines : []
+    if (remoteEngines.length > 0) {
+      const engMap = new Map<string, SearchEngine>()
+      const first = remoteIsNewer ? searchEngines.value : remoteEngines
+      const second = remoteIsNewer ? remoteEngines : searchEngines.value
+      for (const e of first) engMap.set(e.id, deepClone(e))
+      for (const e of second) engMap.set(e.id, deepClone(e))
+      searchEngines.value = Array.from(engMap.values())
+    }
+
+    // 4. Merge Atmosphere Profiles (union by id, preserving bgImage if one side has it)
+    const remoteProfiles = Array.isArray(remote.profiles) ? remote.profiles : []
+    if (remoteProfiles.length > 0) {
+      const profMap = new Map<string, AtmosphereProfile>()
+      const first = remoteIsNewer ? profiles.value : remoteProfiles
+      const second = remoteIsNewer ? remoteProfiles : profiles.value
+      for (const p of first) profMap.set(p.id, deepClone(p))
+      for (const p of second) {
+        const prev = profMap.get(p.id)
+        profMap.set(p.id, {
+          ...deepClone(p),
+          bgImage: p.bgImage || prev?.bgImage || '',
+        })
+      }
+      profiles.value = Array.from(profMap.values())
+    }
+
+    // 5. Merge Settings (newer side wins, preserving non-empty boardMarkdown & fonts)
+    if (remote.settings) {
+      const prevBoard = settings.value.boardMarkdown
+      const prevFonts = deepClone(settings.value.fonts)
+      if (remoteIsNewer) {
+        mergeIncomingSettings(remote.settings)
+        if (!settings.value.boardMarkdown && prevBoard) {
+          settings.value.boardMarkdown = prevBoard
+        }
+        if (!settings.value.fonts.latinUrl && prevFonts.latinUrl) {
+          settings.value.fonts.latinUrl = prevFonts.latinUrl
+          settings.value.fonts.latinFamily = prevFonts.latinFamily
+        }
+        if (!settings.value.fonts.cjkUrl && prevFonts.cjkUrl) {
+          settings.value.fonts.cjkUrl = prevFonts.cjkUrl
+          settings.value.fonts.cjkFamily = prevFonts.cjkFamily
+        }
+      } else {
+        // Local is newer: still backfill empty board/fonts from remote
+        if (!settings.value.boardMarkdown && remote.settings.boardMarkdown) {
+          settings.value.boardMarkdown = remote.settings.boardMarkdown
+        }
+        if (!settings.value.fonts.latinUrl && remote.settings.fonts?.latinUrl) {
+          settings.value.fonts.latinUrl = remote.settings.fonts.latinUrl
+          settings.value.fonts.latinFamily = remote.settings.fonts.latinFamily || settings.value.fonts.latinFamily
+        }
+        if (!settings.value.fonts.cjkUrl && remote.settings.fonts?.cjkUrl) {
+          settings.value.fonts.cjkUrl = remote.settings.fonts.cjkUrl
+          settings.value.fonts.cjkFamily = remote.settings.fonts.cjkFamily || settings.value.fonts.cjkFamily
+        }
+      }
+    }
+
+    applyTypography()
+    applyRootSizing()
+    if (settings.value.autoLocalCache !== false) {
+      void warmLocalCacheInternal(true)
+    }
+
+    // 6. Push merged state back to cloud so both sides converge identically
+    const pushed = await pushToCloudInternal(true)
+    window.setTimeout(() => {
+      isHydratingFromCloud = false
+    }, 200)
+
+    if (!pushed) {
+      if (!silent) pushToast(t.value.toast.syncFailed, 'error')
+      return false
+    }
+    if (!silent) {
+      pushToast(
+        settings.value.locale === 'zh'
+          ? '双向智能同步完成（已合并本地与云端）'
+          : 'Bidirectional sync complete (local & cloud merged)',
+        'success',
+        true,
+      )
+    }
+    return true
+  } catch {
+    isHydratingFromCloud = false
+    if (!silent) pushToast(t.value.toast.syncFailed, 'error')
+    return false
+  }
+}
+
 if (typeof window !== 'undefined' && cloudSync.value.autoSync && cloudSync.value.endpoint.trim()) {
-  void pullFromCloudInternal(true)
+  void syncBidirectionalInternal(true)
 }
 
 function normalizeUrl(raw: string): string {
@@ -1225,15 +1426,19 @@ export function useNavigationStore() {
     return pullFromCloudInternal(false)
   }
 
+  async function syncBidirectional(): Promise<boolean> {
+    return syncBidirectionalInternal(false)
+  }
+
   function resolveFontsApiBase(): string {
-    const syncEp = cloudSync.value.endpoint.trim()
+    const syncEp = resolveSyncEndpoint(cloudSync.value.endpoint)
     if (syncEp.endsWith('/api/sync')) {
       return syncEp.replace(/\/api\/sync$/, '/api/fonts')
     }
-    if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+    if (isHttpOrigin()) {
       return '/api/fonts'
     }
-    return 'https://navi-daisy.rss-cf-proxy.workers.dev/api/fonts'
+    return `${DEFAULT_CLOUD_ORIGIN}/api/fonts`
   }
 
   async function fetchCloudFonts(): Promise<CloudFontMeta[]> {
@@ -1628,6 +1833,7 @@ export function useNavigationStore() {
     importConfig,
     pushToCloud,
     pullFromCloud,
+    syncBidirectional,
     refreshLocalCacheStats,
     warmLocalCache,
     purgeLocalCache,

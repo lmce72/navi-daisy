@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ArrowLeftRight,
   Cloud,
   CloudDownload,
   CloudUpload,
@@ -35,6 +36,7 @@ const {
   importConfig,
   pushToCloud,
   pullFromCloud,
+  syncBidirectional,
   refreshLocalCacheStats,
   warmLocalCache,
   purgeLocalCache,
@@ -302,6 +304,13 @@ async function handleCloudPush() {
 async function handleCloudPull() {
   syncing.value = true
   const ok = await pullFromCloud()
+  syncing.value = false
+  if (ok) emit('close')
+}
+
+async function handleBidirectionalSync() {
+  syncing.value = true
+  const ok = await syncBidirectional()
   syncing.value = false
   if (ok) emit('close')
 }
@@ -574,25 +583,36 @@ async function handleCloudPull() {
           </span>
         </div>
 
-        <div class="grid grid-cols-2 gap-3 pt-1">
+        <div class="space-y-2 pt-1">
           <button
             type="button"
-            class="btn btn-primary gap-2"
+            class="btn btn-primary w-full gap-2"
             :disabled="!cloudSync.endpoint.trim() || syncing"
-            @click="handleCloudPush"
+            @click="handleBidirectionalSync"
           >
-            <CloudUpload class="h-4 w-4" />
-            {{ t.sync.push }}
+            <ArrowLeftRight class="h-4 w-4" />
+            {{ settings.locale === 'zh' ? '双向智能同步（推荐）' : 'Bidirectional Sync (Recommended)' }}
           </button>
-          <button
-            type="button"
-            class="btn btn-secondary btn-outline gap-2"
-            :disabled="!cloudSync.endpoint.trim() || syncing"
-            @click="handleCloudPull"
-          >
-            <CloudDownload class="h-4 w-4" />
-            {{ t.sync.pull }}
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              class="btn btn-outline btn-sm gap-1.5"
+              :disabled="!cloudSync.endpoint.trim() || syncing"
+              @click="handleCloudPush"
+            >
+              <CloudUpload class="h-3.5 w-3.5" />
+              {{ t.sync.push }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm gap-1.5"
+              :disabled="!cloudSync.endpoint.trim() || syncing"
+              @click="handleCloudPull"
+            >
+              <CloudDownload class="h-3.5 w-3.5" />
+              {{ t.sync.pull }}
+            </button>
+          </div>
         </div>
 
         <!-- Local Fast-Load Cache (IndexedDB + Service Worker) -->
