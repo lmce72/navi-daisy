@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Contrast, Globe, Loader2, Plus, Sparkles, Tag, X } from 'lucide-vue-next'
+import { Contrast, Globe, Loader2, Plus, Sparkles, Tag, Wand2, X } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
@@ -34,7 +34,41 @@ const iconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd')
 const iconBg = ref<string>('')
 const aiQuickInput = ref('')
 const aiParsing = ref(false)
+const fetchingMeta = ref(false)
 const tagInput = ref('')
+
+async function autoFillNameFromUrl() {
+  const raw = form.url.trim()
+  if (!raw) return
+  fetchingMeta.value = true
+  try {
+    const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+    const isHttp = typeof window !== 'undefined' && window.location.protocol.startsWith('http')
+    const base = isHttp ? '/api/meta' : 'https://navi-daisy.rss-cf-proxy.workers.dev/api/meta'
+    const res = await fetch(`${base}?url=${encodeURIComponent(normalized)}`)
+    if (res.ok) {
+      const data = (await res.json()) as { title?: string; description?: string }
+      if (data.title?.trim()) {
+        form.title = data.title.trim()
+      }
+      if (!form.description.trim() && data.description?.trim()) {
+        form.description = data.description.trim()
+      }
+      return
+    }
+  } catch {
+    // fallback to hostname below
+  } finally {
+    fetchingMeta.value = false
+  }
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
+    const host = parsed.hostname.replace(/^www\./, '').split('.')[0] || parsed.hostname
+    form.title = host.charAt(0).toUpperCase() + host.slice(1)
+  } catch {
+    // ignore invalid url
+  }
+}
 
 function addTagValue(raw: string) {
   const parts = raw
@@ -255,6 +289,34 @@ function remove() {
           </div>
         </div>
 
+        <!-- 1. Website URL First + Auto-Fill Name Button -->
+        <div class="join w-full">
+          <label class="floating-label mui-field join-item flex-1">
+            <span>{{ t.form.url }}</span>
+            <input
+              v-model="form.url"
+              type="text"
+              class="input input-bordered join-item w-full"
+              placeholder="https://example.com"
+              required
+            />
+          </label>
+          <button
+            type="button"
+            class="btn btn-primary btn-soft join-item gap-1.5 border border-base-content/15 px-3"
+            :disabled="fetchingMeta || !form.url.trim()"
+            :title="settings.locale === 'zh' ? '根据网址自动获取网站名称' : 'Auto-fill site name from URL'"
+            @click="autoFillNameFromUrl"
+          >
+            <Loader2 v-if="fetchingMeta" class="h-4 w-4 animate-spin" />
+            <Wand2 v-else class="h-4 w-4" />
+            <span class="text-xs whitespace-nowrap">
+              {{ settings.locale === 'zh' ? '自动填名' : 'Auto Name' }}
+            </span>
+          </button>
+        </div>
+
+        <!-- 2. Site Title + Category -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <!-- MUI-inspired DaisyUI floating-label -->
           <label class="floating-label mui-field">
@@ -277,17 +339,6 @@ function remove() {
             </select>
           </label>
         </div>
-
-        <label class="floating-label mui-field block">
-          <span>{{ t.form.url }}</span>
-          <input
-            v-model="form.url"
-            type="text"
-            class="input input-bordered w-full"
-            placeholder="https://example.com"
-            required
-          />
-        </label>
 
         <label class="floating-label mui-field block">
           <span>{{ t.form.description }}</span>

@@ -164,6 +164,95 @@ export default {
     }
 
     // =========================================================================
+    // Page Metadata Fetcher for Auto-Fill Site Name: GET /api/meta?url=
+    // =========================================================================
+    if (url.pathname === '/api/meta' && request.method === 'GET') {
+      const raw = (url.searchParams.get('url') || '').trim()
+      if (!raw) return jsonResponse({ error: 'Missing url' }, 400)
+      let target: URL
+      try {
+        target = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
+      } catch {
+        return jsonResponse({ error: 'Invalid url' }, 400)
+      }
+      if (!['http:', 'https:'].includes(target.protocol)) {
+        return jsonResponse({ error: 'Unsupported protocol' }, 400)
+      }
+      const host = target.hostname.toLowerCase()
+      if (
+        host === 'localhost' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        /^(\d{1,3}\.){3}\d{1,3}$/.test(host) ||
+        host.includes(':')
+      ) {
+        return jsonResponse({ title: host, description: '', hostname: host })
+      }
+
+      const fallbackTitle = host.replace(/^www\./, '').split('.')[0] || host
+      const prettyFallback = fallbackTitle.charAt(0).toUpperCase() + fallbackTitle.slice(1)
+
+      const decodeEntities = (str: string) =>
+        str
+          .replace(/&amp;/g, '&')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;|&apos;/g, "'")
+          .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
+          .replace(/\s+/g, ' ')
+          .trim()
+
+      try {
+        const ctrl = new AbortController()
+        const timer = setTimeout(() => ctrl.abort(), 4500)
+        const res = await fetch(target.toString(), {
+          signal: ctrl.signal,
+          redirect: 'follow',
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
+            'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          },
+        })
+        clearTimeout(timer)
+
+        let html = ''
+        if (res.ok && res.body) {
+          const reader = res.body.getReader()
+          const dec = new TextDecoder('utf-8', { fatal: false })
+          let bytes = 0
+          while (bytes < 48000) {
+            const { value, done } = await reader.read()
+            if (done || !value) break
+            bytes += value.byteLength
+            html += dec.decode(value, { stream: true })
+            if (/<\/head>/i.test(html)) break
+          }
+          reader.cancel().catch(() => {})
+        }
+
+        const ogTitle =
+          html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
+          html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i)?.[1] ||
+          ''
+        const tagTitle = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || ''
+        const metaDesc =
+          html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
+          html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i)?.[1] ||
+          html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
+          ''
+
+        const resolvedTitle = decodeEntities(ogTitle || tagTitle) || prettyFallback
+        const resolvedDesc = decodeEntities(metaDesc).slice(0, 140)
+        return jsonResponse({ title: resolvedTitle, description: resolvedDesc, hostname: host })
+      } catch {
+        return jsonResponse({ title: prettyFallback, description: '', hostname: host })
+      }
+    }
+
+    // =========================================================================
     // Config Sync API: GET / PUT /api/sync
     // =========================================================================
     if (url.pathname === '/api/sync') {
