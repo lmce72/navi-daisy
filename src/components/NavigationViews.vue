@@ -257,7 +257,7 @@ function hostOf(url: string): string {
           <div class="tooltip tooltip-bottom" :data-tip="settings.locale === 'zh' ? '展开全部' : 'Expand All'">
             <button
               type="button"
-              class="btn btn-ghost btn-xs gap-1"
+              class="btn btn-ghost btn-xs bg-base-200/70 gap-1"
               @click="setAllCategoriesCollapsed(false)"
             >
               <ChevronsUpDown class="h-3.5 w-3.5" />
@@ -266,7 +266,7 @@ function hostOf(url: string): string {
           <div class="tooltip tooltip-bottom" :data-tip="settings.locale === 'zh' ? '收起全部' : 'Collapse All'">
             <button
               type="button"
-              class="btn btn-ghost btn-xs gap-1"
+              class="btn btn-ghost btn-xs bg-base-200/70 gap-1"
               @click="setAllCategoriesCollapsed(true)"
             >
               <ChevronsDownUp class="h-3.5 w-3.5" />
@@ -439,7 +439,7 @@ function hostOf(url: string): string {
               v-for="item in itemsForCategory(cat.id)"
               :key="item.id"
               :draggable="settings.sortMode === 'manual' && !selectionMode"
-              class="group flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-base-200/75"
+              class="group flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-base-content/10"
               :class="{
                 'ring-2 ring-primary/50': dragOverItemId === item.id,
                 'bg-primary/15 ring-1 ring-primary/50': selectionMode && isSelected(item.id),
@@ -524,7 +524,7 @@ function hostOf(url: string): string {
         <div class="flex items-center justify-between gap-2">
           <button
             type="button"
-            class="flex min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-base-200/60"
+            class="flex min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-base-content/10"
             @click="toggleCategoryCollapse(cat.id)"
           >
             <ChevronDown
@@ -587,7 +587,7 @@ function hostOf(url: string): string {
                   v-for="item in itemsForCategory(cat.id)"
                   :key="item.id"
                   :draggable="settings.sortMode === 'manual' && !selectionMode"
-                  class="group relative flex flex-col justify-between rounded-xl border border-base-content/10 bg-base-200/45 p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-base-200/80 hover:shadow-md"
+                  class="group relative flex flex-col justify-between rounded-xl border border-base-content/10 bg-base-200/60 p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-base-200/80 hover:shadow-md"
                   :class="{
                     'ring-2 ring-primary/60': dragOverItemId === item.id,
                     'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
@@ -718,7 +718,7 @@ function hostOf(url: string): string {
                   v-for="item in itemsForCategory(cat.id)"
                   :key="item.id"
                   :draggable="settings.sortMode === 'manual' && !selectionMode"
-                  class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-20 hover:border-primary/30 hover:bg-base-200/75"
+                  class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-20 hover:border-primary/30 hover:bg-base-content/10"
                   :class="{
                     'ring-2 ring-primary/60': dragOverItemId === item.id,
                     'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
@@ -869,7 +869,7 @@ function hostOf(url: string): string {
                       v-for="item in itemsForCategory(cat.id)"
                       :key="item.id"
                       :draggable="settings.sortMode === 'manual' && inlineEditId !== item.id && !selectionMode"
-                      class="hover:bg-base-200/50 transition-colors"
+                      class="hover:bg-base-content/10 transition-colors"
                       :class="{
                         'bg-primary/10': dragOverItemId === item.id || (selectionMode && isSelected(item.id)),
                         'cursor-pointer': selectionMode,

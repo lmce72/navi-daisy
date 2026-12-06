@@ -388,19 +388,32 @@ function adaptAccentForLuminance(
   surfaceLum: number,
   surfaceIsDark: boolean,
 ): { s: number; l: number; fg: '#0f172a' | '#ffffff' } {
-  const sEff = surfaceIsDark ? Math.min(Math.max(s, 30), 86) : Math.max(s, 24)
-  let lEff = surfaceIsDark ? Math.min(Math.max(l, 58), 90) : Math.min(Math.max(l, 20), 50)
+  // Preserve vivid accent hue instead of washing out to white on mid-dark translucent glass
+  const sEff = surfaceIsDark
+    ? s >= 20
+      ? Math.min(Math.max(s, 58), 90)
+      : Math.max(s, 20)
+    : Math.max(s, 28)
 
-  for (let step = 0; step < 28; step++) {
+  const maxPossibleContrast = surfaceIsDark
+    ? wcagContrast(1.0, surfaceLum)
+    : wcagContrast(0.0, surfaceLum)
+  const targetContrast = Math.min(5.2, Math.max(2.6, maxPossibleContrast * 0.78))
+
+  const maxDarkL = 76
+  const minLightL = 22
+  let lEff = surfaceIsDark ? Math.min(Math.max(l, 60), maxDarkL) : Math.min(Math.max(l, minLightL), 48)
+
+  for (let step = 0; step < 24; step++) {
     const [ar, ag, ab] = hslToRgb(h, sEff, lEff)
     const accentLum = rgbLuminance(ar, ag, ab)
-    if (wcagContrast(accentLum, surfaceLum) >= 5.2) break
+    if (wcagContrast(accentLum, surfaceLum) >= targetContrast) break
     if (surfaceIsDark) {
-      if (lEff >= 92) break
-      lEff = Math.min(92, lEff + 2)
+      if (lEff >= maxDarkL) break
+      lEff = Math.min(maxDarkL, lEff + 2)
     } else {
-      if (lEff <= 18) break
-      lEff = Math.max(18, lEff - 2)
+      if (lEff <= minLightL) break
+      lEff = Math.max(minLightL, lEff - 2)
     }
   }
 

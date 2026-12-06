@@ -577,11 +577,11 @@ onMounted(() => {
   <!-- FULL MODE: Pure Search Homepage                                  -->
   <!-- ================================================================ -->
   <section v-else class="mx-auto my-auto w-full max-w-3xl py-14 sm:py-24 transition-all">
-    <div class="mb-8 text-center">
+    <div class="wallpaper-adaptive-text mb-8 text-center">
       <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
         {{ settings.siteTitle || t.appName }}
       </h1>
-      <p class="mt-2 text-sm opacity-70">{{ t.appSubtitle }}</p>
+      <p class="mt-2 text-sm opacity-80">{{ t.appSubtitle }}</p>
     </div>
 
     <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -603,7 +603,7 @@ onMounted(() => {
         </button>
       </div>
 
-      <div class="hidden sm:flex items-center gap-1 text-[11px] opacity-60">
+      <div class="wallpaper-adaptive-text hidden sm:flex items-center gap-1 text-[11px] opacity-80">
         <kbd class="kbd kbd-xs">Tab</kbd>
         <span>Switch</span>
         <kbd class="kbd kbd-xs ml-1">Ctrl+Enter</kbd>

@@ -173,10 +173,28 @@
 
 :root[data-mode="light"][data-glass-tone="dark"]
   :is(.surface-glass, .surface-minimal, .surface-neon)
-  :is([class*="bg-base-100"], [class*="bg-base-200"], [class*="bg-base-300"], .badge, .menu):not(.btn-primary):not(.bg-primary),
+  :is(
+    [class^="bg-base-100"],
+    [class*=" bg-base-100"],
+    [class^="bg-base-200"],
+    [class*=" bg-base-200"],
+    [class^="bg-base-300"],
+    [class*=" bg-base-300"],
+    .badge,
+    .menu
+  ):not(.btn-primary):not(.bg-primary),
 :root[data-mode="dark"][data-glass-tone="light"]
   :is(.surface-glass, .surface-minimal, .surface-neon)
-  :is([class*="bg-base-100"], [class*="bg-base-200"], [class*="bg-base-300"], .badge, .menu):not(.btn-primary):not(.bg-primary) {
+  :is(
+    [class^="bg-base-100"],
+    [class*=" bg-base-100"],
+    [class^="bg-base-200"],
+    [class*=" bg-base-200"],
+    [class^="bg-base-300"],
+    [class*=" bg-base-300"],
+    .badge,
+    .menu
+  ):not(.btn-primary):not(.bg-primary) {
   --color-base-content: var(--solid-base-content);
   --color-primary: var(--solid-primary);
   --color-primary-content: var(--solid-primary-content);
