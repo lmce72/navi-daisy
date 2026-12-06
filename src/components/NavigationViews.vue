@@ -528,17 +528,17 @@ function hostOf(url: string): string {
                   <div class="flex items-center gap-3">
                     <button
                       type="button"
-                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-base-100 shadow-xs border border-base-content/10"
+                      class="site-icon-box-tile flex shrink-0 items-center justify-center rounded-xl bg-base-100 shadow-xs border border-base-content/10"
                       @click.stop="handleItemPrimaryClick(item)"
                     >
                       <img
                         v-if="item.icon"
                         :src="item.icon"
                         alt=""
-                        class="h-6 w-6 rounded object-contain"
+                        class="site-icon-img-tile rounded object-contain"
                         loading="lazy"
                       />
-                      <Globe v-else class="h-5 w-5 opacity-60" />
+                      <Globe v-else class="site-icon-img-tile opacity-60" />
                     </button>
 
                     <div class="min-w-0 flex-1 pr-14 sm:pr-0">
@@ -613,16 +613,16 @@ function hostOf(url: string): string {
                     @click="handleItemPrimaryClick(item)"
                   >
                     <div
-                      class="flex h-12 w-12 items-center justify-center rounded-2xl border border-base-content/10 bg-base-100 shadow-sm transition-transform group-hover:scale-105"
+                      class="site-icon-box-grid flex items-center justify-center rounded-2xl border border-base-content/10 bg-base-100 shadow-sm transition-transform group-hover:scale-105"
                     >
                       <img
                         v-if="item.icon"
                         :src="item.icon"
                         alt=""
-                        class="h-7 w-7 rounded object-contain"
+                        class="site-icon-img-grid rounded object-contain"
                         loading="lazy"
                       />
-                      <Globe v-else class="h-6 w-6 opacity-60" />
+                      <Globe v-else class="site-icon-img-grid opacity-60" />
                     </div>
                     <span class="w-full truncate text-xs font-medium">{{ item.title }}</span>
                   </button>
@@ -719,10 +719,10 @@ function hostOf(url: string): string {
                             v-if="item.icon"
                             :src="item.icon"
                             alt=""
-                            class="h-5 w-5 shrink-0 rounded object-contain"
+                            class="site-icon-img-sm shrink-0 rounded object-contain"
                             loading="lazy"
                           />
-                          <Globe v-else class="h-4 w-4 shrink-0 opacity-60" />
+                          <Globe v-else class="site-icon-img-sm shrink-0 opacity-60" />
                           <span class="font-medium whitespace-nowrap">{{ item.title }}</span>
                         </div>
                       </td>

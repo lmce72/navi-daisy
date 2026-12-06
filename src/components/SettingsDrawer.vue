@@ -496,7 +496,72 @@ function handleWallpaperUpload(e: Event) {
           </div>
         </div>
 
-        <!-- 5. Typography: Separate Latin & CJK Fonts + Cloud Font Upload -->
+        <!-- 5. UI Scale, Base Font Size & Site Icon Size -->
+        <div class="space-y-3 rounded-xl bg-base-200/50 p-3 text-xs">
+          <!-- UI Scale -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold uppercase tracking-wider opacity-70">{{ t.drawer.uiScale }}</span>
+              <span class="font-mono font-semibold text-primary">{{ settings.uiScale }}%</span>
+            </div>
+            <input
+              v-model.number="settings.uiScale"
+              type="range"
+              min="80"
+              max="180"
+              step="5"
+              class="range range-primary range-xs w-full"
+            />
+            <div class="flex items-center justify-between gap-1 pt-0.5">
+              <button
+                v-for="preset in [100, 120, 140, 160]"
+                :key="preset"
+                type="button"
+                class="btn btn-xs flex-1"
+                :class="settings.uiScale === preset ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="settings.uiScale = preset"
+              >
+                {{ preset }}%
+              </button>
+            </div>
+          </div>
+
+          <div class="divider my-0.5" />
+
+          <!-- Base Font Size -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-medium opacity-80">{{ t.drawer.fontSize }}</span>
+              <span class="font-mono text-primary">{{ settings.fontSize }}px</span>
+            </div>
+            <input
+              v-model.number="settings.fontSize"
+              type="range"
+              min="12"
+              max="22"
+              step="1"
+              class="range range-secondary range-xs w-full"
+            />
+          </div>
+
+          <!-- Site Icon Size -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-medium opacity-80">{{ t.drawer.iconSize }}</span>
+              <span class="font-mono text-primary">{{ settings.iconSize }}px</span>
+            </div>
+            <input
+              v-model.number="settings.iconSize"
+              type="range"
+              min="16"
+              max="56"
+              step="2"
+              class="range range-accent range-xs w-full"
+            />
+          </div>
+        </div>
+
+        <!-- 6. Typography: Separate Latin & CJK Fonts + Cloud Font Upload -->
         <div class="space-y-2.5">
           <h3 class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-65">
             <Type class="h-3.5 w-3.5" />

@@ -96,6 +96,9 @@ export interface AppSettings {
   showAIBar: boolean
   rememberStartup: boolean
   startupMode: StartupMode
+  uiScale: number
+  fontSize: number
+  iconSize: number
   fonts: FontSettings
 }
 

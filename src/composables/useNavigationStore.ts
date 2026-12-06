@@ -411,6 +411,20 @@ function applyTypography() {
   root.style.setProperty('--font-cjk', cjkStack)
 }
 
+watch(
+  () => [settings.value.uiScale, settings.value.fontSize, settings.value.iconSize],
+  ([rawScale, rawFont, rawIcon]) => {
+    if (typeof document === 'undefined') return
+    const scale = Math.min(Math.max(Number(rawScale) || 140, 80), 180)
+    const fontPx = Math.min(Math.max(Number(rawFont) || 16, 12), 22)
+    const iconPx = Math.min(Math.max(Number(rawIcon) || 28, 16), 56)
+    const root = document.documentElement
+    root.style.fontSize = `${((fontPx * scale) / 100).toFixed(2)}px`
+    root.style.setProperty('--site-icon-size', `${iconPx}px`)
+  },
+  { immediate: true },
+)
+
 watch(() => settings.value.fonts, applyTypography, { immediate: true, deep: true })
 
 const t = computed(() => MESSAGES[settings.value.locale])

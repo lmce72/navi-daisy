@@ -13,6 +13,7 @@
   --accent-l: 58%;
   --accent-fg: #ffffff;
   --surface-opacity: 74%;
+  --site-icon-size: 28px;
 
   --radius-selector: 0.55rem;
   --radius-field: 0.65rem;
@@ -139,6 +140,28 @@
   outline: none;
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
+}
+
+/* Configurable site icon sizing across views */
+.site-icon-box-tile {
+  width: calc(var(--site-icon-size, 28px) + 14px);
+  height: calc(var(--site-icon-size, 28px) + 14px);
+}
+.site-icon-img-tile {
+  width: var(--site-icon-size, 28px);
+  height: var(--site-icon-size, 28px);
+}
+.site-icon-box-grid {
+  width: calc(var(--site-icon-size, 28px) + 20px);
+  height: calc(var(--site-icon-size, 28px) + 20px);
+}
+.site-icon-img-grid {
+  width: calc(var(--site-icon-size, 28px) * 1.1);
+  height: calc(var(--site-icon-size, 28px) * 1.1);
+}
+.site-icon-img-sm {
+  width: calc(var(--site-icon-size, 28px) * 0.72);
+  height: calc(var(--site-icon-size, 28px) * 0.72);
 }
 
 /* Perfect circular input[type="color"] */

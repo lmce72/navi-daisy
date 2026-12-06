@@ -188,6 +188,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showAIBar: true,
   rememberStartup: true,
   startupMode: 'full',
+  uiScale: 140,
+  fontSize: 16,
+  iconSize: 28,
   fonts: {
     latinFamily: '',
     latinUrl: '',
