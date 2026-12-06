@@ -141,6 +141,126 @@ export default {
     }
 
     // =========================================================================
+    // External Agent Quick-Add Site API: POST /api/sites
+    // =========================================================================
+    if (url.pathname === '/api/sites') {
+      if (!env.NAVI_KV) {
+        return jsonResponse({ error: 'NAVI_KV binding not configured' }, 500)
+      }
+      if (!isAuthorized(request, env)) {
+        return jsonResponse({ error: 'Unauthorized: invalid sync secret' }, 401)
+      }
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed' }, 405)
+      }
+
+      try {
+        const body = (await request.json()) as {
+          title?: string
+          url?: string
+          description?: string
+          category?: string
+          categoryId?: string
+          icon?: string
+          tags?: string[]
+          pinned?: boolean
+        }
+        const rawUrl = String(body.url || '').trim()
+        if (!rawUrl) {
+          return jsonResponse({ error: 'Missing required field: url' }, 400)
+        }
+        const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`
+        const parsedHost = new URL(normalizedUrl).hostname
+
+        const existingRaw = await env.NAVI_KV.get(CONFIG_KEY)
+        const config = existingRaw
+          ? (JSON.parse(existingRaw) as {
+              version?: number
+              exportedAt?: string
+              categories?: Array<{
+                id: string
+                name: string
+                icon: string
+                collapsed: boolean
+                order: number
+              }>
+              items?: Array<Record<string, unknown>>
+              searchEngines?: unknown[]
+              profiles?: unknown[]
+              settings?: Record<string, unknown>
+            })
+          : { version: 2, categories: [], items: [], searchEngines: [], profiles: [], settings: {} }
+
+        if (!Array.isArray(config.categories)) config.categories = []
+        if (!Array.isArray(config.items)) config.items = []
+
+        // Match category by id or case-insensitive name, or create if provided
+        let catId = body.categoryId?.trim() || ''
+        if (!catId && body.category?.trim()) {
+          const wanted = body.category.trim().toLowerCase()
+          const matched = config.categories.find(
+            (c) => c.id.toLowerCase() === wanted || c.name.toLowerCase().includes(wanted),
+          )
+          if (matched) {
+            catId = matched.id
+          } else {
+            catId = `cat-${Date.now().toString(36)}`
+            config.categories.push({
+              id: catId,
+              name: body.category.trim(),
+              icon: 'folder',
+              collapsed: false,
+              order: config.categories.length,
+            })
+          }
+        }
+        if (!catId) {
+          if (config.categories.length === 0) {
+            catId = 'cat-general'
+            config.categories.push({
+              id: catId,
+              name: 'General',
+              icon: 'folder',
+              collapsed: false,
+              order: 0,
+            })
+          } else {
+            catId = config.categories[0]!.id
+          }
+        }
+
+        const catCount = config.items.filter((i) => i.categoryId === catId).length
+        const newItem = {
+          id: `agent-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          categoryId: catId,
+          title: String(body.title || parsedHost.replace(/^www\./, '')).trim(),
+          url: normalizedUrl,
+          description: String(body.description || '').trim(),
+          icon:
+            String(body.icon || '').trim() ||
+            `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsedHost)}&sz=64`,
+          tags: Array.isArray(body.tags) ? body.tags.map((x) => String(x).trim()).filter(Boolean) : [],
+          pinned: Boolean(body.pinned),
+          clicks: 0,
+          lastVisitedAt: null,
+          order: catCount,
+        }
+
+        config.items.push(newItem)
+        config.exportedAt = new Date().toISOString()
+        await env.NAVI_KV.put(CONFIG_KEY, JSON.stringify(config, null, 2))
+        console.log(JSON.stringify({ event: 'agent_add_site', id: newItem.id, url: normalizedUrl }))
+
+        return jsonResponse({ ok: true, item: newItem }, 201)
+      } catch (err) {
+        return jsonResponse(
+          { error: err instanceof Error ? err.message : 'Invalid request payload' },
+          400,
+        )
+      }
+    }
+
+    // =========================================================================
     // Cloud Fonts API: GET / POST /api/fonts & GET / DELETE /api/fonts/:id
     // =========================================================================
     if (url.pathname === '/api/fonts') {

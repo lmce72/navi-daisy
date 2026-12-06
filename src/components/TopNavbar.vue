@@ -64,6 +64,11 @@ function toggleLocale() {
 const mobileMenuOpen = ref(false)
 const atmosphereMenuOpen = ref(false)
 const viewMenuOpen = ref(false)
+const isScrolled = ref(false)
+
+function onWindowScroll() {
+  isScrolled.value = window.scrollY > 12
+}
 
 function closeDropdown() {
   mobileMenuOpen.value = false
@@ -108,12 +113,26 @@ function onGlobalKeydown(e: KeyboardEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown)
+  window.addEventListener('scroll', onWindowScroll, { passive: true })
+  onWindowScroll()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('scroll', onWindowScroll)
+})
 </script>
 
 <template>
-  <header class="sticky top-0 z-30 bg-transparent transition-all">
+  <header
+    class="sticky top-0 z-30 transition-all duration-300"
+    :class="
+      isScrolled
+        ? 'border-b border-base-content/10 bg-base-100/55 shadow-sm backdrop-blur-xl'
+        : 'border-b border-transparent bg-transparent'
+    "
+  >
     <div class="navbar min-h-14 px-2.5 sm:px-6 gap-1.5 sm:gap-2">
       <!-- Left: Clickable AstroScope Navi Header (compact on mobile, Vue-controlled toggle) -->
       <div class="navbar-start min-w-0 flex-1 md:flex-none w-auto">

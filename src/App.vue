@@ -1,24 +1,42 @@
 <script setup lang="ts">
-import { defineAsyncComponent, ref } from 'vue'
+import { ArrowUp } from 'lucide-vue-next'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AmbientBackground from './components/AmbientBackground.vue'
+import BatchImportModal from './components/BatchImportModal.vue'
+import CategoryModal from './components/CategoryModal.vue'
 import ClockCalendarBar from './components/ClockCalendarBar.vue'
 import NavigationViews from './components/NavigationViews.vue'
 import QuickSections from './components/QuickSections.vue'
 import SearchHub from './components/SearchHub.vue'
+import SettingsDrawer from './components/SettingsDrawer.vue'
+import SiteModal from './components/SiteModal.vue'
+import StartupOverlay from './components/StartupOverlay.vue'
+import ToolsWorkbench from './components/ToolsWorkbench.vue'
 import TopNavbar from './components/TopNavbar.vue'
 import UndoToast from './components/UndoToast.vue'
 import { useNavigationStore } from './composables/useNavigationStore'
 import type { NavCategory, NavItem } from './types/navigation'
 
-// Lazy-loaded modules (load heavy modals/tools on demand)
-const SiteModal = defineAsyncComponent(() => import('./components/SiteModal.vue'))
-const CategoryModal = defineAsyncComponent(() => import('./components/CategoryModal.vue'))
-const BatchImportModal = defineAsyncComponent(() => import('./components/BatchImportModal.vue'))
-const SettingsDrawer = defineAsyncComponent(() => import('./components/SettingsDrawer.vue'))
-const StartupOverlay = defineAsyncComponent(() => import('./components/StartupOverlay.vue'))
-const ToolsWorkbench = defineAsyncComponent(() => import('./components/ToolsWorkbench.vue'))
+const { settings, surfaceClass, showStartupModal } = useNavigationStore()
 
-const { settings, showStartupModal } = useNavigationStore()
+const showBackToTop = ref(false)
+
+function onScroll() {
+  showBackToTop.value = window.scrollY > 240
+}
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', onScroll, { passive: true })
+  onScroll()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll)
+})
 
 const siteModalOpen = ref(false)
 const editingItem = ref<NavItem | null>(null)
@@ -131,6 +149,32 @@ function openEditCategory(cat: NavCategory) {
       :open="showStartupModal"
       @close="showStartupModal = false"
     />
+
+    <!-- Floating Back-to-Top Button (bottom-right) -->
+    <Transition
+      enter-active-class="transition-all duration-200 ease-out"
+      enter-from-class="opacity-0 translate-y-3 scale-90"
+      enter-to-class="opacity-100 translate-y-0 scale-100"
+      leave-active-class="transition-all duration-150 ease-in"
+      leave-from-class="opacity-100 translate-y-0 scale-100"
+      leave-to-class="opacity-0 translate-y-3 scale-90"
+    >
+      <div
+        v-if="showBackToTop"
+        class="fixed right-5 bottom-5 z-30"
+        :class="{ 'tooltip tooltip-left': settings.floatingIconLabels }"
+        :data-tip="settings.locale === 'zh' ? '返回顶部' : 'Back to Top'"
+      >
+        <button
+          type="button"
+          class="btn btn-circle btn-sm sm:btn-md border border-base-content/15 shadow-lg hover:border-primary/50 hover:text-primary"
+          :class="surfaceClass"
+          @click="scrollToTop"
+        >
+          <ArrowUp class="h-4 w-4 sm:h-5 sm:w-5" />
+        </button>
+      </div>
+    </Transition>
 
     <!-- Theme-adaptive Undo Toast -->
     <UndoToast />

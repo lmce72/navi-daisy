@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Globe, Sparkles, X } from 'lucide-vue-next'
+import { Globe, Loader2, Sparkles, X } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
@@ -16,10 +16,26 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
-const { sortedCategories, activeProfile, t, addItem, updateItem, deleteItem } = useNavigationStore()
+const { sortedCategories, activeProfile, settings, t, addItem, updateItem, deleteItem, aiParseSiteDraft } =
+  useNavigationStore()
 
 const showIconPicker = ref(false)
 const iconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd')
+const aiQuickInput = ref('')
+const aiParsing = ref(false)
+
+async function handleAiQuickFill() {
+  if (!aiQuickInput.value.trim()) return
+  aiParsing.value = true
+  const draft = await aiParseSiteDraft(aiQuickInput.value)
+  aiParsing.value = false
+  if (!draft) return
+  if (draft.title) form.title = draft.title
+  if (draft.url) form.url = draft.url
+  if (draft.description) form.description = draft.description
+  if (draft.categoryId) form.categoryId = draft.categoryId
+  if (draft.tags.length > 0) form.tagsText = draft.tags.join(', ')
+}
 
 function extractColorFromUrl(url: string): string | null {
   try {
@@ -160,6 +176,36 @@ function remove() {
       </div>
 
       <form class="space-y-4" @submit.prevent="submit">
+        <!-- AI Agent Quick Add Bar (when creating a new site) -->
+        <div
+          v-if="!editingItem"
+          class="rounded-xl border border-primary/25 bg-primary/5 p-2.5 space-y-1.5"
+        >
+          <div class="join w-full">
+            <input
+              v-model="aiQuickInput"
+              type="text"
+              class="input input-bordered input-xs join-item flex-1 bg-base-100"
+              :placeholder="
+                settings.locale === 'zh'
+                  ? 'Agent 快速添加：粘贴链接或一句话描述，自动识别标题、简介与分类…'
+                  : 'Agent Quick Add: paste URL or describe a site to auto-fill…'
+              "
+              @keydown.enter.prevent="handleAiQuickFill"
+            />
+            <button
+              type="button"
+              class="btn btn-primary btn-xs join-item gap-1"
+              :disabled="aiParsing || !aiQuickInput.trim()"
+              @click="handleAiQuickFill"
+            >
+              <Loader2 v-if="aiParsing" class="h-3 w-3 animate-spin" />
+              <Sparkles v-else class="h-3 w-3" />
+              <span>{{ settings.locale === 'zh' ? 'AI 识别' : 'AI Fill' }}</span>
+            </button>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <!-- MUI-inspired DaisyUI floating-label -->
           <label class="floating-label mui-field">

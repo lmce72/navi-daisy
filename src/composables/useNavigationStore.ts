@@ -1191,6 +1191,95 @@ export function useNavigationStore() {
     }
   }
 
+  async function aiParseSiteDraft(input: string): Promise<{
+    title: string
+    url: string
+    description: string
+    categoryId: string
+    tags: string[]
+    usedAi: boolean
+  } | null> {
+    const raw = input.trim()
+    if (!raw) return null
+
+    const urlMatch = raw.match(/https?:\/\/[^\s,，。)]+|[a-z0-9.-]+\.[a-z]{2,}(\/[^\s,，。)]*)?/i)
+    const fallbackUrl = urlMatch ? normalizeUrl(urlMatch[0]) : ''
+    const fallbackTitle = (() => {
+      if (!fallbackUrl) return raw.slice(0, 32)
+      try {
+        return new URL(fallbackUrl).hostname.replace(/^www\./, '')
+      } catch {
+        return fallbackUrl
+      }
+    })()
+
+    const defaultCatId = sortedCategories.value[0]?.id || ''
+    const endpoint = aiConfig.value.endpoint.trim()
+    const apiKey = aiConfig.value.apiKey.trim()
+    const model = aiConfig.value.model.trim() || 'gpt-4o-mini'
+    const isLocalOllama = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(endpoint)
+
+    if (!endpoint || (!apiKey && !isLocalOllama)) {
+      return {
+        title: fallbackTitle,
+        url: fallbackUrl,
+        description: raw.replace(urlMatch?.[0] || '', '').trim(),
+        categoryId: defaultCatId,
+        tags: [],
+        usedAi: false,
+      }
+    }
+
+    try {
+      const catList = sortedCategories.value.map((c) => `${c.id}: ${c.name}`).join('\n')
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (apiKey) headers.Authorization = `Bearer ${apiKey}`
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          messages: [
+            {
+              role: 'system',
+              content: `You help add bookmarks to a navigation homepage. Given a user request or URL, return ONLY a JSON object with keys: "title" (concise site name), "url" (valid https URL), "description" (brief 1-sentence description in the user's language), "categoryId" (choose the best matching id from the list below), "tags" (array of 1-3 short tags). No markdown fences.\nAvailable categories:\n${catList}`,
+            },
+            { role: 'user', content: raw },
+          ],
+        }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>
+      }
+      const content = data.choices?.[0]?.message?.content?.trim() || ''
+      const objMatch = content.match(/\{[\s\S]*\}/)
+      if (!objMatch) throw new Error('No JSON object')
+      const parsed = JSON.parse(objMatch[0]) as Record<string, unknown>
+      const validCat = sortedCategories.value.some((c) => c.id === parsed.categoryId)
+        ? String(parsed.categoryId)
+        : defaultCatId
+      return {
+        title: String(parsed.title || fallbackTitle).trim(),
+        url: normalizeUrl(String(parsed.url || fallbackUrl)),
+        description: String(parsed.description || '').trim(),
+        categoryId: validCat,
+        tags: Array.isArray(parsed.tags) ? parsed.tags.map((x) => String(x).trim()).filter(Boolean) : [],
+        usedAi: true,
+      }
+    } catch {
+      return {
+        title: fallbackTitle,
+        url: fallbackUrl,
+        description: raw.replace(urlMatch?.[0] || '', '').trim(),
+        categoryId: defaultCatId,
+        tags: [],
+        usedAi: false,
+      }
+    }
+  }
+
   function toggleSearchEngine(id: string) {
     const target = searchEngines.value.find((e) => e.id === id)
     if (!target) return
@@ -1289,6 +1378,7 @@ export function useNavigationStore() {
     applyCloudFont,
     deleteCloudFont,
     suggestIconKeywords,
+    aiParseSiteDraft,
     toggleSearchEngine,
     addSearchEngine,
     removeSearchEngine,
