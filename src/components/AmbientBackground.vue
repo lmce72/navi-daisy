@@ -1,8 +1,33 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
+import { getOrCacheBlobUrl } from '../utils/localCache'
 
 const { activeProfile } = useNavigationStore()
+
+const cachedBgImageUrl = ref('')
+
+watch(
+  () => activeProfile.value.bgImage,
+  async (raw) => {
+    const trimmed = (raw || '').trim()
+    if (!trimmed) {
+      cachedBgImageUrl.value = ''
+      return
+    }
+    // Data URLs are already local; cache remote https:// wallpapers in IndexedDB for instant load
+    if (/^https?:\/\//i.test(trimmed)) {
+      cachedBgImageUrl.value = trimmed
+      const localUrl = await getOrCacheBlobUrl(trimmed)
+      if (activeProfile.value.bgImage?.trim() === trimmed) {
+        cachedBgImageUrl.value = localUrl
+      }
+    } else {
+      cachedBgImageUrl.value = trimmed
+    }
+  },
+  { immediate: true },
+)
 
 const customColorStyle = computed(() => {
   const c1 = activeProfile.value.bgColor || '#111827'
@@ -14,8 +39,8 @@ const customColorStyle = computed(() => {
 })
 
 const customImageStyle = computed(() => ({
-  backgroundImage: activeProfile.value.bgImage
-    ? `url("${activeProfile.value.bgImage}")`
+  backgroundImage: cachedBgImageUrl.value
+    ? `url("${cachedBgImageUrl.value}")`
     : undefined,
   filter: activeProfile.value.bgBlur > 0 ? `blur(${activeProfile.value.bgBlur}px)` : undefined,
   transform: activeProfile.value.bgBlur > 0 ? 'scale(1.06)' : undefined,

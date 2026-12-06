@@ -10,6 +10,14 @@ import {
   faviconForUrl,
 } from '../data/defaults'
 import { MESSAGES } from '../i18n/messages'
+import {
+  type LocalCacheStats,
+  clearAllLocalCache,
+  getLocalCacheStats,
+  getOrCacheBlobUrl,
+  idbGet,
+  idbSet,
+} from '../utils/localCache'
 import type {
   AiConfig,
   AppSettings,
@@ -421,8 +429,11 @@ function ensureWebFontLink(id: string, href: string) {
   document.head.appendChild(link)
 }
 
+let fontApplySeq = 0
+
 function applyTypography() {
   if (typeof document === 'undefined') return
+  const seq = ++fontApplySeq
   const fonts = settings.value.fonts ?? DEFAULT_SETTINGS.fonts
   const root = document.documentElement
 
@@ -432,47 +443,64 @@ function applyTypography() {
   ensureWebFontLink('astro-font-latin-css', !fonts.latinUrl && latinPreset ? latinPreset.cssUrl : '')
   ensureWebFontLink('astro-font-cjk-css', !fonts.cjkUrl && cjkPreset ? cjkPreset.cssUrl : '')
 
-  // Inject @font-face with unicode-range separation for uploaded cloud fonts
-  let styleEl = document.getElementById('astro-custom-font-faces') as HTMLStyleElement | null
-  if (!styleEl) {
-    styleEl = document.createElement('style')
-    styleEl.id = 'astro-custom-font-faces'
-    document.head.appendChild(styleEl)
-  }
+  const renderFontFaces = (latinSrc: string, cjkSrc: string) => {
+    let styleEl = document.getElementById('astro-custom-font-faces') as HTMLStyleElement | null
+    if (!styleEl) {
+      styleEl = document.createElement('style')
+      styleEl.id = 'astro-custom-font-faces'
+      document.head.appendChild(styleEl)
+    }
 
-  const rules: string[] = []
-  let latinStack = fonts.latinFamily.trim()
-    ? `"${fonts.latinFamily.trim()}"`
-    : 'system-ui'
-  let cjkStack = fonts.cjkFamily.trim()
-    ? `"${fonts.cjkFamily.trim()}"`
-    : '"PingFang SC", "Microsoft YaHei", sans-serif'
+    const rules: string[] = []
+    let latinStack = fonts.latinFamily.trim()
+      ? `"${fonts.latinFamily.trim()}"`
+      : 'system-ui'
+    let cjkStack = fonts.cjkFamily.trim()
+      ? `"${fonts.cjkFamily.trim()}"`
+      : '"PingFang SC", "Microsoft YaHei", sans-serif'
 
-  const resolvedLatinUrl = resolveCloudAssetUrl(fonts.latinUrl)
-  if (resolvedLatinUrl) {
-    rules.push(`@font-face {
+    if (latinSrc) {
+      rules.push(`@font-face {
   font-family: "AstroLatinCloud";
-  src: url("${resolvedLatinUrl}");
+  src: url("${latinSrc}");
   font-display: swap;
   unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F;
 }`)
-    latinStack = '"AstroLatinCloud"'
-  }
+      latinStack = '"AstroLatinCloud"'
+    }
 
-  const resolvedCjkUrl = resolveCloudAssetUrl(fonts.cjkUrl)
-  if (resolvedCjkUrl) {
-    rules.push(`@font-face {
+    if (cjkSrc) {
+      rules.push(`@font-face {
   font-family: "AstroCjkCloud";
-  src: url("${resolvedCjkUrl}");
+  src: url("${cjkSrc}");
   font-display: swap;
   unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
 }`)
-    cjkStack = '"AstroCjkCloud"'
+      cjkStack = '"AstroCjkCloud"'
+    }
+
+    styleEl.textContent = rules.join('\n')
+    root.style.setProperty('--font-latin', latinStack)
+    root.style.setProperty('--font-cjk', cjkStack)
   }
 
-  styleEl.textContent = rules.join('\n')
-  root.style.setProperty('--font-latin', latinStack)
-  root.style.setProperty('--font-cjk', cjkStack)
+  const resolvedLatinUrl = resolveCloudAssetUrl(fonts.latinUrl)
+  const resolvedCjkUrl = resolveCloudAssetUrl(fonts.cjkUrl)
+
+  // Immediate render so there's zero wait, then swap in instant local IndexedDB blob URLs
+  renderFontFaces(resolvedLatinUrl, resolvedCjkUrl)
+
+  if (resolvedLatinUrl || resolvedCjkUrl) {
+    void Promise.all([
+      resolvedLatinUrl ? getOrCacheBlobUrl(resolvedLatinUrl) : Promise.resolve(''),
+      resolvedCjkUrl ? getOrCacheBlobUrl(resolvedCjkUrl) : Promise.resolve(''),
+    ]).then(([cachedLatin, cachedCjk]) => {
+      if (seq !== fontApplySeq) return
+      if (cachedLatin !== resolvedLatinUrl || cachedCjk !== resolvedCjkUrl) {
+        renderFontFaces(cachedLatin, cachedCjk)
+      }
+    })
+  }
 }
 
 function applyRootSizing() {
@@ -659,11 +687,69 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
   }
 }
 
-// Persist automatically + trigger debounced cloud auto-sync
+const localCacheStats = ref<LocalCacheStats>({
+  blobCount: 0,
+  blobBytes: 0,
+  hasSnapshot: false,
+  snapshotUpdatedAt: null,
+})
+
+let idbSnapshotTimer: number | null = null
+
+async function saveFullIdbSnapshot() {
+  const snapshot: NavigationConfigExport = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    categories: deepClone(categories.value),
+    items: deepClone(items.value),
+    searchEngines: deepClone(searchEngines.value),
+    profiles: deepClone(profiles.value),
+    settings: deepClone(settings.value),
+  }
+  await idbSet('state_snapshot', snapshot)
+  await idbSet('snapshot_meta', { updatedAt: Date.now() })
+  localCacheStats.value = await getLocalCacheStats()
+}
+
+function scheduleIdbSnapshot() {
+  if (idbSnapshotTimer !== null) window.clearTimeout(idbSnapshotTimer)
+  idbSnapshotTimer = window.setTimeout(() => {
+    void saveFullIdbSnapshot()
+  }, 600)
+}
+
+async function hydrateFromIdbFallback() {
+  try {
+    // If localStorage missed large profiles/board data due to 5MB quota, recover from IndexedDB
+    const snap = await idbGet<NavigationConfigExport>('state_snapshot')
+    if (snap) {
+      const hasLocalProfiles = Boolean(localStorage.getItem(STORAGE_KEYS.profiles))
+      const hasLocalSettings = Boolean(localStorage.getItem(STORAGE_KEYS.settings))
+      if (!hasLocalProfiles && Array.isArray(snap.profiles) && snap.profiles.length > 0) {
+        profiles.value = snap.profiles
+      }
+      if (!hasLocalSettings && snap.settings) {
+        mergeIncomingSettings(snap.settings)
+        applyTypography()
+        applyRootSizing()
+      }
+    }
+    localCacheStats.value = await getLocalCacheStats()
+  } catch {
+    // ignore
+  }
+}
+
+if (typeof window !== 'undefined') {
+  void hydrateFromIdbFallback()
+}
+
+// Persist automatically + trigger debounced cloud auto-sync & IndexedDB local snapshot
 watch(
   categories,
   (val) => {
     safeSaveLocalStorage(STORAGE_KEYS.categories, val)
+    scheduleIdbSnapshot()
     scheduleAutoPush()
   },
   { deep: true },
@@ -672,6 +758,7 @@ watch(
   items,
   (val) => {
     safeSaveLocalStorage(STORAGE_KEYS.items, val)
+    scheduleIdbSnapshot()
     scheduleAutoPush()
   },
   { deep: true },
@@ -680,6 +767,7 @@ watch(
   searchEngines,
   (val) => {
     safeSaveLocalStorage(STORAGE_KEYS.engines, val)
+    scheduleIdbSnapshot()
     scheduleAutoPush()
   },
   { deep: true },
@@ -688,6 +776,7 @@ watch(
   profiles,
   (val) => {
     safeSaveLocalStorage(STORAGE_KEYS.profiles, val)
+    scheduleIdbSnapshot()
     scheduleAutoPush()
   },
   { deep: true },
@@ -696,6 +785,7 @@ watch(
   settings,
   (val) => {
     safeSaveLocalStorage(STORAGE_KEYS.settings, val)
+    scheduleIdbSnapshot()
     scheduleAutoPush()
   },
   { deep: true },
@@ -1437,6 +1527,42 @@ export function useNavigationStore() {
     pushToast(t.value.toast.resetDone, 'info', true)
   }
 
+  async function refreshLocalCacheStats() {
+    localCacheStats.value = await getLocalCacheStats()
+    return localCacheStats.value
+  }
+
+  async function warmLocalCache(): Promise<void> {
+    await saveFullIdbSnapshot()
+    const urls: string[] = []
+    const latin = resolveCloudAssetUrl(settings.value.fonts?.latinUrl)
+    const cjk = resolveCloudAssetUrl(settings.value.fonts?.cjkUrl)
+    if (latin) urls.push(latin)
+    if (cjk) urls.push(cjk)
+    for (const p of profiles.value) {
+      if (p.bgType === 'image' && /^https?:\/\//i.test(p.bgImage || '')) {
+        urls.push(p.bgImage.trim())
+      }
+    }
+    await Promise.all(urls.map((u) => getOrCacheBlobUrl(u)))
+    localCacheStats.value = await getLocalCacheStats()
+    pushToast(
+      settings.value.locale === 'zh'
+        ? '已将页面数据、壁纸与字体缓存到本地'
+        : 'Cached page data, wallpapers, and fonts locally',
+      'success',
+    )
+  }
+
+  async function purgeLocalCache(): Promise<void> {
+    await clearAllLocalCache()
+    localCacheStats.value = await getLocalCacheStats()
+    pushToast(
+      settings.value.locale === 'zh' ? '已清除本地加速缓存' : 'Cleared local fast-load cache',
+      'info',
+    )
+  }
+
   return {
     categories,
     sortedCategories,
@@ -1450,6 +1576,7 @@ export function useNavigationStore() {
     surfaceClass,
     cloudSync,
     cloudFonts,
+    localCacheStats,
     aiConfig,
     searchQuery,
     searchOpen,
@@ -1488,6 +1615,9 @@ export function useNavigationStore() {
     importConfig,
     pushToCloud,
     pullFromCloud,
+    refreshLocalCacheStats,
+    warmLocalCache,
+    purgeLocalCache,
     fetchCloudFonts,
     uploadCloudFont,
     applyCloudFont,

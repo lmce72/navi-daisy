@@ -26,15 +26,47 @@ const emit = defineEmits<{
 
 const {
   sortedCategories,
+  settings,
   cloudSync,
+  localCacheStats,
   t,
   batchAddItems,
   exportConfig,
   importConfig,
   pushToCloud,
   pullFromCloud,
+  refreshLocalCacheStats,
+  warmLocalCache,
+  purgeLocalCache,
   pushToast,
 } = useNavigationStore()
+
+const cachingLocal = ref(false)
+
+function formatCacheBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+async function handleWarmLocalCache() {
+  cachingLocal.value = true
+  await warmLocalCache()
+  cachingLocal.value = false
+}
+
+async function handlePurgeLocalCache() {
+  cachingLocal.value = true
+  await purgeLocalCache()
+  cachingLocal.value = false
+}
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) void refreshLocalCacheStats()
+  },
+)
 
 const activeTab = ref<'batch' | 'js' | 'json' | 'cloud'>('batch')
 const targetCategoryId = ref('')
@@ -561,6 +593,43 @@ async function handleCloudPull() {
             <CloudDownload class="h-4 w-4" />
             {{ t.sync.pull }}
           </button>
+        </div>
+
+        <!-- Local Fast-Load Cache (IndexedDB + Service Worker) -->
+        <div class="space-y-2 rounded-2xl border border-base-content/10 bg-base-200/45 p-3 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold">
+              {{ settings.locale === 'zh' ? '本地快速加载缓存（IndexedDB + 离线页面）' : 'Local Fast-Load Cache (IndexedDB + Offline)' }}
+            </span>
+            <span class="badge badge-ghost badge-xs tabular-nums">
+              {{ localCacheStats.blobCount }} {{ settings.locale === 'zh' ? '资源' : 'assets' }} · {{ formatCacheBytes(localCacheStats.blobBytes) }}
+            </span>
+          </div>
+          <p class="text-[11px] opacity-65">
+            {{
+              settings.locale === 'zh'
+                ? '页面静态资源、站点配置、壁纸与云端字体均自动保存在本地，下次打开秒开且支持离线访问。'
+                : 'Page shell, settings, wallpapers, and cloud fonts are cached locally for instant startup & offline access.'
+            }}
+          </p>
+          <div class="flex flex-wrap items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              class="btn btn-primary btn-soft btn-xs rounded-full"
+              :disabled="cachingLocal"
+              @click="handleWarmLocalCache"
+            >
+              {{ settings.locale === 'zh' ? '立即缓存到本地' : 'Cache Locally Now' }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs rounded-full opacity-75 hover:opacity-100"
+              :disabled="cachingLocal"
+              @click="handlePurgeLocalCache"
+            >
+              {{ settings.locale === 'zh' ? '清除本地缓存' : 'Clear Cache' }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
