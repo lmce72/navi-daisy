@@ -888,6 +888,31 @@ function handleWallpaperUpload(e: Event) {
               <span>{{ t.sections.floatingIconLabels }}</span>
               <input v-model="settings.floatingIconLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
             </label>
+
+            <!-- View Field Visibility Customization -->
+            <div class="space-y-1.5 rounded-lg bg-base-100/60 p-2.5 text-xs">
+              <div class="text-[11px] font-semibold opacity-65">
+                {{ settings.locale === 'zh' ? '视图内容自定义' : 'View Content Customization' }}
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <label class="flex cursor-pointer items-center gap-1.5">
+                  <input v-model="settings.showClickCounts" type="checkbox" class="checkbox checkbox-primary checkbox-xs" />
+                  <span class="truncate">{{ settings.locale === 'zh' ? '访问/点击次数' : 'Click Counts' }}</span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-1.5">
+                  <input v-model="settings.showSiteUrl" type="checkbox" class="checkbox checkbox-primary checkbox-xs" />
+                  <span class="truncate">{{ settings.locale === 'zh' ? '站点网址' : 'Site URL' }}</span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-1.5">
+                  <input v-model="settings.showSiteDesc" type="checkbox" class="checkbox checkbox-primary checkbox-xs" />
+                  <span class="truncate">{{ settings.locale === 'zh' ? '站点描述' : 'Description' }}</span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-1.5">
+                  <input v-model="settings.showSiteTags" type="checkbox" class="checkbox checkbox-primary checkbox-xs" />
+                  <span class="truncate">{{ settings.locale === 'zh' ? '标签 #tag' : 'Tags' }}</span>
+                </label>
+              </div>
+            </div>
             <div class="divider my-0.5" />
             <label class="flex cursor-pointer items-center justify-between text-sm">
               <span>{{ t.sections.pinned }}</span>

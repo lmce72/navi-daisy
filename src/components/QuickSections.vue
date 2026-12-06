@@ -133,7 +133,7 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <div v-if="pagedPinned.length > 0" class="grid grid-cols-2 gap-1.5">
+        <div v-if="pagedPinned.length > 0" class="quick-items-grid">
           <button
             v-for="item in pagedPinned"
             :key="item.id"
@@ -206,7 +206,7 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <div v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0" class="grid grid-cols-2 gap-1.5">
+        <div v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0" class="quick-items-grid">
           <button
             v-for="entry in pagedHistoryFrequent"
             :key="entry.domain"
@@ -223,11 +223,11 @@ function openUrl(url: string) {
             />
             <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
             <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
-            <span class="badge badge-accent badge-soft badge-xs shrink-0">{{ entry.visits }}</span>
+            <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ entry.visits }}</span>
           </button>
         </div>
 
-        <div v-else-if="pagedFrequentItems.length > 0" class="grid grid-cols-2 gap-1.5">
+        <div v-else-if="pagedFrequentItems.length > 0" class="quick-items-grid">
           <button
             v-for="item in pagedFrequentItems"
             :key="item.id"
@@ -251,7 +251,7 @@ function openUrl(url: string) {
             />
             <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
             <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
-            <span class="badge badge-accent badge-soft badge-xs shrink-0">{{ item.clicks }}</span>
+            <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ item.clicks }}</span>
           </button>
         </div>
 
@@ -302,7 +302,7 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <div v-if="hasBrowserHistory && pagedHistoryRecent.length > 0" class="grid grid-cols-2 gap-1.5">
+        <div v-if="hasBrowserHistory && pagedHistoryRecent.length > 0" class="quick-items-grid">
           <button
             v-for="entry in pagedHistoryRecent"
             :key="entry.domain"
@@ -322,7 +322,7 @@ function openUrl(url: string) {
           </button>
         </div>
 
-        <div v-else-if="pagedRecentItems.length > 0" class="grid grid-cols-2 gap-1.5">
+        <div v-else-if="pagedRecentItems.length > 0" class="quick-items-grid">
           <button
             v-for="item in pagedRecentItems"
             :key="item.id"

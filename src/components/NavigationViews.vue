@@ -266,8 +266,8 @@ function hostOf(url: string): string {
       </div>
     </div>
 
-    <!-- Tag Filter Bar (shown when library has tags) -->
-    <div v-if="allTags.length > 0" class="flex flex-wrap items-center gap-1.5">
+    <!-- Tag Filter Bar (shown when library has tags and tags enabled) -->
+    <div v-if="settings.showSiteTags && allTags.length > 0" class="flex flex-wrap items-center gap-1.5">
       <span class="inline-flex items-center gap-1 text-xs opacity-65">
         <Tag class="h-3.5 w-3.5" />
       </span>
@@ -331,7 +331,7 @@ function hostOf(url: string): string {
     <!-- ============================================================ -->
     <div
       v-if="settings.viewMode === 'category'"
-      class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      class="category-view-grid"
     >
       <div
         v-for="cat in sortedCategories"
@@ -568,10 +568,10 @@ function hostOf(url: string): string {
                 {{ t.sections.empty }}
               </div>
 
-              <!-- TILE VIEW -->
+              <!-- TILE VIEW (Adaptive Auto-Fill Grid) -->
               <div
                 v-else-if="settings.viewMode === 'tile'"
-                class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                class="tile-view-grid"
               >
                 <article
                   v-for="item in itemsForCategory(cat.id)"
@@ -665,11 +665,19 @@ function hostOf(url: string): string {
                           class="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-60"
                         />
                       </button>
-                      <div class="mt-0.5 text-xs">
-                        <p class="line-clamp-2 opacity-70 group-hover:hidden">
-                          {{ item.description || hostOf(item.url) }}
+                      <div v-if="settings.showSiteDesc || settings.showSiteUrl" class="mt-0.5 text-xs">
+                        <p
+                          v-if="settings.showSiteDesc"
+                          class="line-clamp-2 opacity-70"
+                          :class="{ 'group-hover:hidden': settings.showSiteUrl }"
+                        >
+                          {{ item.description || (settings.showSiteUrl ? hostOf(item.url) : '') }}
                         </p>
-                        <p class="hidden line-clamp-2 break-all font-mono text-[11px] text-primary/85 group-hover:block">
+                        <p
+                          v-if="settings.showSiteUrl"
+                          class="line-clamp-2 break-all font-mono text-[11px] text-primary"
+                          :class="settings.showSiteDesc ? 'hidden group-hover:block' : ''"
+                        >
                           {{ item.url.replace(/^https?:\/\//i, '').replace(/\/$/, '') }}
                         </p>
                       </div>
@@ -677,19 +685,24 @@ function hostOf(url: string): string {
                   </div>
 
                   <div
-                    v-if="item.tags.length > 0 || item.clicks > 0"
+                    v-if="(settings.showSiteTags && item.tags.length > 0) || (settings.showClickCounts && item.clicks > 0)"
                     class="mt-2.5 flex min-w-0 flex-wrap items-center gap-1"
                   >
-                    <button
-                      v-for="tag in item.tags.slice(0, 3)"
-                      :key="tag"
-                      type="button"
-                      class="badge badge-ghost badge-xs hover:badge-primary transition-colors cursor-pointer"
-                      @click.stop="activeTagFilter = activeTagFilter === tag ? '' : tag"
+                    <template v-if="settings.showSiteTags">
+                      <button
+                        v-for="tag in item.tags.slice(0, 3)"
+                        :key="tag"
+                        type="button"
+                        class="badge badge-ghost badge-xs hover:badge-primary transition-colors cursor-pointer"
+                        @click.stop="activeTagFilter = activeTagFilter === tag ? '' : tag"
+                      >
+                        #{{ tag }}
+                      </button>
+                    </template>
+                    <span
+                      v-if="settings.showClickCounts && item.clicks > 0"
+                      class="badge badge-primary badge-soft badge-xs"
                     >
-                      #{{ tag }}
-                    </button>
-                    <span v-if="item.clicks > 0" class="badge badge-primary badge-soft badge-xs">
                       {{ item.clicks }}
                     </span>
                   </div>
@@ -738,26 +751,31 @@ function hostOf(url: string): string {
                         <div class="truncate text-sm font-semibold text-base-content">
                           {{ item.title }}
                         </div>
-                        <p v-if="item.description" class="mt-0.5 line-clamp-2 text-xs opacity-75">
+                        <p v-if="settings.showSiteDesc && item.description" class="mt-0.5 line-clamp-2 text-xs opacity-75">
                           {{ item.description }}
                         </p>
-                        <p class="mt-0.5 truncate font-mono text-xs text-primary">
+                        <p v-if="settings.showSiteUrl" class="mt-0.5 truncate font-mono text-xs text-primary">
                           {{ item.url.replace(/^https?:\/\//i, '').replace(/\/$/, '') }}
                         </p>
                       </div>
                     </div>
                     <div
-                      v-if="item.tags.length > 0 || item.clicks > 0"
+                      v-if="(settings.showSiteTags && item.tags.length > 0) || (settings.showClickCounts && item.clicks > 0)"
                       class="mt-2.5 flex flex-wrap items-center gap-1"
                     >
+                      <template v-if="settings.showSiteTags">
+                        <span
+                          v-for="tag in item.tags.slice(0, 3)"
+                          :key="tag"
+                          class="badge badge-ghost badge-xs"
+                        >
+                          #{{ tag }}
+                        </span>
+                      </template>
                       <span
-                        v-for="tag in item.tags.slice(0, 3)"
-                        :key="tag"
-                        class="badge badge-ghost badge-xs"
+                        v-if="settings.showClickCounts && item.clicks > 0"
+                        class="badge badge-primary badge-soft badge-xs"
                       >
-                        #{{ tag }}
-                      </span>
-                      <span v-if="item.clicks > 0" class="badge badge-primary badge-soft badge-xs">
                         {{ item.clicks }}
                       </span>
                     </div>
@@ -828,18 +846,21 @@ function hostOf(url: string): string {
                       <th class="text-left w-10" v-if="settings.sortMode === 'manual' && !selectionMode"></th>
                       <th class="text-left">{{ t.table.site }}</th>
                       <th
+                        v-if="settings.showSiteUrl"
                         class="text-left"
                         :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
                       >
                         {{ t.table.url }}
                       </th>
                       <th
+                        v-if="settings.showSiteDesc"
                         class="text-left"
                         :class="{ 'hidden md:table-cell': settings.mobileListMode === 'compact' }"
                       >
                         {{ t.table.description }}
                       </th>
                       <th
+                        v-if="settings.showClickCounts"
                         class="text-left w-20"
                         :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
                       >
@@ -911,6 +932,7 @@ function hostOf(url: string): string {
                         </div>
                       </td>
                       <td
+                        v-if="settings.showSiteUrl"
                         class="max-w-48 align-middle text-xs opacity-70"
                         :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
                       >
@@ -926,6 +948,7 @@ function hostOf(url: string): string {
                         <span v-else class="block truncate">{{ hostOf(item.url) }}</span>
                       </td>
                       <td
+                        v-if="settings.showSiteDesc"
                         class="max-w-64 align-middle text-xs opacity-75"
                         :class="{ 'hidden md:table-cell': settings.mobileListMode === 'compact' }"
                       >
@@ -941,6 +964,7 @@ function hostOf(url: string): string {
                         <span v-else class="block truncate">{{ item.description || '—' }}</span>
                       </td>
                       <td
+                        v-if="settings.showClickCounts"
                         class="align-middle"
                         :class="{ 'hidden sm:table-cell': settings.mobileListMode === 'compact' }"
                       >

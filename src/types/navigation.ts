@@ -118,6 +118,10 @@ export interface AppSettings {
   browserScheme: BrowserScheme
   browserShortcuts: Record<BrowserShortcutId, boolean>
   floatingIconLabels: boolean
+  showClickCounts: boolean
+  showSiteUrl: boolean
+  showSiteDesc: boolean
+  showSiteTags: boolean
   showAIBar: boolean
   autoLocalCache: boolean
   rememberStartup: boolean
