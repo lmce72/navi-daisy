@@ -1,14 +1,28 @@
 <script setup lang="ts">
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  Bookmark,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Code2,
+  Compass,
+  Download,
+  History,
+  KeyRound,
+  Puzzle,
+  Settings,
+} from 'lucide-vue-next'
+import { type Component, computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
+import type { BrowserShortcutId } from '../types/navigation'
 
-const { settings, surfaceClass, t } = useNavigationStore()
+const { settings, surfaceClass, t, pushToast } = useNavigationStore()
 
 const now = ref(new Date())
 const calendarOpen = ref(false)
 const viewYear = ref(now.value.getFullYear())
-const viewMonth = ref(now.value.getMonth()) // 0-11
+const viewMonth = ref(now.value.getMonth())
 
 let timer: number | null = null
 
@@ -65,12 +79,10 @@ const calendarCells = computed<CalendarCell[]>(() => {
   const todayD = now.value.getDate()
 
   const cells: CalendarCell[] = []
-
   for (let i = firstDayOfWeek - 1; i >= 0; i--) {
     const d = daysInPrevMonth - i
     cells.push({ day: d, inCurrentMonth: false, isToday: false, key: `prev-${d}` })
   }
-
   for (let d = 1; d <= daysInMonth; d++) {
     cells.push({
       day: d,
@@ -79,12 +91,10 @@ const calendarCells = computed<CalendarCell[]>(() => {
       key: `cur-${d}`,
     })
   }
-
   const remaining = (7 - (cells.length % 7)) % 7
   for (let d = 1; d <= remaining; d++) {
     cells.push({ day: d, inCurrentMonth: false, isToday: false, key: `next-${d}` })
   }
-
   return cells
 })
 
@@ -110,74 +120,220 @@ function goToday() {
   viewYear.value = now.value.getFullYear()
   viewMonth.value = now.value.getMonth()
 }
+
+// ============================================================================
+// Browser Shortcuts Card
+// ============================================================================
+const resolvedScheme = computed<'chrome' | 'brave' | 'edge'>(() => {
+  const pref = settings.value.browserScheme || 'auto'
+  if (pref !== 'auto') return pref
+  if (typeof navigator !== 'undefined') {
+    const nav = navigator as Navigator & { brave?: unknown }
+    if (nav.brave) return 'brave'
+    if (/Edg\//i.test(navigator.userAgent)) return 'edge'
+  }
+  return 'chrome'
+})
+
+const SHORTCUT_DEFS: Array<{ id: BrowserShortcutId; icon: Component; path: Record<'chrome' | 'brave' | 'edge', string> }> = [
+  {
+    id: 'bookmarks',
+    icon: Bookmark,
+    path: { chrome: 'bookmarks', brave: 'bookmarks', edge: 'favorites' },
+  },
+  {
+    id: 'history',
+    icon: History,
+    path: { chrome: 'history', brave: 'history', edge: 'history' },
+  },
+  {
+    id: 'downloads',
+    icon: Download,
+    path: { chrome: 'downloads', brave: 'downloads', edge: 'downloads' },
+  },
+  {
+    id: 'extensions',
+    icon: Puzzle,
+    path: { chrome: 'extensions', brave: 'extensions', edge: 'extensions' },
+  },
+  {
+    id: 'settings',
+    icon: Settings,
+    path: { chrome: 'settings', brave: 'settings', edge: 'settings' },
+  },
+  {
+    id: 'passwords',
+    icon: KeyRound,
+    path: {
+      chrome: 'password-manager/passwords',
+      brave: 'password-manager/passwords',
+      edge: 'wallet/passwords',
+    },
+  },
+  {
+    id: 'devtools',
+    icon: Code2,
+    path: { chrome: 'inspect/#devices', brave: 'inspect/#devices', edge: 'inspect/#devices' },
+  },
+]
+
+const enabledShortcuts = computed(() => {
+  const flags = settings.value.browserShortcuts || {}
+  return SHORTCUT_DEFS.filter((def) => flags[def.id] !== false).map((def) => ({
+    ...def,
+    url: `${resolvedScheme.value}://${def.path[resolvedScheme.value]}`,
+  }))
+})
+
+async function openBrowserShortcut(url: string) {
+  const chromeApi = (
+    window as unknown as { chrome?: { tabs?: { create?: (opts: { url: string }) => void } } }
+  ).chrome
+  if (chromeApi?.tabs?.create) {
+    chromeApi.tabs.create({ url })
+    return
+  }
+  // In standard https:// pages, browsers block direct chrome:// navigation.
+  // Copy the URL to clipboard with clear toast feedback so user can paste & go immediately.
+  try {
+    await navigator.clipboard.writeText(url)
+    pushToast(`${t.value.sections.browserCopied}: ${url}`, 'info', false, 5000)
+  } catch {
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+}
+
+const topRowCols = computed(() =>
+  settings.value.showClockCalendar && settings.value.showBrowserShortcuts
+    ? 'grid-cols-1 lg:grid-cols-2'
+    : 'grid-cols-1',
+)
 </script>
 
 <template>
-  <section class="relative flex flex-col items-center justify-center py-1 sm:py-2">
-    <div class="flex flex-col items-center gap-1 text-center">
-      <div class="font-bold tracking-tight tabular-nums text-4xl sm:text-5xl leading-none">
-        {{ timeText }}
-      </div>
+  <section
+    v-if="settings.showClockCalendar || settings.showBrowserShortcuts"
+    class="grid gap-4"
+    :class="topRowCols"
+  >
+    <!-- Card 1 (Left): Clock, Date & Calendar -->
+    <div
+      v-if="settings.showClockCalendar"
+      class="card border border-base-content/10 shadow-sm"
+      :class="surfaceClass"
+    >
+      <div class="card-body p-4">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 text-xs font-semibold opacity-70 mb-1">
+              <Clock class="h-3.5 w-3.5 text-primary" />
+              <span>{{ t.sections.clockCalendar }}</span>
+            </div>
+            <div class="font-bold tracking-tight tabular-nums text-3xl sm:text-4xl leading-none">
+              {{ timeText }}
+            </div>
+            <div class="mt-1.5 text-xs opacity-75">
+              {{ dateText }}
+            </div>
+          </div>
 
-      <div class="mt-1 flex items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs sm:text-sm opacity-80 transition-colors hover:bg-base-content/10 hover:opacity-100"
-          @click="calendarOpen = !calendarOpen"
-        >
-          <Calendar class="h-3.5 w-3.5 text-primary" />
-          <span>{{ dateText }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Expandable Mini Calendar Popover -->
-    <div v-if="calendarOpen" class="relative z-20 mt-3 w-full max-w-xs">
-      <div
-        class="rounded-2xl border border-base-content/15 p-3.5 shadow-xl"
-        :class="surfaceClass"
-      >
-        <div class="mb-2.5 flex items-center justify-between gap-2">
-          <button type="button" class="btn btn-ghost btn-xs btn-square" @click="prevMonth">
-            <ChevronLeft class="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            class="text-xs font-semibold hover:text-primary transition-colors"
-            @click="goToday"
+          <div
+            :class="{ 'tooltip tooltip-left': settings.floatingIconLabels }"
+            :data-tip="t.sections.clockCalendar"
           >
-            {{ monthHeaderText }}
-          </button>
-          <div class="flex items-center gap-1">
-            <button type="button" class="btn btn-ghost btn-xs px-1.5 text-[11px]" @click="goToday">
-              {{ t.sections.today }}
-            </button>
-            <button type="button" class="btn btn-ghost btn-xs btn-square" @click="nextMonth">
-              <ChevronRight class="h-4 w-4" />
+            <button
+              type="button"
+              class="btn btn-sm btn-square"
+              :class="calendarOpen ? 'btn-primary' : 'btn-ghost bg-base-200/60'"
+              @click="calendarOpen = !calendarOpen"
+            >
+              <Calendar class="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-medium opacity-60 mb-1">
-          <span v-for="wd in t.sections.weekdays" :key="wd">{{ wd }}</span>
+        <!-- Inline Expandable Monthly Calendar -->
+        <div v-if="calendarOpen" class="mt-3 border-t border-base-content/10 pt-3">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <button type="button" class="btn btn-ghost btn-xs btn-square" @click="prevMonth">
+              <ChevronLeft class="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              class="text-xs font-semibold hover:text-primary transition-colors"
+              @click="goToday"
+            >
+              {{ monthHeaderText }}
+            </button>
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn btn-ghost btn-xs px-1.5 text-[11px]" @click="goToday">
+                {{ t.sections.today }}
+              </button>
+              <button type="button" class="btn btn-ghost btn-xs btn-square" @click="nextMonth">
+                <ChevronRight class="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-medium opacity-60 mb-1">
+            <span v-for="wd in t.sections.weekdays" :key="wd">{{ wd }}</span>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
+            <span
+              v-for="cell in calendarCells"
+              :key="cell.key"
+              class="flex h-7 w-full items-center justify-center rounded-lg transition-colors"
+              :class="[
+                cell.isToday
+                  ? 'bg-primary text-primary-content font-bold shadow-xs'
+                  : cell.inCurrentMonth
+                    ? 'hover:bg-base-content/10'
+                    : 'opacity-30',
+              ]"
+            >
+              {{ cell.day }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2 (Right): Browser Quick Shortcuts -->
+    <div
+      v-if="settings.showBrowserShortcuts"
+      class="card border border-base-content/10 shadow-sm"
+      :class="surfaceClass"
+    >
+      <div class="card-body p-4">
+        <div class="mb-2.5 flex items-center justify-between gap-2">
+          <h2 class="flex items-center gap-1.5 text-sm font-semibold">
+            <Compass class="h-3.5 w-3.5 text-primary" />
+            <span>{{ t.sections.browserShortcuts }}</span>
+          </h2>
+          <span class="badge badge-ghost badge-xs font-mono">{{ resolvedScheme }}://</span>
         </div>
 
-        <div class="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
-          <span
-            v-for="cell in calendarCells"
-            :key="cell.key"
-            class="flex h-7 w-full items-center justify-center rounded-lg transition-colors"
-            :class="[
-              cell.isToday
-                ? 'bg-primary text-primary-content font-bold shadow-xs'
-                : cell.inCurrentMonth
-                  ? 'hover:bg-base-content/10'
-                  : 'opacity-30',
-            ]"
+        <div v-if="enabledShortcuts.length > 0" class="flex flex-wrap gap-2">
+          <div
+            v-for="sc in enabledShortcuts"
+            :key="sc.id"
+            :class="{ 'tooltip tooltip-top': settings.floatingIconLabels }"
+            :data-tip="`${t.sections.browserItems[sc.id]} (${sc.url})`"
           >
-            {{ cell.day }}
-          </span>
+            <button
+              type="button"
+              class="btn btn-sm h-auto min-h-9 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-3 py-2 font-normal hover:border-primary/45 hover:bg-primary/10"
+              @click="openBrowserShortcut(sc.url)"
+            >
+              <component :is="sc.icon" class="h-4 w-4 text-primary shrink-0" />
+              <span v-if="!settings.floatingIconLabels" class="text-xs font-medium">
+                {{ t.sections.browserItems[sc.id] }}
+              </span>
+            </button>
+          </div>
         </div>
+        <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
       </div>
     </div>
   </section>

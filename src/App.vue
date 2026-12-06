@@ -94,7 +94,7 @@ function openEditCategory(cat: NavCategory) {
 
       <!-- Full Navigation Workspace -->
       <template v-else>
-        <ClockCalendarBar v-if="settings.showClockCalendar" />
+        <ClockCalendarBar v-if="settings.showClockCalendar || settings.showBrowserShortcuts" />
         <QuickSections />
         <NavigationViews
           @add-site="openAddSite"

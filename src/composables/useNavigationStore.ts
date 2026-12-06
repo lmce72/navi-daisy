@@ -63,6 +63,10 @@ const loadedSettings = loadJSON<Partial<AppSettings>>(STORAGE_KEYS.settings, {})
 const settings = ref<AppSettings>({
   ...DEFAULT_SETTINGS,
   ...loadedSettings,
+  browserShortcuts: {
+    ...DEFAULT_SETTINGS.browserShortcuts,
+    ...(loadedSettings.browserShortcuts || {}),
+  },
   fonts: {
     ...DEFAULT_SETTINGS.fonts,
     ...(loadedSettings.fonts || {}),

@@ -748,6 +748,41 @@ function handleWallpaperUpload(e: Event) {
               <input v-model="settings.showClockCalendar" type="checkbox" class="toggle toggle-primary toggle-xs" />
             </label>
             <label class="flex cursor-pointer items-center justify-between text-sm">
+              <span>{{ t.sections.browserShortcuts }}</span>
+              <input v-model="settings.showBrowserShortcuts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+
+            <!-- Individual Browser Shortcut Toggles & Protocol -->
+            <div
+              v-if="settings.showBrowserShortcuts"
+              class="space-y-2 rounded-lg bg-base-100/60 p-2.5 text-xs"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="opacity-70">{{ t.sections.browserScheme }}</span>
+                <select v-model="settings.browserScheme" class="select select-bordered select-xs w-24">
+                  <option value="auto">Auto</option>
+                  <option value="chrome">chrome://</option>
+                  <option value="brave">brave://</option>
+                  <option value="edge">edge://</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                <label
+                  v-for="key in (['bookmarks', 'history', 'downloads', 'extensions', 'settings', 'passwords', 'devtools'] as const)"
+                  :key="key"
+                  class="flex cursor-pointer items-center gap-1.5"
+                >
+                  <input
+                    v-model="settings.browserShortcuts[key]"
+                    type="checkbox"
+                    class="checkbox checkbox-primary checkbox-xs"
+                  />
+                  <span class="truncate">{{ t.sections.browserItems[key] }}</span>
+                </label>
+              </div>
+            </div>
+
+            <label class="flex cursor-pointer items-center justify-between text-sm">
               <span>{{ t.sections.floatingIconLabels }}</span>
               <input v-model="settings.floatingIconLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
             </label>

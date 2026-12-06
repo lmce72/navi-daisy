@@ -83,6 +83,17 @@ export interface FontSettings {
   cjkUrl: string
 }
 
+export type BrowserShortcutId =
+  | 'bookmarks'
+  | 'history'
+  | 'downloads'
+  | 'extensions'
+  | 'settings'
+  | 'passwords'
+  | 'devtools'
+
+export type BrowserScheme = 'auto' | 'chrome' | 'brave' | 'edge'
+
 export interface AppSettings {
   siteTitle: string
   activeProfileId: string
@@ -98,6 +109,9 @@ export interface AppSettings {
   recentLimit: number
   quickCardPageSize: number
   showClockCalendar: boolean
+  showBrowserShortcuts: boolean
+  browserScheme: BrowserScheme
+  browserShortcuts: Record<BrowserShortcutId, boolean>
   floatingIconLabels: boolean
   showAIBar: boolean
   rememberStartup: boolean
