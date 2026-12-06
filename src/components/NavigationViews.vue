@@ -225,20 +225,24 @@ function hostOf(url: string): string {
         </button>
 
         <template v-if="settings.viewMode !== 'category'">
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs gap-1"
-            @click="setAllCategoriesCollapsed(false)"
-          >
-            <ChevronsUpDown class="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs gap-1"
-            @click="setAllCategoriesCollapsed(true)"
-          >
-            <ChevronsDownUp class="h-3.5 w-3.5" />
-          </button>
+          <div class="tooltip tooltip-bottom" :data-tip="settings.locale === 'zh' ? '展开全部' : 'Expand All'">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs gap-1"
+              @click="setAllCategoriesCollapsed(false)"
+            >
+              <ChevronsUpDown class="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div class="tooltip tooltip-bottom" :data-tip="settings.locale === 'zh' ? '收起全部' : 'Collapse All'">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs gap-1"
+              @click="setAllCategoriesCollapsed(true)"
+            >
+              <ChevronsDownUp class="h-3.5 w-3.5" />
+            </button>
+          </div>
         </template>
       </div>
     </div>
@@ -501,28 +505,34 @@ function hostOf(url: string): string {
                     v-if="!selectionMode"
                     class="absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-base-content/10 bg-base-100/90 p-0.5 shadow-sm backdrop-blur-md opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                   >
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
-                      :class="{ 'text-primary': item.pinned }"
-                      @click.stop="togglePin(item.id)"
-                    >
-                      <Pin class="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
-                      @click.stop="emit('edit-site', item)"
-                    >
-                      <Pencil class="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0 text-error"
-                      @click.stop="deleteItem(item.id)"
-                    >
-                      <Trash2 class="h-3 w-3" />
-                    </button>
+                    <div class="tooltip tooltip-top" :data-tip="t.sections.pinned">
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+                        :class="{ 'text-primary': item.pinned }"
+                        @click.stop="togglePin(item.id)"
+                      >
+                        <Pin class="h-3 w-3" />
+                      </button>
+                    </div>
+                    <div class="tooltip tooltip-top" :data-tip="t.editSite">
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+                        @click.stop="emit('edit-site', item)"
+                      >
+                        <Pencil class="h-3 w-3" />
+                      </button>
+                    </div>
+                    <div class="tooltip tooltip-top" :data-tip="t.form.delete">
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0 text-error"
+                        @click.stop="deleteItem(item.id)"
+                      >
+                        <Trash2 class="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
 
                   <div class="flex items-center gap-3">

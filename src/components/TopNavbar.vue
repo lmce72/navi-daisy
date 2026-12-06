@@ -181,28 +181,33 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
       <!-- Right: Search Button + View Switcher + Actions -->
       <div class="navbar-end flex-1 md:flex-none w-auto gap-1 sm:gap-1.5">
         <!-- Search Toggle Button -->
-        <button
+        <div
           v-if="!settings.pureSearchMode"
-          type="button"
-          class="btn btn-sm btn-square"
-          :class="searchOpen ? 'btn-primary' : 'btn-ghost hover:bg-base-content/10'"
-          :title="t.searchAction + ' (/)'"
-          @click="searchOpen = !searchOpen"
+          class="tooltip tooltip-bottom"
+          :data-tip="`${t.searchAction} (/)`"
         >
-          <Search class="h-4 w-4" />
-        </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-square"
+            :class="searchOpen ? 'btn-primary' : 'btn-ghost hover:bg-base-content/10'"
+            @click="searchOpen = !searchOpen"
+          >
+            <Search class="h-4 w-4" />
+          </button>
+        </div>
 
         <!-- View Switcher (migrated to right button group) -->
         <div v-if="!settings.pureSearchMode" class="dropdown dropdown-end">
-          <div
-            tabindex="0"
-            role="button"
-            class="btn btn-ghost btn-sm gap-1 px-2 hover:bg-base-content/10"
-            :title="t.views[settings.viewMode]"
-          >
-            <component :is="currentViewIcon" class="h-4 w-4" />
-            <span class="hidden xl:inline text-xs">{{ t.views[settings.viewMode] }}</span>
-            <ChevronDown class="h-3 w-3 opacity-60 hidden sm:inline" />
+          <div class="tooltip tooltip-bottom" :data-tip="t.views[settings.viewMode]">
+            <div
+              tabindex="0"
+              role="button"
+              class="btn btn-ghost btn-sm gap-1 px-2 hover:bg-base-content/10"
+            >
+              <component :is="currentViewIcon" class="h-4 w-4" />
+              <span class="hidden xl:inline text-xs">{{ t.views[settings.viewMode] }}</span>
+              <ChevronDown class="h-3 w-3 opacity-60 hidden sm:inline" />
+            </div>
           </div>
           <ul
             tabindex="0"
@@ -231,30 +236,33 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             <Plus class="h-4 w-4" />
             <span class="hidden lg:inline">{{ t.addSite }}</span>
           </button>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
-            :title="t.addCategory"
-            @click="emit('open-add-category')"
-          >
-            <FolderPlus class="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
-            :title="t.batchImport"
-            @click="emit('open-batch-import')"
-          >
-            <Upload class="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
-            :title="t.tools.button"
-            @click="emit('open-tools')"
-          >
-            <Wrench class="h-4 w-4" />
-          </button>
+          <div class="tooltip tooltip-bottom" :data-tip="t.addCategory">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              @click="emit('open-add-category')"
+            >
+              <FolderPlus class="h-4 w-4" />
+            </button>
+          </div>
+          <div class="tooltip tooltip-bottom" :data-tip="t.batchImport">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              @click="emit('open-batch-import')"
+            >
+              <Upload class="h-4 w-4" />
+            </button>
+          </div>
+          <div class="tooltip tooltip-bottom" :data-tip="t.tools.button">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              @click="emit('open-tools')"
+            >
+              <Wrench class="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <!-- Mobile Collapsed Action Menu -->
@@ -289,32 +297,47 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
           </ul>
         </div>
 
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10 hidden sm:inline-flex"
-          :title="settings.locale === 'zh' ? 'Switch to English' : '切换中文'"
-          @click="toggleLocale"
+        <div
+          class="tooltip tooltip-bottom hidden sm:inline-block"
+          :data-tip="settings.locale === 'zh' ? 'Switch to English' : '切换中文'"
         >
-          <Languages class="h-4 w-4" />
-        </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+            @click="toggleLocale"
+          >
+            <Languages class="h-4 w-4" />
+          </button>
+        </div>
 
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
-          :title="`${t.drawer.colorMode}: ${activeProfile.colorMode}`"
-          @click="cycleColorMode"
+        <div
+          class="tooltip tooltip-bottom"
+          :data-tip="
+            activeProfile.colorMode === 'system'
+              ? t.drawer.modeSystem
+              : activeProfile.colorMode === 'dark'
+                ? t.drawer.modeDark
+                : t.drawer.modeLight
+          "
         >
-          <component :is="modeIcon" class="h-4 w-4" />
-        </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+            @click="cycleColorMode"
+          >
+            <component :is="modeIcon" class="h-4 w-4" />
+          </button>
+        </div>
 
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
-          :title="t.settings"
-          @click="emit('open-settings')"
-        >
-          <Settings class="h-4 w-4" />
-        </button>
+        <div class="tooltip tooltip-bottom tooltip-left" :data-tip="t.settings">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+            @click="emit('open-settings')"
+          >
+            <Settings class="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
 
