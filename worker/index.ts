@@ -6,12 +6,19 @@ export interface Env {
 
 const CONFIG_KEY = 'navi-daisy:config'
 
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+}
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...CORS_HEADERS,
     },
   })
 }
@@ -49,6 +56,10 @@ export default {
     }
 
     if (url.pathname === '/api/sync') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS })
+      }
+
       if (!env.NAVI_KV) {
         return jsonResponse({ error: 'NAVI_KV binding not configured' }, 500)
       }
@@ -67,6 +78,7 @@ export default {
           headers: {
             'Content-Type': 'application/json; charset=utf-8',
             'Cache-Control': 'no-store',
+            ...CORS_HEADERS,
           },
         })
       }

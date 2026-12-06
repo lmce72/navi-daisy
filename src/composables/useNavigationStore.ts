@@ -32,13 +32,17 @@ const STORAGE_KEYS = {
   cloudSync: 'navi_daisy_cloud_sync_v1',
 }
 
+function deepClone<T>(val: T): T {
+  return JSON.parse(JSON.stringify(val)) as T
+}
+
 function loadJSON<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
-    if (!raw) return structuredClone(fallback)
+    if (!raw) return deepClone(fallback)
     return JSON.parse(raw) as T
   } catch {
-    return structuredClone(fallback)
+    return deepClone(fallback)
   }
 }
 
@@ -313,8 +317,8 @@ function pushToast(
 function pushUndoSnapshot(label: string) {
   undoStack.value.push({
     label,
-    categories: structuredClone(categories.value),
-    items: structuredClone(items.value),
+    categories: deepClone(categories.value),
+    items: deepClone(items.value),
   })
   if (undoStack.value.length > 20) {
     undoStack.value.shift()
@@ -763,7 +767,7 @@ export function useNavigationStore() {
   }
 
   function createCustomProfile(name?: string): AtmosphereProfile {
-    const base = structuredClone(activeProfile.value)
+    const base = deepClone(activeProfile.value)
     const created: AtmosphereProfile = {
       ...base,
       id: uid('profile'),
@@ -861,11 +865,11 @@ export function useNavigationStore() {
 
   function resetToDefaults() {
     pushUndoSnapshot('reset')
-    categories.value = structuredClone(DEFAULT_CATEGORIES)
-    items.value = structuredClone(DEFAULT_ITEMS)
-    searchEngines.value = structuredClone(DEFAULT_SEARCH_ENGINES)
-    profiles.value = structuredClone(DEFAULT_PROFILES)
-    settings.value = structuredClone(DEFAULT_SETTINGS)
+    categories.value = deepClone(DEFAULT_CATEGORIES)
+    items.value = deepClone(DEFAULT_ITEMS)
+    searchEngines.value = deepClone(DEFAULT_SEARCH_ENGINES)
+    profiles.value = deepClone(DEFAULT_PROFILES)
+    settings.value = deepClone(DEFAULT_SETTINGS)
     pushToast(t.value.toast.resetDone, 'info', true)
   }
 

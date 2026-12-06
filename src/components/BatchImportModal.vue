@@ -261,8 +261,9 @@ async function handleCloudPush() {
 
 async function handleCloudPull() {
   syncing.value = true
-  await pullFromCloud()
+  const ok = await pullFromCloud()
   syncing.value = false
+  if (ok) emit('close')
 }
 </script>
 
