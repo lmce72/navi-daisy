@@ -97,6 +97,103 @@ watch(
   { immediate: true },
 )
 
+function srgbChannelToLinear(c: number): number {
+  const s = c / 255
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+}
+
+function hexLuminance(hex: string): number {
+  const cleaned = hex.trim().replace(/^#/, '')
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split('')
+          .map((ch) => ch + ch)
+          .join('')
+      : cleaned
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return 0.5
+  const r = parseInt(full.slice(0, 2), 16)
+  const g = parseInt(full.slice(2, 4), 16)
+  const b = parseInt(full.slice(4, 6), 16)
+  return (
+    0.2126 * srgbChannelToLinear(r) +
+    0.7152 * srgbChannelToLinear(g) +
+    0.0722 * srgbChannelToLinear(b)
+  )
+}
+
+function applyBgTone(tone: 'dark' | 'light' | null) {
+  if (tone) {
+    document.documentElement.setAttribute('data-bg-tone', tone)
+  } else {
+    document.documentElement.removeAttribute('data-bg-tone')
+  }
+}
+
+function syncBackgroundContrast() {
+  const { ambientScene, customBgColor, customBgColor2, customBgImage, customBgDim } = settings.value
+
+  if (ambientScene === 'custom-color') {
+    const l1 = hexLuminance(customBgColor || '#1e293b')
+    const l2 = customBgColor2?.trim() ? hexLuminance(customBgColor2) : l1
+    const avg = (l1 + l2) / 2
+    applyBgTone(avg < 0.32 ? 'dark' : 'light')
+    return
+  }
+
+  if (ambientScene === 'custom-image' && customBgImage?.trim()) {
+    const dimFactor = 1 - Math.min(Math.max(customBgDim ?? 20, 0), 100) / 100
+    const img = new window.Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = 16
+        canvas.height = 16
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return
+        ctx.drawImage(img, 0, 0, 16, 16)
+        const data = ctx.getImageData(0, 0, 16, 16).data
+        let totalL = 0
+        const pixels = data.length / 4
+        for (let i = 0; i < data.length; i += 4) {
+          totalL +=
+            0.2126 * srgbChannelToLinear(data[i]! * dimFactor) +
+            0.7152 * srgbChannelToLinear(data[i + 1]! * dimFactor) +
+            0.0722 * srgbChannelToLinear(data[i + 2]! * dimFactor)
+        }
+        const avgL = totalL / pixels
+        applyBgTone(avgL < 0.32 ? 'dark' : 'light')
+      } catch {
+        applyBgTone((customBgDim ?? 20) >= 30 ? 'dark' : null)
+      }
+    }
+    img.onerror = () => {
+      applyBgTone((customBgDim ?? 20) >= 30 ? 'dark' : null)
+    }
+    img.src = customBgImage
+    return
+  }
+
+  applyBgTone(null)
+}
+
+watch(
+  () => [
+    settings.value.ambientScene,
+    settings.value.customBgColor,
+    settings.value.customBgColor2,
+    settings.value.customBgImage,
+    settings.value.customBgDim,
+  ],
+  () => {
+    if (typeof window !== 'undefined') {
+      syncBackgroundContrast()
+    }
+  },
+  { immediate: true },
+)
+
 function scheduleAutoPush() {
   if (!cloudSync.value.autoSync || !cloudSync.value.endpoint.trim() || isHydratingFromCloud) {
     return

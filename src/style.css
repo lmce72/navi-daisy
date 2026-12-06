@@ -52,6 +52,29 @@
   --surface-opacity: 68%;
 }
 
+/* Fix low-contrast dark text on Nord primary/error buttons */
+[data-theme="nord"] {
+  --color-primary-content: oklch(98% 0.006 254);
+  --color-error-content: oklch(98% 0.006 15);
+}
+
+/* Adaptive foreground/surface contrast when custom wallpaper or custom color overrides theme brightness */
+[data-bg-tone="dark"] {
+  color-scheme: dark;
+  --color-base-100: oklch(20% 0.016 255);
+  --color-base-200: oklch(25% 0.018 255);
+  --color-base-300: oklch(30% 0.02 255);
+  --color-base-content: oklch(96% 0.008 255);
+}
+
+[data-bg-tone="light"] {
+  color-scheme: light;
+  --color-base-100: oklch(98% 0.004 255);
+  --color-base-200: oklch(94% 0.007 255);
+  --color-base-300: oklch(89% 0.01 255);
+  --color-base-content: oklch(22% 0.015 260);
+}
+
 /* Configurable surface styles (Glass / Solid / Minimal / Neon) */
 .surface-glass {
   background: color-mix(in oklab, var(--color-base-100) var(--surface-opacity), transparent);
