@@ -10,6 +10,7 @@ import {
   faviconForUrl,
 } from '../data/defaults'
 import { MESSAGES } from '../i18n/messages'
+import { clearFaviconMemoryCache } from '../utils/faviconCache'
 import {
   type LocalCacheStats,
   clearAllLocalCache,
@@ -2094,6 +2095,7 @@ export function useNavigationStore() {
   }
 
   async function purgeLocalCache(): Promise<void> {
+    clearFaviconMemoryCache()
     await clearAllLocalCache()
     localCacheStats.value = await getLocalCacheStats()
     pushToast(

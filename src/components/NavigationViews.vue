@@ -10,7 +10,6 @@ import {
   Clock,
   ExternalLink,
   Flame,
-  Globe,
   GripVertical,
   MoreHorizontal,
   Pencil,
@@ -23,20 +22,13 @@ import {
 import { reactive, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavCategory, NavItem, SortMode } from '../types/navigation'
-import { iconImgStyle, parseIconSpec, resolveDisplayIconUrl } from '../utils/iconStyle'
+import { parseIconSpec } from '../utils/iconStyle'
 import AppIcon from './AppIcon.vue'
+import SiteIcon from './SiteIcon.vue'
 
 function iconBgStyle(icon?: string): Record<string, string> | undefined {
   const bg = parseIconSpec(icon).bg
   return bg ? { backgroundColor: bg } : undefined
-}
-
-function siteIconSrc(icon?: string): string {
-  const fallback =
-    settings.value.iconBoxStyle === 'frameless'
-      ? effectiveGlassPrimaryHex.value
-      : effectivePrimaryHex.value
-  return resolveDisplayIconUrl(icon, fallback)
 }
 
 function siteIconBoxClass(icon?: string): string {
@@ -58,8 +50,6 @@ const {
   sortedCategories,
   settings,
   surfaceClass,
-  effectivePrimaryHex,
-  effectiveGlassPrimaryHex,
   activeTagFilter,
   allTags,
   t,
@@ -467,16 +457,15 @@ function hostOf(url: string): string {
                   class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
                   :style="iconBgStyle(item.icon)"
                 >
-                  <img :src="siteIconSrc(item.icon)" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+                  <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="glass" />
                 </span>
-                <img
-                  v-else-if="item.icon"
-                  :src="siteIconSrc(item.icon)"
-                  alt=""
-                  class="h-4 w-4 shrink-0 rounded object-contain"
-                  loading="lazy"
+                <SiteIcon
+                  v-else
+                  :icon="item.icon"
+                  :url="item.url"
+                  img-class="h-4 w-4 shrink-0 rounded object-contain"
+                  tone="glass"
                 />
-                <Globe v-else class="h-4 w-4 shrink-0 opacity-60" />
                 <span class="truncate text-sm font-medium">{{ item.title }}</span>
               </button>
               <div
@@ -650,15 +639,12 @@ function hostOf(url: string): string {
                       :style="iconBgStyle(item.icon)"
                       @click.stop="handleItemPrimaryClick(item)"
                     >
-                      <img
-                        v-if="item.icon"
-                        :src="siteIconSrc(item.icon)"
-                        alt=""
-                        class="site-icon-img-tile rounded-lg object-contain"
-                        :style="iconImgStyle(item.icon)"
-                        loading="lazy"
+                      <SiteIcon
+                        :icon="item.icon"
+                        :url="item.url"
+                        img-class="site-icon-img-tile rounded-lg object-contain"
+                        tone="solid"
                       />
-                      <Globe v-else class="site-icon-img-tile opacity-60" />
                     </button>
 
                     <div class="min-w-0 flex-1 pr-14 sm:pr-0">
@@ -739,13 +725,12 @@ function hostOf(url: string): string {
                         class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-base-content/10 bg-base-200/70 shadow-xs"
                         :style="iconBgStyle(item.icon)"
                       >
-                        <img
-                          v-if="item.icon"
-                          :src="siteIconSrc(item.icon)"
-                          alt=""
-                          class="h-6 w-6 rounded object-contain"
+                        <SiteIcon
+                          :icon="item.icon"
+                          :url="item.url"
+                          img-class="h-6 w-6 rounded object-contain"
+                          tone="solid"
                         />
-                        <Globe v-else class="h-5 w-5 opacity-60" />
                       </div>
                       <div class="min-w-0 flex-1">
                         <div class="truncate text-sm font-semibold text-base-content">
@@ -796,15 +781,12 @@ function hostOf(url: string): string {
                       :class="siteIconBoxClass(item.icon)"
                       :style="iconBgStyle(item.icon)"
                     >
-                      <img
-                        v-if="item.icon"
-                        :src="siteIconSrc(item.icon)"
-                        alt=""
-                        class="site-icon-img-grid rounded-lg object-contain"
-                        :style="iconImgStyle(item.icon)"
-                        loading="lazy"
+                      <SiteIcon
+                        :icon="item.icon"
+                        :url="item.url"
+                        img-class="site-icon-img-grid rounded-lg object-contain"
+                        :tone="settings.iconBoxStyle === 'frameless' ? 'glass' : 'solid'"
                       />
-                      <Globe v-else class="site-icon-img-grid opacity-60" />
                     </div>
                     <span
                       v-if="!settings.floatingIconLabels"
@@ -908,21 +890,20 @@ function hostOf(url: string): string {
                             class="inline-flex shrink-0 items-center justify-center rounded-full p-1"
                             :style="iconBgStyle(item.icon)"
                           >
-                            <img
-                              :src="siteIconSrc(item.icon)"
-                              alt=""
-                              class="site-icon-img-sm shrink-0 rounded object-contain"
-                              loading="lazy"
+                            <SiteIcon
+                              :icon="item.icon"
+                              :url="item.url"
+                              img-class="site-icon-img-sm shrink-0 rounded object-contain"
+                              tone="glass"
                             />
                           </span>
-                          <img
-                            v-else-if="item.icon"
-                            :src="siteIconSrc(item.icon)"
-                            alt=""
-                            class="site-icon-img-sm shrink-0 rounded object-contain"
-                            loading="lazy"
+                          <SiteIcon
+                            v-else
+                            :icon="item.icon"
+                            :url="item.url"
+                            img-class="site-icon-img-sm shrink-0 rounded object-contain"
+                            tone="glass"
                           />
-                          <Globe v-else class="site-icon-img-sm shrink-0 opacity-60" />
                           <span class="font-medium whitespace-nowrap">{{ item.title }}</span>
                         </div>
                       </td>

@@ -17,11 +17,16 @@ interface CloudFontMeta {
 const CONFIG_KEY = 'navi-daisy:config'
 const FONTS_INDEX_KEY = 'navi-daisy:fonts:index'
 const FONT_PREFIX = 'navi-daisy:font:'
+const FAVICON_PREFIX = 'navi-daisy:favicon:'
+
+const UNIFIED_FALLBACK_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>'
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Font-Name, X-Font-Target',
+  'Access-Control-Expose-Headers': 'X-Favicon-Source',
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -513,6 +518,151 @@ export default {
       }
 
       return jsonResponse({ error: 'Method not allowed' }, 405)
+    }
+
+    // =========================================================================
+    // Persistent Favicon Cache & Multi-Source Proxy: GET /api/favicon?domain=
+    // 1. Check NAVI_KV persistent cache
+    // 2. On miss, fetch from multiple online sources server-side & save to KV
+    // 3. Always return 200 (never 404 console spam), using X-Favicon-Source header
+    // =========================================================================
+    if (url.pathname === '/api/favicon' && request.method === 'GET') {
+      const rawDomain = (url.searchParams.get('domain') || '').trim().toLowerCase()
+      const domain = rawDomain
+        .replace(/^https?:\/\//, '')
+        .replace(/[/?#].*$/, '')
+        .replace(/:\d+$/, '')
+        .trim()
+
+      const fallbackSvgResponse = (maxAge = 86400) =>
+        new Response(UNIFIED_FALLBACK_SVG, {
+          status: 200,
+          headers: {
+            'Content-Type': 'image/svg+xml; charset=utf-8',
+            'Cache-Control': `public, max-age=${maxAge}`,
+            'X-Favicon-Source': 'fallback',
+            ...CORS_HEADERS,
+          },
+        })
+
+      if (
+        !domain ||
+        domain.length > 253 ||
+        domain === 'localhost' ||
+        /^\d+\.\d+\.\d+\.\d+$/.test(domain) ||
+        !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)
+      ) {
+        return fallbackSvgResponse(86400)
+      }
+
+      const kvKey = `${FAVICON_PREFIX}${domain}`
+
+      // 1. Check persistent KV cache first
+      if (env.NAVI_KV) {
+        try {
+          const cached = await env.NAVI_KV.getWithMetadata<{ mime?: string; miss?: boolean }>(
+            kvKey,
+            'arrayBuffer',
+          )
+          if (cached.metadata?.miss) {
+            return fallbackSvgResponse(86400)
+          }
+          if (cached.value && cached.value.byteLength > 0) {
+            return new Response(cached.value, {
+              status: 200,
+              headers: {
+                'Content-Type': cached.metadata?.mime || 'image/png',
+                'Cache-Control': 'public, max-age=2592000, immutable',
+                'X-Favicon-Source': 'kv',
+                ...CORS_HEADERS,
+              },
+            })
+          }
+        } catch {
+          // continue to upstream fetch
+        }
+      }
+
+      // 2. Server-side multi-source fetch with tight per-source timeout
+      const tryFetchIcon = async (
+        targetUrl: string,
+        minBytes = 120,
+      ): Promise<{ buf: ArrayBuffer; mime: string } | null> => {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 3500)
+        try {
+          const res = await fetch(targetUrl, {
+            signal: controller.signal,
+            redirect: 'follow',
+            headers: {
+              'User-Agent':
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              Accept: 'image/avif,image/webp,image/png,image/svg+xml,image/x-icon,image/*;q=0.8,*/*;q=0.1',
+            },
+          })
+          if (!res.ok) return null
+          const ct = (res.headers.get('Content-Type') || '').toLowerCase()
+          if (ct.includes('text/html') || ct.includes('application/json') || ct.includes('text/plain')) {
+            return null
+          }
+          const buf = await res.arrayBuffer()
+          if (buf.byteLength < minBytes || buf.byteLength > 256 * 1024) return null
+          const mime = ct.startsWith('image/') ? ct.split(';')[0]!.trim() : 'image/png'
+          return { buf, mime }
+        } catch {
+          return null
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+
+      const encDomain = encodeURIComponent(domain)
+      const candidates = [
+        `https://www.google.com/s2/favicons?domain=${encDomain}&sz=64`,
+        `https://icons.duckduckgo.com/ip3/${encDomain}.ico`,
+        `https://${domain}/favicon.ico`,
+      ]
+
+      let found: { buf: ArrayBuffer; mime: string } | null = null
+      for (const candidate of candidates) {
+        found = await tryFetchIcon(candidate)
+        if (found) break
+      }
+
+      if (found) {
+        if (env.NAVI_KV) {
+          try {
+            await env.NAVI_KV.put(kvKey, found.buf, {
+              metadata: { mime: found.mime, cachedAt: Date.now() },
+              expirationTtl: 60 * 60 * 24 * 30,
+            })
+          } catch {
+            // ignore KV write error
+          }
+        }
+        return new Response(found.buf, {
+          status: 200,
+          headers: {
+            'Content-Type': found.mime,
+            'Cache-Control': 'public, max-age=2592000, immutable',
+            'X-Favicon-Source': 'fetched',
+            ...CORS_HEADERS,
+          },
+        })
+      }
+
+      // 3. Negative-cache misses for 7 days so dead domains never stall or log 404s
+      if (env.NAVI_KV) {
+        try {
+          await env.NAVI_KV.put(kvKey, new Uint8Array([0]), {
+            metadata: { miss: true, cachedAt: Date.now() },
+            expirationTtl: 60 * 60 * 24 * 7,
+          })
+        } catch {
+          // ignore
+        }
+      }
+      return fallbackSvgResponse(86400)
     }
 
     return env.ASSETS.fetch(request)

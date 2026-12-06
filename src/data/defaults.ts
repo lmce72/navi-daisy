@@ -20,7 +20,7 @@ export const BORDER_ACCENT_PRESETS = [
 export function faviconForUrl(url: string): string {
   try {
     const parsed = new URL(url)
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`
+    return `/api/favicon?domain=${encodeURIComponent(parsed.hostname.toLowerCase())}`
   } catch {
     return ''
   }

@@ -41,9 +41,10 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Cache-First for immutable cloud fonts & Iconify SVGs
+  // Cache-First for immutable cloud fonts, cached favicons & Iconify SVGs
   if (
     url.pathname.startsWith('/api/fonts/') ||
+    url.pathname === '/api/favicon' ||
     url.hostname === 'api.iconify.design' ||
     url.hostname === 'api.simplesvg.com' ||
     url.hostname === 'api.unisvg.com'

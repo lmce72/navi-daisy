@@ -70,6 +70,41 @@ export async function idbGet<T>(key: string): Promise<T | null> {
   }
 }
 
+export async function idbGetBlob(key: string): Promise<Blob | null> {
+  try {
+    const db = await openDb()
+    const cached = await new Promise<BlobRecord | undefined>((resolve, reject) => {
+      const tx = db.transaction(STORE_BLOBS, 'readonly')
+      const req = tx.objectStore(STORE_BLOBS).get(key)
+      req.onsuccess = () => resolve(req.result as BlobRecord | undefined)
+      req.onerror = () => reject(req.error)
+    })
+    return cached?.blob ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function idbPutBlob(key: string, blob: Blob): Promise<void> {
+  try {
+    const db = await openDb()
+    const record: BlobRecord = {
+      url: key,
+      blob,
+      size: blob.size,
+      updatedAt: Date.now(),
+    }
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_BLOBS, 'readwrite')
+      tx.objectStore(STORE_BLOBS).put(record)
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+  } catch {
+    // ignore IDB write error
+  }
+}
+
 /**
  * Fetch a remote binary resource (cloud font, wallpaper) and cache its Blob in IndexedDB.
  * Returns the raw Blob directly (ideal for FontFace ArrayBuffer loading in MV3 extensions).

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Contrast, Globe, Loader2, Plus, RotateCcw, Sparkles, Tag, Wand2, X } from 'lucide-vue-next'
+import { Contrast, Loader2, Plus, RotateCcw, Sparkles, Tag, Wand2, X } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
@@ -8,11 +8,10 @@ import {
   type IconBlendMode,
   buildStyledIcon,
   contrastBwForHex,
-  iconImgStyle,
   parseIconSpec,
-  resolveDisplayIconUrl,
 } from '../utils/iconStyle'
 import IconPicker from './IconPicker.vue'
+import SiteIcon from './SiteIcon.vue'
 
 const props = defineProps<{
   open: boolean
@@ -425,14 +424,12 @@ function remove() {
                 :class="iconBg ? '' : 'bg-base-100'"
                 :style="iconBg ? { backgroundColor: iconBg } : undefined"
               >
-                <img
-                  v-if="previewIcon"
-                  :src="resolveDisplayIconUrl(previewIcon, effectivePrimaryHex)"
-                  alt=""
-                  class="h-5 w-5 rounded object-contain"
-                  :style="iconImgStyle(previewIcon)"
+                <SiteIcon
+                  :icon="previewIcon"
+                  :url="form.url"
+                  img-class="h-5 w-5 rounded object-contain"
+                  tone="solid"
                 />
-                <Globe v-else class="h-4 w-4 opacity-60" />
               </span>
               <span class="flex items-center gap-1 text-xs font-medium text-primary truncate">
                 <Sparkles class="h-3.5 w-3.5 shrink-0" />

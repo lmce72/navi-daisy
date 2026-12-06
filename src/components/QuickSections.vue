@@ -1,23 +1,19 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Clock, Flame, Globe, History, Pin, SlidersHorizontal } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Clock, Flame, History, Pin, SlidersHorizontal } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavItem } from '../types/navigation'
-import { parseIconSpec, resolveDisplayIconUrl } from '../utils/iconStyle'
+import { parseIconSpec } from '../utils/iconStyle'
+import SiteIcon from './SiteIcon.vue'
 
 function iconBgStyle(icon?: string): Record<string, string> | undefined {
   const bg = parseIconSpec(icon).bg
   return bg ? { backgroundColor: bg } : undefined
 }
 
-function siteIconSrc(icon?: string): string {
-  return resolveDisplayIconUrl(icon, effectivePrimaryHex.value)
-}
-
 const {
   settings,
   surfaceClass,
-  effectivePrimaryHex,
   pinnedItems,
   recentItems,
   frequentItems,
@@ -254,16 +250,15 @@ function openUrl(url: string) {
               class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
               :style="iconBgStyle(item.icon)"
             >
-              <img :src="siteIconSrc(item.icon)" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+              <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="solid" />
             </span>
-            <img
-              v-else-if="item.icon"
-              :src="siteIconSrc(item.icon)"
-              alt=""
-              class="h-4 w-4 shrink-0 rounded object-contain"
-              loading="lazy"
+            <SiteIcon
+              v-else
+              :icon="item.icon"
+              :url="item.url"
+              img-class="h-4 w-4 shrink-0 rounded object-contain"
+              tone="solid"
             />
-            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
             <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
           </button>
         </div>
@@ -382,14 +377,12 @@ function openUrl(url: string) {
             :data-tip="!settings.showSiteUrl ? `${entry.domain} (${entry.visits})` : undefined"
             @click="openUrl(entry.url)"
           >
-            <img
-              v-if="entry.icon"
-              :src="entry.icon"
-              alt=""
-              class="h-4 w-4 shrink-0 rounded object-contain"
-              loading="lazy"
+            <SiteIcon
+              :icon="entry.icon"
+              :url="entry.url"
+              img-class="h-4 w-4 shrink-0 rounded object-contain"
+              tone="solid"
             />
-            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
             <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
             <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ entry.visits }}</span>
           </button>
@@ -413,16 +406,15 @@ function openUrl(url: string) {
               class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
               :style="iconBgStyle(item.icon)"
             >
-              <img :src="siteIconSrc(item.icon)" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+              <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="solid" />
             </span>
-            <img
-              v-else-if="item.icon"
-              :src="siteIconSrc(item.icon)"
-              alt=""
-              class="h-4 w-4 shrink-0 rounded object-contain"
-              loading="lazy"
+            <SiteIcon
+              v-else
+              :icon="item.icon"
+              :url="item.url"
+              img-class="h-4 w-4 shrink-0 rounded object-contain"
+              tone="solid"
             />
-            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
             <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
             <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ item.clicks }}</span>
           </button>
@@ -540,14 +532,12 @@ function openUrl(url: string) {
             :data-tip="!settings.showSiteUrl ? entry.domain : undefined"
             @click="openUrl(entry.url)"
           >
-            <img
-              v-if="entry.icon"
-              :src="entry.icon"
-              alt=""
-              class="h-4 w-4 shrink-0 rounded object-contain"
-              loading="lazy"
+            <SiteIcon
+              :icon="entry.icon"
+              :url="entry.url"
+              img-class="h-4 w-4 shrink-0 rounded object-contain"
+              tone="solid"
             />
-            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
             <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
           </button>
         </div>
@@ -570,16 +560,15 @@ function openUrl(url: string) {
               class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
               :style="iconBgStyle(item.icon)"
             >
-              <img :src="siteIconSrc(item.icon)" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+              <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="solid" />
             </span>
-            <img
-              v-else-if="item.icon"
-              :src="siteIconSrc(item.icon)"
-              alt=""
-              class="h-4 w-4 shrink-0 rounded object-contain"
-              loading="lazy"
+            <SiteIcon
+              v-else
+              :icon="item.icon"
+              :url="item.url"
+              img-class="h-4 w-4 shrink-0 rounded object-contain"
+              tone="solid"
             />
-            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
             <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
           </button>
         </div>
