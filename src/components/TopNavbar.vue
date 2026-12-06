@@ -128,21 +128,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header
-    class="sticky top-0 z-30 transition-all duration-300"
-    :class="
-      isScrolled
-        ? 'border-b border-base-content/10 bg-base-100/55 shadow-sm backdrop-blur-xl'
-        : 'border-b border-transparent bg-transparent'
-    "
-  >
+  <header class="sticky top-0 z-30 border-b border-transparent bg-transparent transition-all duration-300">
     <div class="navbar min-h-14 px-2.5 sm:px-6 gap-1.5 sm:gap-2">
-      <!-- Left: Clickable AstroScope Navi Header (compact on mobile, Vue-controlled toggle) -->
+      <!-- Left: Clickable AstroScope Navi Header Pill -->
       <div class="navbar-start min-w-0 flex-1 md:flex-none w-auto">
         <div class="relative max-w-full">
           <button
             type="button"
-            class="flex max-w-full cursor-pointer items-center gap-2 rounded-xl px-1.5 sm:px-2 py-1 text-left transition-colors hover:bg-base-content/10"
+            class="flex max-w-full cursor-pointer items-center gap-2 rounded-full border pl-1.5 pr-3 sm:pr-3.5 py-1 text-left backdrop-blur-xl transition-all hover:bg-base-100/90 hover:border-base-content/20"
+            :class="
+              isScrolled
+                ? 'border-base-content/15 bg-base-100/85 shadow-md'
+                : 'border-base-content/12 bg-base-100/65 shadow-sm'
+            "
             @click="atmosphereMenuOpen = !atmosphereMenuOpen; viewMenuOpen = false; mobileMenuOpen = false"
           >
             <span
@@ -223,8 +221,16 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Right: Search Button + View Switcher + Actions -->
-      <div class="navbar-end shrink-0 w-auto gap-1 sm:gap-1.5">
+      <!-- Right: Search Button + View Switcher + Actions Pill -->
+      <div class="navbar-end shrink-0 w-auto">
+        <div
+          class="flex items-center gap-0.5 sm:gap-1 rounded-full border px-1.5 py-1 backdrop-blur-xl transition-all"
+          :class="
+            isScrolled
+              ? 'border-base-content/15 bg-base-100/85 shadow-md'
+              : 'border-base-content/12 bg-base-100/65 shadow-sm'
+          "
+        >
         <!-- Search Toggle Button -->
         <div
           v-if="!settings.pureSearchMode"
@@ -251,7 +257,7 @@ onBeforeUnmount(() => {
             >
               <button
                 type="button"
-                class="btn btn-ghost btn-sm gap-1 px-2 hover:bg-base-content/10"
+                class="btn btn-ghost btn-sm rounded-full gap-1 px-2 hover:bg-base-content/10"
                 @click="viewMenuOpen = !viewMenuOpen; atmosphereMenuOpen = false"
               >
                 <component :is="currentViewIcon" class="h-4 w-4" />
@@ -481,6 +487,7 @@ onBeforeUnmount(() => {
               </button>
             </li>
           </ul>
+        </div>
         </div>
       </div>
     </div>
