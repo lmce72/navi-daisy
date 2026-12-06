@@ -16,9 +16,36 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
-const { sortedCategories, t, addItem, updateItem, deleteItem } = useNavigationStore()
+const { sortedCategories, activeProfile, t, addItem, updateItem, deleteItem } = useNavigationStore()
 
 const showIconPicker = ref(false)
+const iconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd')
+
+function extractColorFromUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    const c = parsed.searchParams.get('color')
+    if (c && /^#[0-9a-fA-F]{6}$/.test(c)) return c
+  } catch {
+    // ignore
+  }
+  return null
+}
+
+function applyColorToIcon(hex: string) {
+  iconColor.value = hex
+  if (form.icon.startsWith('https://api.iconify.design/')) {
+    try {
+      const parsed = new URL(form.icon)
+      if (!parsed.pathname.startsWith('/logos/')) {
+        parsed.searchParams.set('color', hex)
+        form.icon = parsed.toString()
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
 
 const form = reactive({
   title: '',
@@ -42,6 +69,7 @@ watch(
       form.icon = item.icon
       form.tagsText = item.tags.join(', ')
       form.pinned = item.pinned
+      iconColor.value = extractColorFromUrl(item.icon) || activeProfile.value.accentColor || '#4c78dd'
     } else {
       form.title = ''
       form.url = ''
@@ -50,7 +78,9 @@ watch(
       form.icon = ''
       form.tagsText = ''
       form.pinned = false
+      iconColor.value = activeProfile.value.accentColor || '#4c78dd'
     }
+    showIconPicker.value = false
   },
   { immediate: true },
 )
@@ -174,25 +204,38 @@ function remove() {
           />
         </label>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div class="space-y-1.5">
-            <label class="floating-label mui-field block">
-              <span>{{ t.form.icon }}</span>
-              <input
-                v-model="form.icon"
-                type="text"
-                class="input input-bordered w-full"
-                :placeholder="t.form.icon"
-              />
-            </label>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 items-center">
+          <!-- Visual Icon Preview + Circular Color Picker (no URL textbox) -->
+          <div class="flex items-center justify-between gap-2 rounded-xl border border-base-content/15 bg-base-200/45 px-3 py-2">
             <button
               type="button"
-              class="btn btn-ghost btn-xs gap-1 text-primary px-1"
+              class="flex min-w-0 flex-1 items-center gap-2.5 text-left"
               @click="showIconPicker = !showIconPicker"
             >
-              <Sparkles class="h-3.5 w-3.5" />
-              <span>{{ showIconPicker ? t.iconPicker.close : t.iconPicker.open }}</span>
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-base-content/10 bg-base-100 shadow-xs"
+              >
+                <img
+                  v-if="previewIcon"
+                  :src="previewIcon"
+                  alt=""
+                  class="h-5 w-5 rounded object-contain"
+                />
+                <Globe v-else class="h-4 w-4 opacity-60" />
+              </span>
+              <span class="flex items-center gap-1 text-xs font-medium text-primary truncate">
+                <Sparkles class="h-3.5 w-3.5 shrink-0" />
+                <span>{{ showIconPicker ? t.iconPicker.close : t.iconPicker.open }}</span>
+              </span>
             </button>
+
+            <input
+              :value="iconColor"
+              type="color"
+              class="color-circle h-7 w-7 shrink-0 border-2 border-base-content/20 shadow-xs"
+              :title="t.iconPicker.iconColor"
+              @input="applyColorToIcon(($event.target as HTMLInputElement).value)"
+            />
           </div>
 
           <label class="floating-label mui-field">
@@ -211,6 +254,8 @@ function remove() {
           :site-url="form.url"
           :initial-query="form.title"
           :initial-description="form.description"
+          :tint-color="iconColor"
+          @update:tint-color="applyColorToIcon($event)"
           @select="form.icon = $event"
         />
 

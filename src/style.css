@@ -139,6 +139,27 @@
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
 }
 
+/* Perfect circular input[type="color"] */
+.color-circle {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.color-circle::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.color-circle::-webkit-color-swatch {
+  border: none;
+  border-radius: 9999px;
+}
+.color-circle::-moz-color-swatch {
+  border: none;
+  border-radius: 9999px;
+}
+
 /* Ambient animated gradients */
 @keyframes ambientFloat {
   0%, 100% {

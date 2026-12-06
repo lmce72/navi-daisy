@@ -7,10 +7,12 @@ const props = defineProps<{
   siteUrl?: string
   initialQuery?: string
   initialDescription?: string
+  tintColor?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'select', iconUrl: string): void
+  (e: 'update:tintColor', color: string): void
 }>()
 
 const { activeProfile, t, suggestIconKeywords } = useNavigationStore()
@@ -37,11 +39,22 @@ const aiError = ref('')
 
 const query = ref(props.initialQuery || '')
 const selectedSource = ref<string>('')
-const iconTint = ref<string>(activeProfile.value.accentColor || '#4c78dd')
+const iconTint = ref<string>(props.tintColor || activeProfile.value.accentColor || '#4c78dd')
 const useTint = ref(true)
 const loading = ref(false)
 const results = ref<string[]>([])
 let debounceTimer: number | null = null
+
+watch(
+  () => props.tintColor,
+  (val) => {
+    if (val) iconTint.value = val
+  },
+)
+
+watch(iconTint, (val) => {
+  emit('update:tintColor', val)
+})
 
 const domain = computed(() => {
   const raw = props.siteUrl?.trim()
