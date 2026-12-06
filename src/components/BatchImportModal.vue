@@ -212,7 +212,7 @@ function handleExport() {
 
 function handleDownloadTemplate() {
   const template: NavigationConfigExport = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     categories: [{ id: 'cat-sample', name: 'Sample / 示例分类', icon: '🌟', collapsed: false, order: 0 }],
     items: [
@@ -231,9 +231,10 @@ function handleDownloadTemplate() {
       },
     ],
     searchEngines: [],
+    profiles: [],
     settings: {},
   }
-  downloadJson(template, 'navi-daisy-template.json')
+  downloadJson(template, 'kaleidscope-template.json')
 }
 
 function handleFileImport(e: Event) {

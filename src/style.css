@@ -1,31 +1,77 @@
 @import "tailwindcss";
 @plugin "daisyui" {
-  themes:
-    nord --default,
-    night --prefersdark,
-    light,
-    dark,
-    cupcake,
-    emerald,
-    corporate,
-    synthwave,
-    retro,
-    valentine,
-    garden,
-    forest,
-    lofi,
-    pastel,
-    winter,
-    dim,
-    sunset,
-    dracula,
-    silk,
-    abyss;
+  themes: false;
+}
+
+/* ============================================================================
+   Obsidian Border-inspired Accent-Driven Theme System
+   All base, surface, border, and primary colors derive from --accent-h/s/l
+   ============================================================================ */
+:root {
+  --accent-h: 222;
+  --accent-s: 68%;
+  --accent-l: 58%;
+  --accent-fg: #ffffff;
+  --surface-opacity: 74%;
+
+  --radius-selector: 0.55rem;
+  --radius-field: 0.65rem;
+  --radius-box: 0.9rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  /* Semantic accents derived from accent hue */
+  --color-primary: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
+  --color-primary-content: var(--accent-fg);
+  --color-secondary: hsl(calc(var(--accent-h) + 28), calc(var(--accent-s) * 0.85), var(--accent-l));
+  --color-secondary-content: var(--accent-fg);
+  --color-accent: hsl(calc(var(--accent-h) - 32), calc(var(--accent-s) * 0.9), var(--accent-l));
+  --color-accent-content: var(--accent-fg);
+  --color-info: hsl(205, 78%, 52%);
+  --color-info-content: #ffffff;
+  --color-success: hsl(152, 62%, 42%);
+  --color-success-content: #ffffff;
+  --color-warning: hsl(38, 88%, 50%);
+  --color-warning-content: #1a1204;
+  --color-error: hsl(350, 74%, 56%);
+  --color-error-content: #ffffff;
+}
+
+:root[data-mode="light"] {
+  color-scheme: light;
+  --color-base-100: hsl(var(--accent-h), 18%, 99%);
+  --color-base-200: hsl(var(--accent-h), 16%, 95%);
+  --color-base-300: hsl(var(--accent-h), 14%, 90%);
+  --color-base-content: hsl(var(--accent-h), 12%, 14%);
+  --color-neutral: hsl(var(--accent-h), 14%, 22%);
+  --color-neutral-content: hsl(var(--accent-h), 12%, 96%);
+  --border-subtle: hsla(var(--accent-h), 18%, 22%, 0.11);
+}
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --color-base-100: hsl(var(--accent-h), 15%, 11%);
+  --color-base-200: hsl(var(--accent-h), 14%, 15%);
+  --color-base-300: hsl(var(--accent-h), 13%, 20%);
+  --color-base-content: hsl(var(--accent-h), 15%, 90%);
+  --color-neutral: hsl(var(--accent-h), 14%, 24%);
+  --color-neutral-content: hsl(var(--accent-h), 15%, 94%);
+  --border-subtle: hsla(var(--accent-h), 24%, 82%, 0.12);
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+  }
+
+  body {
+    background-color: transparent;
+    color: var(--color-base-content);
   }
 
   /* Left-aligned table headers */
@@ -48,46 +94,21 @@
   overflow: hidden;
 }
 
-:root {
-  --surface-opacity: 68%;
-}
-
-/* Fix low-contrast dark text on Nord primary/error buttons */
-[data-theme="nord"] {
-  --color-primary-content: oklch(98% 0.006 254);
-  --color-error-content: oklch(98% 0.006 15);
-}
-
-/* Adaptive foreground/surface contrast when custom wallpaper or custom color overrides theme brightness */
-[data-bg-tone="dark"] {
-  color-scheme: dark;
-  --color-base-100: oklch(20% 0.016 255);
-  --color-base-200: oklch(25% 0.018 255);
-  --color-base-300: oklch(30% 0.02 255);
-  --color-base-content: oklch(96% 0.008 255);
-}
-
-[data-bg-tone="light"] {
-  color-scheme: light;
-  --color-base-100: oklch(98% 0.004 255);
-  --color-base-200: oklch(94% 0.007 255);
-  --color-base-300: oklch(89% 0.01 255);
-  --color-base-content: oklch(22% 0.015 260);
-}
-
 /* Configurable surface styles (Glass / Solid / Minimal / Neon) */
 .surface-glass {
   background: color-mix(in oklab, var(--color-base-100) var(--surface-opacity), transparent);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border-color: var(--border-subtle);
 }
 
 .surface-solid {
   background: var(--color-base-100);
+  border-color: var(--border-subtle);
 }
 
 .surface-minimal {
-  background: color-mix(in oklab, var(--color-base-100) 24%, transparent);
+  background: color-mix(in oklab, var(--color-base-100) 20%, transparent);
   border-color: color-mix(in oklab, var(--color-base-content) 22%, transparent);
 }
 
@@ -95,26 +116,13 @@
   background: color-mix(in oklab, var(--color-base-100) var(--surface-opacity), transparent);
   backdrop-filter: blur(18px) saturate(160%);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+  border-color: color-mix(in oklab, var(--color-primary) 48%, transparent);
   box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--color-primary) 20%, transparent),
-    0 8px 28px -8px color-mix(in oklab, var(--color-primary) 32%, transparent);
+    0 0 0 1px color-mix(in oklab, var(--color-primary) 22%, transparent),
+    0 10px 30px -10px color-mix(in oklab, var(--color-primary) 34%, transparent);
 }
 
-/* Glass surface for ambient mode (legacy alias) */
-.glass-panel {
-  background: color-mix(in oklab, var(--color-base-100) 72%, transparent);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-}
-
-.glass-card {
-  background: color-mix(in oklab, var(--color-base-100) 64%, transparent);
-  backdrop-filter: blur(14px) saturate(130%);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-}
-
-/* MUI-inspired floating label refinement on top of DaisyUI floating-label */
+/* MUI-inspired floating label refinement */
 .mui-field {
   position: relative;
 }
@@ -128,7 +136,7 @@
 .mui-field .select:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
 }
 
 /* Ambient animated gradients */

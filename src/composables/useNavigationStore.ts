@@ -2,15 +2,17 @@ import { computed, ref, watch } from 'vue'
 import {
   DEFAULT_CATEGORIES,
   DEFAULT_ITEMS,
+  DEFAULT_PROFILES,
   DEFAULT_SEARCH_ENGINES,
   DEFAULT_SETTINGS,
   faviconForUrl,
 } from '../data/defaults'
 import { MESSAGES } from '../i18n/messages'
 import type {
-  AmbientScene,
   AppSettings,
+  AtmosphereProfile,
   CloudSyncConfig,
+  HistoryDomainEntry,
   NavCategory,
   NavItem,
   NavigationConfigExport,
@@ -25,7 +27,8 @@ const STORAGE_KEYS = {
   categories: 'navi_daisy_categories_v1',
   items: 'navi_daisy_items_v1',
   engines: 'navi_daisy_engines_v1',
-  settings: 'navi_daisy_settings_v1',
+  profiles: 'navi_daisy_profiles_v2',
+  settings: 'navi_daisy_settings_v2',
   cloudSync: 'navi_daisy_cloud_sync_v1',
 }
 
@@ -46,10 +49,12 @@ function uid(prefix: string): string {
 const categories = ref<NavCategory[]>(loadJSON(STORAGE_KEYS.categories, DEFAULT_CATEGORIES))
 const items = ref<NavItem[]>(loadJSON(STORAGE_KEYS.items, DEFAULT_ITEMS))
 const searchEngines = ref<SearchEngine[]>(loadJSON(STORAGE_KEYS.engines, DEFAULT_SEARCH_ENGINES))
+const profiles = ref<AtmosphereProfile[]>(loadJSON(STORAGE_KEYS.profiles, DEFAULT_PROFILES))
 const settings = ref<AppSettings>({
   ...DEFAULT_SETTINGS,
   ...loadJSON<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
 })
+
 const defaultSyncEndpoint =
   typeof window !== 'undefined' && window.location.protocol.startsWith('http') ? '/api/sync' : ''
 
@@ -68,41 +73,92 @@ let isHydratingFromCloud = false
 let autoSyncTimer: number | null = null
 
 const searchQuery = ref('')
+const searchOpen = ref(false)
 const toasts = ref<ToastNotice[]>([])
 const undoStack = ref<UndoSnapshot[]>([])
 const showStartupModal = ref(!settings.value.rememberStartup)
 
-// Sync theme to <html data-theme="...">
-watch(
-  () => settings.value.theme,
-  (theme) => {
-    document.documentElement.setAttribute('data-theme', theme)
-  },
-  { immediate: true },
+// Live system color-scheme tracking (follows browser prefers-color-scheme)
+const systemPrefersDark = ref(
+  typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches,
 )
+if (typeof window !== 'undefined') {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)')
+  mq.addEventListener('change', (e) => {
+    systemPrefersDark.value = e.matches
+  })
+}
 
-watch(
-  () => settings.value.locale,
-  (locale) => {
-    document.documentElement.setAttribute('lang', locale === 'zh' ? 'zh-CN' : 'en')
-  },
-  { immediate: true },
-)
+// Browser history domain aggregation (active when loaded as Chrome/Brave/Edge extension)
+const historyDomains = ref<HistoryDomainEntry[]>([])
+const hasBrowserHistory = ref(false)
 
-watch(
-  () => settings.value.surfaceOpacity,
-  (opacity) => {
-    document.documentElement.style.setProperty('--surface-opacity', `${opacity}%`)
-  },
-  { immediate: true },
-)
+async function loadBrowserHistoryDomains() {
+  try {
+    const chromeApi = (window as unknown as { chrome?: { history?: { search: Function } } }).chrome
+    if (!chromeApi?.history?.search) return
+    const thirtyDaysAgo = Date.now() - 1000 * 60 * 60 * 24 * 30
+    const rawItems: Array<{
+      url?: string
+      title?: string
+      visitCount?: number
+      lastVisitTime?: number
+    }> = await new Promise((resolve) => {
+      chromeApi.history!.search(
+        { text: '', startTime: thirtyDaysAgo, maxResults: 800 },
+        (results: Array<unknown>) => resolve((results as typeof rawItems) || []),
+      )
+    })
 
-function srgbChannelToLinear(c: number): number {
+    const map = new Map<string, HistoryDomainEntry>()
+    for (const entry of rawItems) {
+      if (!entry.url || !/^https?:\/\//i.test(entry.url)) continue
+      try {
+        const parsed = new URL(entry.url)
+        const domain = parsed.hostname.replace(/^www\./, '')
+        if (!domain || domain === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/.test(domain)) continue
+        const existing = map.get(domain)
+        const visits = entry.visitCount ?? 1
+        const lastVisit = entry.lastVisitTime ?? 0
+        if (!existing) {
+          map.set(domain, {
+            domain,
+            title: domain,
+            url: `${parsed.protocol}//${parsed.hostname}`,
+            icon: faviconForUrl(`${parsed.protocol}//${parsed.hostname}`),
+            visits,
+            lastVisitedAt: lastVisit,
+          })
+        } else {
+          existing.visits += visits
+          if (lastVisit > existing.lastVisitedAt) {
+            existing.lastVisitedAt = lastVisit
+          }
+        }
+      } catch {
+        // ignore invalid URLs
+      }
+    }
+    historyDomains.value = Array.from(map.values())
+    hasBrowserHistory.value = historyDomains.value.length > 0
+  } catch {
+    hasBrowserHistory.value = false
+  }
+}
+
+if (typeof window !== 'undefined') {
+  void loadBrowserHistoryDomains()
+}
+
+// ============================================================================
+// Obsidian Border Accent-Color & WCAG Contrast Engine
+// ============================================================================
+function srgbToLinear(c: number): number {
   const s = c / 255
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
 }
 
-function hexLuminance(hex: string): number {
+function parseHex(hex: string): [number, number, number] {
   const cleaned = hex.trim().replace(/^#/, '')
   const full =
     cleaned.length === 3
@@ -111,38 +167,90 @@ function hexLuminance(hex: string): number {
           .map((ch) => ch + ch)
           .join('')
       : cleaned
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return 0.5
-  const r = parseInt(full.slice(0, 2), 16)
-  const g = parseInt(full.slice(2, 4), 16)
-  const b = parseInt(full.slice(4, 6), 16)
-  return (
-    0.2126 * srgbChannelToLinear(r) +
-    0.7152 * srgbChannelToLinear(g) +
-    0.0722 * srgbChannelToLinear(b)
-  )
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return [76, 120, 221]
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ]
 }
 
-function applyBgTone(tone: 'dark' | 'light' | null) {
-  if (tone) {
-    document.documentElement.setAttribute('data-bg-tone', tone)
-  } else {
-    document.documentElement.removeAttribute('data-bg-tone')
+function hexLuminance(hex: string): number {
+  const [r, g, b] = parseHex(hex)
+  return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b)
+}
+
+function hexToHsl(hex: string): [number, number, number] {
+  const [rRaw, gRaw, bRaw] = parseHex(hex)
+  const r = rRaw / 255
+  const g = gRaw / 255
+  const b = bRaw / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  let h = 0
+  let s = 0
+  if (max !== min) {
+    const d = max - min
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+    switch (max) {
+      case r:
+        h = ((g - b) / d + (g < b ? 6 : 0)) / 6
+        break
+      case g:
+        h = ((b - r) / d + 2) / 6
+        break
+      case b:
+        h = ((r - g) / d + 4) / 6
+        break
+    }
   }
+  return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)]
 }
 
-function syncBackgroundContrast() {
-  const { ambientScene, customBgColor, customBgColor2, customBgImage, customBgDim } = settings.value
+const activeProfile = computed<AtmosphereProfile>(() => {
+  return (
+    profiles.value.find((p) => p.id === settings.value.activeProfileId) ??
+    profiles.value[0] ??
+    DEFAULT_PROFILES[0]!
+  )
+})
 
-  if (ambientScene === 'custom-color') {
-    const l1 = hexLuminance(customBgColor || '#1e293b')
-    const l2 = customBgColor2?.trim() ? hexLuminance(customBgColor2) : l1
-    const avg = (l1 + l2) / 2
-    applyBgTone(avg < 0.32 ? 'dark' : 'light')
+const effectiveDarkMode = computed<boolean>(() => {
+  const mode = activeProfile.value.colorMode
+  if (mode === 'dark') return true
+  if (mode === 'light') return false
+  return systemPrefersDark.value
+})
+
+function applyThemeVariables() {
+  if (typeof document === 'undefined') return
+  const prof = activeProfile.value
+  const root = document.documentElement
+  const [h, s, l] = hexToHsl(prof.accentColor || '#4c78dd')
+  const accentL = hexLuminance(prof.accentColor || '#4c78dd')
+
+  root.style.setProperty('--accent-h', String(h))
+  root.style.setProperty('--accent-s', `${Math.max(s, 20)}%`)
+  root.style.setProperty('--accent-l', `${Math.min(Math.max(l, 38), 66)}%`)
+  root.style.setProperty('--accent-fg', accentL > 0.42 ? '#0f172a' : '#ffffff')
+  root.style.setProperty('--surface-opacity', `${prof.surfaceOpacity}%`)
+
+  // Determine light/dark mode (with WCAG luminance override for custom color/image when colorMode === 'system')
+  if (prof.colorMode === 'light' || prof.colorMode === 'dark') {
+    root.setAttribute('data-mode', prof.colorMode)
     return
   }
 
-  if (ambientScene === 'custom-image' && customBgImage?.trim()) {
-    const dimFactor = 1 - Math.min(Math.max(customBgDim ?? 20, 0), 100) / 100
+  if (prof.bgType === 'color') {
+    const l1 = hexLuminance(prof.bgColor || '#111827')
+    const l2 = prof.bgColor2?.trim() ? hexLuminance(prof.bgColor2) : l1
+    root.setAttribute('data-mode', (l1 + l2) / 2 < 0.34 ? 'dark' : 'light')
+    return
+  }
+
+  if (prof.bgType === 'image' && prof.bgImage?.trim()) {
+    const dimFactor = 1 - Math.min(Math.max(prof.bgDim ?? 20, 0), 100) / 100
     const img = new window.Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => {
@@ -154,45 +262,72 @@ function syncBackgroundContrast() {
         if (!ctx) return
         ctx.drawImage(img, 0, 0, 16, 16)
         const data = ctx.getImageData(0, 0, 16, 16).data
-        let totalL = 0
-        const pixels = data.length / 4
+        let total = 0
+        const px = data.length / 4
         for (let i = 0; i < data.length; i += 4) {
-          totalL +=
-            0.2126 * srgbChannelToLinear(data[i]! * dimFactor) +
-            0.7152 * srgbChannelToLinear(data[i + 1]! * dimFactor) +
-            0.0722 * srgbChannelToLinear(data[i + 2]! * dimFactor)
+          total +=
+            0.2126 * srgbToLinear(data[i]! * dimFactor) +
+            0.7152 * srgbToLinear(data[i + 1]! * dimFactor) +
+            0.0722 * srgbToLinear(data[i + 2]! * dimFactor)
         }
-        const avgL = totalL / pixels
-        applyBgTone(avgL < 0.32 ? 'dark' : 'light')
+        root.setAttribute('data-mode', total / px < 0.34 ? 'dark' : 'light')
       } catch {
-        applyBgTone((customBgDim ?? 20) >= 30 ? 'dark' : null)
+        root.setAttribute('data-mode', effectiveDarkMode.value ? 'dark' : 'light')
       }
     }
     img.onerror = () => {
-      applyBgTone((customBgDim ?? 20) >= 30 ? 'dark' : null)
+      root.setAttribute('data-mode', effectiveDarkMode.value ? 'dark' : 'light')
     }
-    img.src = customBgImage
+    img.src = prof.bgImage
     return
   }
 
-  applyBgTone(null)
+  root.setAttribute('data-mode', systemPrefersDark.value ? 'dark' : 'light')
 }
 
+watch([activeProfile, systemPrefersDark], applyThemeVariables, { immediate: true, deep: true })
+
 watch(
-  () => [
-    settings.value.ambientScene,
-    settings.value.customBgColor,
-    settings.value.customBgColor2,
-    settings.value.customBgImage,
-    settings.value.customBgDim,
-  ],
-  () => {
-    if (typeof window !== 'undefined') {
-      syncBackgroundContrast()
-    }
+  () => settings.value.locale,
+  (locale) => {
+    document.documentElement.setAttribute('lang', locale === 'zh' ? 'zh-CN' : 'en')
   },
   { immediate: true },
 )
+
+const t = computed(() => MESSAGES[settings.value.locale])
+
+function pushToast(
+  message: string,
+  type: ToastNotice['type'] = 'info',
+  canUndo = false,
+  durationMs = 4500,
+) {
+  const id = uid('toast')
+  toasts.value.push({ id, message, type, canUndo })
+  window.setTimeout(() => {
+    toasts.value = toasts.value.filter((x) => x.id !== id)
+  }, durationMs)
+}
+
+function pushUndoSnapshot(label: string) {
+  undoStack.value.push({
+    label,
+    categories: structuredClone(categories.value),
+    items: structuredClone(items.value),
+  })
+  if (undoStack.value.length > 20) {
+    undoStack.value.shift()
+  }
+}
+
+function undoLastAction() {
+  const snap = undoStack.value.pop()
+  if (!snap) return
+  categories.value = snap.categories
+  items.value = snap.items
+  pushToast(t.value.toast.undone, 'info', false, 2600)
+}
 
 function scheduleAutoPush() {
   if (!cloudSync.value.autoSync || !cloudSync.value.endpoint.trim() || isHydratingFromCloud) {
@@ -226,11 +361,12 @@ async function pushToCloudInternal(silent = false): Promise<boolean> {
   if (!url) return false
   try {
     const payload: NavigationConfigExport = {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       categories: categories.value,
       items: items.value,
       searchEngines: searchEngines.value,
+      profiles: profiles.value,
       settings: settings.value,
     }
     const res = await fetch(url, {
@@ -258,7 +394,7 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
     })
     if (res.status === 404 && silent) return false
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const data = (await res.json()) as NavigationConfigExport
+    const data = (await res.json()) as Partial<NavigationConfigExport>
     isHydratingFromCloud = true
     if (!silent) pushUndoSnapshot('pull-cloud')
     if (Array.isArray(data.categories) && data.categories.length > 0) {
@@ -269,6 +405,9 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
     }
     if (Array.isArray(data.searchEngines) && data.searchEngines.length > 0) {
       searchEngines.value = data.searchEngines
+    }
+    if (Array.isArray(data.profiles) && data.profiles.length > 0) {
+      profiles.value = data.profiles
     }
     if (data.settings) {
       settings.value = { ...settings.value, ...data.settings }
@@ -312,6 +451,14 @@ watch(
   { deep: true },
 )
 watch(
+  profiles,
+  (val) => {
+    localStorage.setItem(STORAGE_KEYS.profiles, JSON.stringify(val))
+    scheduleAutoPush()
+  },
+  { deep: true },
+)
+watch(
   settings,
   (val) => {
     localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(val))
@@ -323,43 +470,8 @@ watch(cloudSync, (val) => localStorage.setItem(STORAGE_KEYS.cloudSync, JSON.stri
   deep: true,
 })
 
-// Auto-pull on startup when autoSync is enabled
 if (typeof window !== 'undefined' && cloudSync.value.autoSync && cloudSync.value.endpoint.trim()) {
   void pullFromCloudInternal(true)
-}
-
-const t = computed(() => MESSAGES[settings.value.locale])
-
-function pushToast(
-  message: string,
-  type: ToastNotice['type'] = 'info',
-  canUndo = false,
-  durationMs = 4500,
-) {
-  const id = uid('toast')
-  toasts.value.push({ id, message, type, canUndo })
-  window.setTimeout(() => {
-    toasts.value = toasts.value.filter((x) => x.id !== id)
-  }, durationMs)
-}
-
-function pushUndoSnapshot(label: string) {
-  undoStack.value.push({
-    label,
-    categories: structuredClone(categories.value),
-    items: structuredClone(items.value),
-  })
-  if (undoStack.value.length > 20) {
-    undoStack.value.shift()
-  }
-}
-
-function undoLastAction() {
-  const snap = undoStack.value.pop()
-  if (!snap) return
-  categories.value = snap.categories
-  items.value = snap.items
-  pushToast(t.value.toast.undone, 'info', false, 2600)
 }
 
 function normalizeUrl(raw: string): string {
@@ -386,7 +498,6 @@ function scoreMatch(item: NavItem, query: string): number {
   if (url.includes(q)) score += 25
   if (desc.includes(q)) score += 20
 
-  // Subsequence fuzzy match on title
   if (score === 0) {
     let qi = 0
     for (let i = 0; i < title.length && qi < q.length; i++) {
@@ -416,7 +527,7 @@ function sortItems(list: NavItem[], mode: SortMode): NavItem[] {
 
 export function useNavigationStore() {
   const surfaceClass = computed(() => {
-    switch (settings.value.surfaceStyle) {
+    switch (activeProfile.value.surfaceStyle) {
       case 'solid':
         return 'surface-solid'
       case 'minimal':
@@ -466,6 +577,14 @@ export function useNavigationStore() {
       .filter((item) => item.clicks > 0)
       .sort((a, b) => b.clicks - a.clicks)
       .slice(0, 6),
+  )
+
+  const historyRecentDomains = computed(() =>
+    [...historyDomains.value].sort((a, b) => b.lastVisitedAt - a.lastVisitedAt).slice(0, 8),
+  )
+
+  const historyFrequentDomains = computed(() =>
+    [...historyDomains.value].sort((a, b) => b.visits - a.visits).slice(0, 8),
   )
 
   function itemsForCategory(categoryId: string): NavItem[] {
@@ -629,26 +748,56 @@ export function useNavigationStore() {
     pushToast(`${t.value.toast.batchAdded} (${parsed.length})`, 'success', true)
   }
 
-  async function pushToCloud(): Promise<boolean> {
-    return pushToCloudInternal(false)
+  // Atmosphere Profile Management
+  function selectProfile(id: string) {
+    if (profiles.value.some((p) => p.id === id)) {
+      settings.value.activeProfileId = id
+    }
   }
 
-  async function pullFromCloud(): Promise<boolean> {
-    return pullFromCloudInternal(false)
+  function updateActiveProfile(patch: Partial<Omit<AtmosphereProfile, 'id'>>) {
+    const target = profiles.value.find((p) => p.id === activeProfile.value.id)
+    if (target) {
+      Object.assign(target, patch)
+    }
+  }
+
+  function createCustomProfile(name?: string): AtmosphereProfile {
+    const base = structuredClone(activeProfile.value)
+    const created: AtmosphereProfile = {
+      ...base,
+      id: uid('profile'),
+      name: name?.trim() || `${t.value.drawer.newProfile} ${profiles.value.length + 1}`,
+      icon: '🎨',
+      isBuiltin: false,
+    }
+    profiles.value.push(created)
+    settings.value.activeProfileId = created.id
+    pushToast(t.value.toast.profileCreated, 'success')
+    return created
+  }
+
+  function deleteProfile(id: string) {
+    if (profiles.value.length <= 1) return
+    profiles.value = profiles.value.filter((p) => p.id !== id)
+    if (settings.value.activeProfileId === id) {
+      settings.value.activeProfileId = profiles.value[0]!.id
+    }
   }
 
   function exportConfig(): NavigationConfigExport {
     return {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       categories: categories.value,
       items: items.value,
       searchEngines: searchEngines.value,
+      profiles: profiles.value,
       settings: settings.value,
     }
   }
 
-  function importConfig(data: NavigationConfigExport) {
+  function importConfig(data: Partial<NavigationConfigExport>) {
     pushUndoSnapshot('import-json')
     if (Array.isArray(data.categories) && data.categories.length > 0) {
       categories.value = data.categories
@@ -659,10 +808,21 @@ export function useNavigationStore() {
     if (Array.isArray(data.searchEngines) && data.searchEngines.length > 0) {
       searchEngines.value = data.searchEngines
     }
+    if (Array.isArray(data.profiles) && data.profiles.length > 0) {
+      profiles.value = data.profiles
+    }
     if (data.settings) {
       settings.value = { ...settings.value, ...data.settings }
     }
     pushToast(t.value.toast.imported, 'success', true)
+  }
+
+  async function pushToCloud(): Promise<boolean> {
+    return pushToCloudInternal(false)
+  }
+
+  async function pullFromCloud(): Promise<boolean> {
+    return pullFromCloudInternal(false)
   }
 
   function toggleSearchEngine(id: string) {
@@ -699,15 +859,12 @@ export function useNavigationStore() {
     settings.value.sortMode = mode
   }
 
-  function setAmbientScene(scene: AmbientScene) {
-    settings.value.ambientScene = scene
-  }
-
   function resetToDefaults() {
     pushUndoSnapshot('reset')
     categories.value = structuredClone(DEFAULT_CATEGORIES)
     items.value = structuredClone(DEFAULT_ITEMS)
     searchEngines.value = structuredClone(DEFAULT_SEARCH_ENGINES)
+    profiles.value = structuredClone(DEFAULT_PROFILES)
     settings.value = structuredClone(DEFAULT_SETTINGS)
     pushToast(t.value.toast.resetDone, 'info', true)
   }
@@ -718,13 +875,20 @@ export function useNavigationStore() {
     items,
     searchEngines,
     enabledSearchEngines,
+    profiles,
+    activeProfile,
+    effectiveDarkMode,
     settings,
     surfaceClass,
     cloudSync,
     searchQuery,
+    searchOpen,
     toasts,
     undoStack,
     showStartupModal,
+    hasBrowserHistory,
+    historyRecentDomains,
+    historyFrequentDomains,
     t,
     matchingItems,
     pinnedItems,
@@ -743,6 +907,10 @@ export function useNavigationStore() {
     toggleCategoryCollapse,
     setAllCategoriesCollapsed,
     batchAddItems,
+    selectProfile,
+    updateActiveProfile,
+    createCustomProfile,
+    deleteProfile,
     exportConfig,
     importConfig,
     pushToCloud,
@@ -752,7 +920,6 @@ export function useNavigationStore() {
     removeSearchEngine,
     setViewMode,
     setSortMode,
-    setAmbientScene,
     undoLastAction,
     pushToast,
     resetToDefaults,

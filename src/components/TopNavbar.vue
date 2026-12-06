@@ -7,20 +7,20 @@ import {
   Languages,
   LayoutGrid,
   LayoutList,
+  Monitor,
   Moon,
   Plus,
   Search,
   Settings,
-  Sparkles,
   Sun,
   Table2,
   Upload,
   Wrench,
 } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
-import { DAISY_THEMES } from '../data/defaults'
-import type { AmbientScene, ViewMode } from '../types/navigation'
+import type { ViewMode } from '../types/navigation'
+import SearchHub from './SearchHub.vue'
 
 const emit = defineEmits<{
   (e: 'open-add-site'): void
@@ -31,15 +31,28 @@ const emit = defineEmits<{
   (e: 'open-startup'): void
 }>()
 
-const { settings, surfaceClass, t, setViewMode, setAmbientScene } = useNavigationStore()
+const {
+  settings,
+  profiles,
+  activeProfile,
+  searchOpen,
+  t,
+  setViewMode,
+  selectProfile,
+  updateActiveProfile,
+  createCustomProfile,
+} = useNavigationStore()
 
-const isDark = computed(() => {
-  const found = DAISY_THEMES.find((th) => th.id === settings.value.theme)
-  return found?.dark ?? false
+const modeIcon = computed(() => {
+  if (activeProfile.value.colorMode === 'system') return Monitor
+  return activeProfile.value.colorMode === 'dark' ? Moon : Sun
 })
 
-function toggleQuickTheme() {
-  settings.value.theme = isDark.value ? 'nord' : 'night'
+function cycleColorMode() {
+  const order = ['system', 'light', 'dark'] as const
+  const idx = order.indexOf(activeProfile.value.colorMode)
+  const next = order[(idx + 1) % order.length]!
+  updateActiveProfile({ colorMode: next })
 }
 
 function toggleLocale() {
@@ -52,21 +65,16 @@ function closeDropdown() {
   }
 }
 
-function selectAmbient(scene: AmbientScene) {
-  setAmbientScene(scene)
+function pickProfile(id: string) {
+  selectProfile(id)
   closeDropdown()
 }
 
-const ambientOptions: AmbientScene[] = [
-  'none',
-  'aurora',
-  'midnight',
-  'sunset',
-  'ocean',
-  'forest',
-  'custom-image',
-  'custom-color',
-]
+function addNewProfile() {
+  createCustomProfile()
+  closeDropdown()
+  emit('open-settings')
+}
 
 const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
   { id: 'tile', icon: LayoutGrid },
@@ -74,203 +82,247 @@ const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
   { id: 'list', icon: LayoutList },
   { id: 'category', icon: Table2 },
 ]
+
+const currentViewIcon = computed(
+  () => viewOptions.find((v) => v.id === settings.value.viewMode)?.icon ?? LayoutGrid,
+)
+
+function onGlobalKeydown(e: KeyboardEvent) {
+  if (
+    e.key === '/' &&
+    document.activeElement?.tagName !== 'INPUT' &&
+    document.activeElement?.tagName !== 'TEXTAREA' &&
+    document.activeElement?.tagName !== 'SELECT'
+  ) {
+    e.preventDefault()
+    searchOpen.value = true
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 </script>
 
 <template>
-  <header
-    class="navbar sticky top-0 z-30 border-b border-base-content/10 px-3 sm:px-6 transition-colors"
-    :class="surfaceClass"
-  >
-    <!-- Left: Clickable Brand Header (opens Ambient / Quick Menu) -->
-    <div class="navbar-start gap-1.5 sm:gap-2">
-      <div class="dropdown">
-        <div
-          tabindex="0"
-          role="button"
-          class="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1 text-left transition-colors hover:bg-base-200/75"
-          :title="t.ambientMode"
-        >
-          <span
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm"
+  <header class="sticky top-0 z-30 bg-transparent transition-all">
+    <div class="navbar min-h-14 px-3 sm:px-6 gap-2">
+      <!-- Left: Clickable KaleidScope Header (opens Atmosphere Profiles Menu) -->
+      <div class="navbar-start w-auto flex-none">
+        <div class="dropdown">
+          <div
+            tabindex="0"
+            role="button"
+            class="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1 text-left transition-colors hover:bg-base-content/10"
+            :title="t.ambientMode"
           >
-            <Compass class="h-4 w-4" />
-          </span>
-          <div class="leading-tight">
-            <div class="flex items-center gap-1 text-sm font-bold tracking-tight">
-              <span>KaleidScope</span>
-              <ChevronDown class="h-3.5 w-3.5 opacity-55" />
-            </div>
-            <div class="text-[11px] opacity-65">
-              {{ t.ambientNames[settings.ambientScene] }}
+            <span
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm"
+            >
+              <Compass class="h-4 w-4" />
+            </span>
+            <div class="leading-tight">
+              <div class="flex items-center gap-1 text-sm font-bold tracking-tight">
+                <span>KaleidScope</span>
+                <ChevronDown class="h-3.5 w-3.5 opacity-60" />
+              </div>
+              <div class="max-w-36 truncate text-[11px] opacity-70">
+                {{ activeProfile.name }}
+              </div>
             </div>
           </div>
+
+          <ul
+            tabindex="0"
+            class="menu dropdown-content z-50 mt-2.5 w-60 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-2xl"
+          >
+            <li class="menu-title text-xs">{{ t.ambientMode }}</li>
+            <li v-for="prof in profiles" :key="prof.id">
+              <button
+                type="button"
+                :class="{ 'menu-active': activeProfile.id === prof.id }"
+                @click="pickProfile(prof.id)"
+              >
+                <span>{{ prof.icon }}</span>
+                <span class="truncate">{{ prof.name }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="text-primary" @click="addNewProfile">
+                <Plus class="h-3.5 w-3.5" />
+                {{ t.drawer.newProfile }}
+              </button>
+            </li>
+            <div class="divider my-1" />
+            <li>
+              <button
+                type="button"
+                @click="settings.pureSearchMode = !settings.pureSearchMode; closeDropdown()"
+              >
+                <Search class="h-3.5 w-3.5" />
+                {{ settings.pureSearchMode ? t.exitPureSearch : t.pureSearch }}
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-startup'); closeDropdown()">
+                <Compass class="h-3.5 w-3.5" />
+                {{ t.drawer.showStartupNow }}
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Center: Centered Search Bar (shown only when Search button is clicked on desktop) -->
+      <div class="navbar-center hidden md:flex flex-1 justify-center px-3">
+        <SearchHub v-if="searchOpen && !settings.pureSearchMode" compact />
+      </div>
+
+      <!-- Right: Search Button + View Switcher + Actions -->
+      <div class="navbar-end flex-1 md:flex-none w-auto gap-1 sm:gap-1.5">
+        <!-- Search Toggle Button -->
+        <button
+          v-if="!settings.pureSearchMode"
+          type="button"
+          class="btn btn-sm btn-square"
+          :class="searchOpen ? 'btn-primary' : 'btn-ghost hover:bg-base-content/10'"
+          :title="t.searchAction + ' (/)'"
+          @click="searchOpen = !searchOpen"
+        >
+          <Search class="h-4 w-4" />
+        </button>
+
+        <!-- View Switcher (migrated to right button group) -->
+        <div v-if="!settings.pureSearchMode" class="dropdown dropdown-end">
+          <div
+            tabindex="0"
+            role="button"
+            class="btn btn-ghost btn-sm gap-1 px-2 hover:bg-base-content/10"
+            :title="t.views[settings.viewMode]"
+          >
+            <component :is="currentViewIcon" class="h-4 w-4" />
+            <span class="hidden xl:inline text-xs">{{ t.views[settings.viewMode] }}</span>
+            <ChevronDown class="h-3 w-3 opacity-60 hidden sm:inline" />
+          </div>
+          <ul
+            tabindex="0"
+            class="menu dropdown-content z-50 mt-2.5 w-44 rounded-box border border-base-content/10 bg-base-100 p-1.5 shadow-xl"
+          >
+            <li v-for="v in viewOptions" :key="v.id">
+              <button
+                type="button"
+                :class="{ 'menu-active': settings.viewMode === v.id }"
+                @click="setViewMode(v.id); closeDropdown()"
+              >
+                <component :is="v.icon" class="h-4 w-4" />
+                <span>{{ t.views[v.id] }}</span>
+              </button>
+            </li>
+          </ul>
         </div>
 
-        <ul
-          tabindex="0"
-          class="menu dropdown-content z-40 mt-2.5 w-56 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-xl"
+        <!-- Desktop Quick Actions -->
+        <div class="hidden sm:flex items-center gap-1">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm gap-1.5"
+            @click="emit('open-add-site')"
+          >
+            <Plus class="h-4 w-4" />
+            <span class="hidden lg:inline">{{ t.addSite }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+            :title="t.addCategory"
+            @click="emit('open-add-category')"
+          >
+            <FolderPlus class="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+            :title="t.batchImport"
+            @click="emit('open-batch-import')"
+          >
+            <Upload class="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+            :title="t.tools.button"
+            @click="emit('open-tools')"
+          >
+            <Wrench class="h-4 w-4" />
+          </button>
+        </div>
+
+        <!-- Mobile Collapsed Action Menu -->
+        <div class="dropdown dropdown-end sm:hidden">
+          <div tabindex="0" role="button" class="btn btn-primary btn-sm btn-square">
+            <Plus class="h-4 w-4" />
+          </div>
+          <ul
+            tabindex="0"
+            class="menu dropdown-content z-50 mt-2.5 w-48 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-xl"
+          >
+            <li>
+              <button type="button" @click="emit('open-add-site'); closeDropdown()">
+                <Plus class="h-4 w-4" /> {{ t.addSite }}
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-add-category'); closeDropdown()">
+                <FolderPlus class="h-4 w-4" /> {{ t.addCategory }}
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-batch-import'); closeDropdown()">
+                <Upload class="h-4 w-4" /> {{ t.batchImport }}
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-tools'); closeDropdown()">
+                <Wrench class="h-4 w-4" /> {{ t.tools.button }}
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10 hidden sm:inline-flex"
+          :title="settings.locale === 'zh' ? 'Switch to English' : '切换中文'"
+          @click="toggleLocale"
         >
-          <li class="menu-title text-xs">{{ t.ambientMode }}</li>
-          <li v-for="scene in ambientOptions" :key="scene">
-            <button
-              type="button"
-              :class="{ 'menu-active': settings.ambientScene === scene }"
-              @click="selectAmbient(scene)"
-            >
-              <Sparkles class="h-3.5 w-3.5" />
-              {{ t.ambientNames[scene] }}
-            </button>
-          </li>
-          <div class="divider my-1" />
-          <li>
-            <button
-              type="button"
-              @click="settings.pureSearchMode = !settings.pureSearchMode; closeDropdown()"
-            >
-              <Search class="h-3.5 w-3.5" />
-              {{ settings.pureSearchMode ? t.exitPureSearch : t.pureSearch }}
-            </button>
-          </li>
-          <li>
-            <button type="button" @click="emit('open-startup'); closeDropdown()">
-              <Compass class="h-3.5 w-3.5" />
-              {{ t.drawer.showStartupNow }}
-            </button>
-          </li>
-        </ul>
+          <Languages class="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+          :title="`${t.drawer.colorMode}: ${activeProfile.colorMode}`"
+          @click="cycleColorMode"
+        >
+          <component :is="modeIcon" class="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+          :title="t.settings"
+          @click="emit('open-settings')"
+        >
+          <Settings class="h-4 w-4" />
+        </button>
       </div>
     </div>
 
-    <!-- Center: View Mode Tabs (hidden in pure search mode) -->
-    <div v-if="!settings.pureSearchMode" class="navbar-center hidden md:flex">
-      <div class="join rounded-box bg-base-200/70 p-0.5">
-        <button
-          v-for="v in viewOptions"
-          :key="v.id"
-          type="button"
-          class="btn btn-xs join-item border-0 gap-1.5"
-          :class="
-            settings.viewMode === v.id
-              ? 'btn-primary shadow-sm'
-              : 'btn-ghost opacity-75 hover:opacity-100'
-          "
-          @click="setViewMode(v.id)"
-        >
-          <component :is="v.icon" class="h-3.5 w-3.5" />
-          <span>{{ t.views[v.id] }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Right: Action Controls -->
-    <div class="navbar-end gap-1 sm:gap-1.5">
-      <!-- Desktop Quick Actions -->
-      <div class="hidden sm:flex items-center gap-1">
-        <button
-          type="button"
-          class="btn btn-primary btn-sm gap-1.5"
-          @click="emit('open-add-site')"
-        >
-          <Plus class="h-4 w-4" />
-          <span class="hidden lg:inline">{{ t.addSite }}</span>
-        </button>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square"
-          :title="t.addCategory"
-          @click="emit('open-add-category')"
-        >
-          <FolderPlus class="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square"
-          :title="t.batchImport"
-          @click="emit('open-batch-import')"
-        >
-          <Upload class="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square"
-          :title="t.tools.button"
-          @click="emit('open-tools')"
-        >
-          <Wrench class="h-4 w-4" />
-        </button>
-      </div>
-
-      <!-- Mobile Collapsed Action Menu -->
-      <div class="dropdown dropdown-end sm:hidden">
-        <div tabindex="0" role="button" class="btn btn-primary btn-sm btn-square">
-          <Plus class="h-4 w-4" />
-        </div>
-        <ul
-          tabindex="0"
-          class="menu dropdown-content z-40 mt-3 w-48 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-xl"
-        >
-          <li>
-            <button type="button" @click="emit('open-add-site')">
-              <Plus class="h-4 w-4" /> {{ t.addSite }}
-            </button>
-          </li>
-          <li>
-            <button type="button" @click="emit('open-add-category')">
-              <FolderPlus class="h-4 w-4" /> {{ t.addCategory }}
-            </button>
-          </li>
-          <li>
-            <button type="button" @click="emit('open-batch-import')">
-              <Upload class="h-4 w-4" /> {{ t.batchImport }}
-            </button>
-          </li>
-          <li>
-            <button type="button" @click="emit('open-tools')">
-              <Wrench class="h-4 w-4" /> {{ t.tools.button }}
-            </button>
-          </li>
-          <div class="divider my-1" />
-          <li class="menu-title text-xs">View</li>
-          <li v-for="v in viewOptions" :key="v.id">
-            <button
-              type="button"
-              :class="{ 'menu-active': settings.viewMode === v.id }"
-              @click="setViewMode(v.id)"
-            >
-              <component :is="v.icon" class="h-3.5 w-3.5" />
-              {{ t.views[v.id] }}
-            </button>
-          </li>
-        </ul>
-      </div>
-
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm btn-square"
-        :title="settings.locale === 'zh' ? 'Switch to English' : '切换中文'"
-        @click="toggleLocale"
-      >
-        <Languages class="h-4 w-4" />
-      </button>
-
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm btn-square"
-        :title="isDark ? 'Light Theme' : 'Dark Theme'"
-        @click="toggleQuickTheme"
-      >
-        <Sun v-if="isDark" class="h-4 w-4" />
-        <Moon v-else class="h-4 w-4" />
-      </button>
-
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm btn-square"
-        :title="t.settings"
-        @click="emit('open-settings')"
-      >
-        <Settings class="h-4 w-4" />
-      </button>
+    <!-- Mobile Centered Search Bar Row -->
+    <div
+      v-if="searchOpen && !settings.pureSearchMode"
+      class="px-3 pb-3 md:hidden"
+    >
+      <SearchHub compact />
     </div>
   </header>
 </template>

@@ -1,18 +1,30 @@
 export type ViewMode = 'tile' | 'icon' | 'list' | 'category'
 export type SortMode = 'manual' | 'name' | 'frequency' | 'recent'
-export type AmbientScene =
-  | 'none'
-  | 'aurora'
-  | 'midnight'
-  | 'sunset'
-  | 'ocean'
-  | 'forest'
-  | 'custom-image'
-  | 'custom-color'
+export type ColorMode = 'system' | 'light' | 'dark'
+export type BgType = 'none' | 'mesh' | 'color' | 'image'
+export type BgMeshPreset = 'aurora' | 'midnight' | 'sunset' | 'ocean' | 'forest'
 export type SurfaceStyle = 'glass' | 'solid' | 'minimal' | 'neon'
 export type StartupMode = 'full' | 'search' | 'ambient'
 export type MobileListMode = 'compact' | 'scroll'
 export type Locale = 'zh' | 'en'
+
+export interface AtmosphereProfile {
+  id: string
+  name: string
+  icon: string
+  colorMode: ColorMode
+  accentColor: string
+  bgType: BgType
+  bgMeshPreset: BgMeshPreset
+  bgColor: string
+  bgColor2: string
+  bgImage: string
+  bgBlur: number
+  bgDim: number
+  surfaceStyle: SurfaceStyle
+  surfaceOpacity: number
+  isBuiltin?: boolean
+}
 
 export interface NavItem {
   id: string
@@ -45,19 +57,20 @@ export interface SearchEngine {
   isAI?: boolean
 }
 
+export interface HistoryDomainEntry {
+  domain: string
+  title: string
+  url: string
+  icon: string
+  visits: number
+  lastVisitedAt: number
+}
+
 export interface AppSettings {
-  theme: string
+  activeProfileId: string
   locale: Locale
   viewMode: ViewMode
   sortMode: SortMode
-  ambientScene: AmbientScene
-  surfaceStyle: SurfaceStyle
-  surfaceOpacity: number
-  customBgImage: string
-  customBgBlur: number
-  customBgDim: number
-  customBgColor: string
-  customBgColor2: string
   pureSearchMode: boolean
   mobileListMode: MobileListMode
   showPinned: boolean
@@ -69,11 +82,12 @@ export interface AppSettings {
 }
 
 export interface NavigationConfigExport {
-  version: 1
+  version: 2
   exportedAt: string
   categories: NavCategory[]
   items: NavItem[]
   searchEngines: SearchEngine[]
+  profiles: AtmosphereProfile[]
   settings: Partial<AppSettings>
 }
 

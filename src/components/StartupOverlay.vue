@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { Compass, LayoutGrid, Search, Sparkles } from 'lucide-vue-next'
+import { Compass, LayoutGrid, Search } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
-import type { AmbientScene } from '../types/navigation'
 
 defineProps<{
   open: boolean
@@ -12,16 +11,14 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
-const { settings, t, setAmbientScene } = useNavigationStore()
+const { settings, profiles, activeProfile, t, selectProfile } = useNavigationStore()
 
-const selectedScene = ref<AmbientScene>(settings.value.ambientScene)
+const selectedProfileId = ref<string>(activeProfile.value.id)
 const selectedPureSearch = ref<boolean>(settings.value.pureSearchMode)
 const rememberChoice = ref<boolean>(settings.value.rememberStartup)
 
-const scenes: AmbientScene[] = ['aurora', 'midnight', 'sunset', 'ocean', 'forest', 'none']
-
 function confirmAndEnter() {
-  setAmbientScene(selectedScene.value)
+  selectProfile(selectedProfileId.value)
   settings.value.pureSearchMode = selectedPureSearch.value
   settings.value.rememberStartup = rememberChoice.value
   emit('close')
@@ -74,22 +71,22 @@ function confirmAndEnter() {
         </button>
       </div>
 
-      <!-- Atmosphere Picker -->
+      <!-- Atmosphere Profile Picker -->
       <div class="mt-5">
         <div class="mb-2 text-xs font-semibold uppercase tracking-wider opacity-65">
           {{ t.ambientMode }}
         </div>
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
           <button
-            v-for="scene in scenes"
-            :key="scene"
+            v-for="prof in profiles"
+            :key="prof.id"
             type="button"
             class="btn btn-sm justify-start gap-1.5"
-            :class="selectedScene === scene ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-            @click="selectedScene = scene"
+            :class="selectedProfileId === prof.id ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+            @click="selectedProfileId = prof.id"
           >
-            <Sparkles class="h-3.5 w-3.5" />
-            <span class="truncate">{{ t.ambientNames[scene] }}</span>
+            <span>{{ prof.icon }}</span>
+            <span class="truncate">{{ prof.name }}</span>
           </button>
         </div>
       </div>

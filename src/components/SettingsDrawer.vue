@@ -1,9 +1,21 @@
 <script setup lang="ts">
-import { Image, Palette, Plus, RotateCcw, Sparkles, Trash2, Upload, X } from 'lucide-vue-next'
+import {
+  Image,
+  Monitor,
+  Moon,
+  Palette,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Sun,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-vue-next'
 import { reactive } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
-import { DAISY_THEMES } from '../data/defaults'
-import type { AmbientScene, SurfaceStyle } from '../types/navigation'
+import { BORDER_ACCENT_PRESETS } from '../data/defaults'
+import type { BgMeshPreset, BgType, ColorMode, SurfaceStyle } from '../types/navigation'
 
 defineProps<{
   open: boolean
@@ -16,27 +28,47 @@ const emit = defineEmits<{
 
 const {
   settings,
+  profiles,
+  activeProfile,
   searchEngines,
   t,
+  selectProfile,
+  updateActiveProfile,
+  createCustomProfile,
+  deleteProfile,
   toggleSearchEngine,
   addSearchEngine,
   removeSearchEngine,
-  setAmbientScene,
   resetToDefaults,
 } = useNavigationStore()
 
-const ambientOptions: AmbientScene[] = [
-  'none',
-  'aurora',
-  'midnight',
-  'sunset',
-  'ocean',
-  'forest',
-  'custom-image',
-  'custom-color',
+const colorModes: Array<{ id: ColorMode; icon: typeof Monitor }> = [
+  { id: 'system', icon: Monitor },
+  { id: 'light', icon: Sun },
+  { id: 'dark', icon: Moon },
 ]
 
+const bgTypes: Array<{ id: BgType; labelKey: 'bgNone' | 'bgMesh' | 'bgColor' | 'bgImage' }> = [
+  { id: 'none', labelKey: 'bgNone' },
+  { id: 'mesh', labelKey: 'bgMesh' },
+  { id: 'color', labelKey: 'bgColor' },
+  { id: 'image', labelKey: 'bgImage' },
+]
+
+const meshPresets: BgMeshPreset[] = ['aurora', 'midnight', 'sunset', 'ocean', 'forest']
 const surfaceOptions: SurfaceStyle[] = ['glass', 'solid', 'minimal', 'neon']
+
+const newEngine = reactive({
+  name: '',
+  urlTemplate: '',
+})
+
+function handleAddEngine() {
+  if (!newEngine.name.trim() || !newEngine.urlTemplate.includes('{q}')) return
+  addSearchEngine(newEngine.name, newEngine.urlTemplate)
+  newEngine.name = ''
+  newEngine.urlTemplate = ''
+}
 
 function handleWallpaperUpload(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
@@ -45,7 +77,6 @@ function handleWallpaperUpload(e: Event) {
   reader.onload = () => {
     const img = new window.Image()
     img.onload = () => {
-      // Compress/resize to fit comfortably inside localStorage
       const maxDim = 1920
       let { width, height } = img
       if (width > maxDim || height > maxDim) {
@@ -59,24 +90,14 @@ function handleWallpaperUpload(e: Event) {
       const ctx = canvas.getContext('2d')
       if (!ctx) return
       ctx.drawImage(img, 0, 0, width, height)
-      settings.value.customBgImage = canvas.toDataURL('image/webp', 0.82)
-      settings.value.ambientScene = 'custom-image'
+      updateActiveProfile({
+        bgType: 'image',
+        bgImage: canvas.toDataURL('image/webp', 0.82),
+      })
     }
     img.src = String(reader.result || '')
   }
   reader.readAsDataURL(file)
-}
-
-const newEngine = reactive({
-  name: '',
-  urlTemplate: '',
-})
-
-function handleAddEngine() {
-  if (!newEngine.name.trim() || !newEngine.urlTemplate.includes('{q}')) return
-  addSearchEngine(newEngine.name, newEngine.urlTemplate)
-  newEngine.name = ''
-  newEngine.urlTemplate = ''
 }
 </script>
 
@@ -98,7 +119,7 @@ function handleAddEngine() {
       />
 
       <aside
-        class="min-h-full w-80 sm:w-96 border-l border-base-content/10 bg-base-100 p-5 text-base-content shadow-2xl space-y-6"
+        class="min-h-full w-[88vw] max-w-sm sm:w-96 border-l border-base-content/10 bg-base-100 p-5 text-base-content shadow-2xl space-y-6"
       >
         <div class="flex items-center justify-between">
           <h2 class="text-lg font-bold">{{ t.settings }}</h2>
@@ -107,160 +128,270 @@ function handleAddEngine() {
           </button>
         </div>
 
-        <!-- DaisyUI Theme Swatches -->
+        <!-- 1. Composite Atmosphere Profiles -->
         <div class="space-y-2.5">
-          <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
-            {{ t.drawer.theme }}
-          </h3>
-          <div class="grid grid-cols-3 gap-1.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
+              {{ t.drawer.profiles }}
+            </h3>
             <button
-              v-for="th in DAISY_THEMES"
-              :key="th.id"
               type="button"
-              :data-theme="th.id"
-              class="flex items-center justify-between rounded-lg border px-2 py-1.5 text-xs font-medium transition-all"
-              :class="
-                settings.theme === th.id
-                  ? 'border-primary ring-2 ring-primary/40'
-                  : 'border-base-content/15 hover:border-base-content/35'
-              "
-              @click="settings.theme = th.id"
+              class="btn btn-primary btn-xs gap-1"
+              @click="createCustomProfile()"
             >
-              <span class="truncate">{{ th.label }}</span>
-              <span class="flex gap-0.5 shrink-0">
-                <span class="h-2.5 w-1.5 rounded-full bg-primary" />
-                <span class="h-2.5 w-1.5 rounded-full bg-secondary" />
-                <span class="h-2.5 w-1.5 rounded-full bg-accent" />
-              </span>
+              <Plus class="h-3 w-3" />
+              {{ t.drawer.newProfile }}
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              v-for="prof in profiles"
+              :key="prof.id"
+              type="button"
+              class="btn btn-xs justify-start gap-1.5"
+              :class="activeProfile.id === prof.id ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+              @click="selectProfile(prof.id)"
+            >
+              <span>{{ prof.icon }}</span>
+              <span class="truncate">{{ prof.name }}</span>
+            </button>
+          </div>
+
+          <!-- Active Profile Name & Delete -->
+          <div class="flex items-center gap-1.5 rounded-xl bg-base-200/50 p-2">
+            <input
+              :value="activeProfile.icon"
+              type="text"
+              class="input input-bordered input-xs w-11 text-center"
+              @input="updateActiveProfile({ icon: ($event.target as HTMLInputElement).value })"
+            />
+            <input
+              :value="activeProfile.name"
+              type="text"
+              class="input input-bordered input-xs flex-1"
+              :placeholder="t.drawer.profileName"
+              @input="updateActiveProfile({ name: ($event.target as HTMLInputElement).value })"
+            />
+            <button
+              v-if="profiles.length > 1"
+              type="button"
+              class="btn btn-ghost btn-xs btn-square text-error"
+              :title="t.drawer.deleteProfile"
+              @click="deleteProfile(activeProfile.id)"
+            >
+              <Trash2 class="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        <!-- Ambient Scene Picker -->
+        <!-- 2. Obsidian Border Light / Dark / System + Accent Color -->
+        <div class="space-y-3 rounded-2xl border border-base-content/10 bg-base-200/35 p-3.5">
+          <div class="space-y-1.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
+              {{ t.drawer.colorMode }}
+            </h3>
+            <div class="join w-full">
+              <button
+                v-for="m in colorModes"
+                :key="m.id"
+                type="button"
+                class="btn btn-xs join-item flex-1 gap-1"
+                :class="activeProfile.colorMode === m.id ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="updateActiveProfile({ colorMode: m.id })"
+              >
+                <component :is="m.icon" class="h-3.5 w-3.5" />
+                <span>
+                  {{
+                    m.id === 'system'
+                      ? t.drawer.modeSystem
+                      : m.id === 'light'
+                        ? t.drawer.modeLight
+                        : t.drawer.modeDark
+                  }}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
+                {{ t.drawer.accentColor }}
+              </h3>
+              <span class="font-mono text-[11px] opacity-70">{{ activeProfile.accentColor }}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                v-for="preset in BORDER_ACCENT_PRESETS"
+                :key="preset.hex"
+                type="button"
+                class="h-6 w-6 rounded-full border-2 transition-transform hover:scale-110"
+                :style="{ backgroundColor: preset.hex }"
+                :class="
+                  activeProfile.accentColor.toLowerCase() === preset.hex.toLowerCase()
+                    ? 'border-base-content scale-110'
+                    : 'border-transparent'
+                "
+                :title="preset.name"
+                @click="updateActiveProfile({ accentColor: preset.hex })"
+              />
+              <label
+                class="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-base-content/25 bg-base-100"
+                title="Custom Accent"
+              >
+                <Palette class="h-3.5 w-3.5 opacity-75" />
+                <input
+                  :value="activeProfile.accentColor"
+                  type="color"
+                  class="sr-only"
+                  @input="updateActiveProfile({ accentColor: ($event.target as HTMLInputElement).value })"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Background Layer (None / Mesh / Color / Wallpaper) -->
         <div class="space-y-2.5">
           <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
-            {{ t.drawer.ambient }}
+            {{ t.drawer.bgType }}
           </h3>
           <div class="grid grid-cols-2 gap-1.5">
             <button
-              v-for="scene in ambientOptions"
-              :key="scene"
+              v-for="bt in bgTypes"
+              :key="bt.id"
               type="button"
               class="btn btn-xs justify-start gap-1.5"
-              :class="settings.ambientScene === scene ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-              @click="setAmbientScene(scene)"
+              :class="activeProfile.bgType === bt.id ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+              @click="updateActiveProfile({ bgType: bt.id })"
             >
-              <Image v-if="scene === 'custom-image'" class="h-3 w-3 shrink-0" />
-              <Palette v-else-if="scene === 'custom-color'" class="h-3 w-3 shrink-0" />
+              <Image v-if="bt.id === 'image'" class="h-3 w-3 shrink-0" />
+              <Palette v-else-if="bt.id === 'color'" class="h-3 w-3 shrink-0" />
               <Sparkles v-else class="h-3 w-3 shrink-0" />
-              <span class="truncate">{{ t.ambientNames[scene] }}</span>
+              <span class="truncate">{{ t.drawer[bt.labelKey] }}</span>
             </button>
           </div>
 
-          <!-- Custom Wallpaper Controls -->
+          <!-- Mesh Presets -->
           <div
-            v-if="settings.ambientScene === 'custom-image'"
-            class="space-y-2.5 rounded-xl bg-base-200/55 p-3"
+            v-if="activeProfile.bgType === 'mesh'"
+            class="flex flex-wrap gap-1.5 rounded-xl bg-base-200/50 p-2.5"
           >
-            <div class="flex items-center gap-2">
-              <label class="btn btn-primary btn-xs flex-1 gap-1.5">
-                <Upload class="h-3.5 w-3.5" />
-                <span>{{ t.surface.uploadImage }}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  class="hidden"
-                  @change="handleWallpaperUpload"
-                />
-              </label>
-              <button
-                v-if="settings.customBgImage"
-                type="button"
-                class="btn btn-ghost btn-xs"
-                @click="settings.customBgImage = ''"
-              >
-                {{ t.surface.clearImage }}
-              </button>
-            </div>
-
-            <input
-              v-model="settings.customBgImage"
-              type="text"
-              class="input input-bordered input-xs w-full"
-              :placeholder="t.surface.imageUrl"
-            />
-
-            <div class="space-y-1.5 text-xs">
-              <div class="flex justify-between">
-                <span class="opacity-70">{{ t.surface.bgBlur }}</span>
-                <span class="font-mono">{{ settings.customBgBlur }}px</span>
-              </div>
-              <input
-                v-model.number="settings.customBgBlur"
-                type="range"
-                min="0"
-                max="24"
-                step="1"
-                class="range range-primary range-xs w-full"
-              />
-            </div>
-
-            <div class="space-y-1.5 text-xs">
-              <div class="flex justify-between">
-                <span class="opacity-70">{{ t.surface.bgDim }}</span>
-                <span class="font-mono">{{ settings.customBgDim }}%</span>
-              </div>
-              <input
-                v-model.number="settings.customBgDim"
-                type="range"
-                min="0"
-                max="75"
-                step="5"
-                class="range range-primary range-xs w-full"
-              />
-            </div>
+            <button
+              v-for="mp in meshPresets"
+              :key="mp"
+              type="button"
+              class="btn btn-xs"
+              :class="activeProfile.bgMeshPreset === mp ? 'btn-secondary' : 'btn-ghost bg-base-100/70'"
+              @click="updateActiveProfile({ bgMeshPreset: mp })"
+            >
+              {{ t.meshNames[mp] }}
+            </button>
           </div>
 
-          <!-- Custom Solid / Gradient Color Controls -->
+          <!-- Custom Color / Gradient Controls -->
           <div
-            v-else-if="settings.ambientScene === 'custom-color'"
-            class="space-y-2.5 rounded-xl bg-base-200/55 p-3 text-xs"
+            v-else-if="activeProfile.bgType === 'color'"
+            class="space-y-2 rounded-xl bg-base-200/55 p-3 text-xs"
           >
             <div class="flex items-center justify-between gap-2">
               <span class="opacity-75">{{ t.surface.primaryColor }}</span>
               <div class="flex items-center gap-2">
                 <input
-                  v-model="settings.customBgColor"
+                  :value="activeProfile.bgColor"
                   type="color"
                   class="h-7 w-10 cursor-pointer rounded border border-base-content/15 bg-transparent"
+                  @input="updateActiveProfile({ bgColor: ($event.target as HTMLInputElement).value })"
                 />
-                <span class="font-mono opacity-75">{{ settings.customBgColor }}</span>
+                <span class="font-mono opacity-75">{{ activeProfile.bgColor }}</span>
               </div>
             </div>
-
             <div class="flex items-center justify-between gap-2">
               <span class="opacity-75">{{ t.surface.gradientColor }}</span>
               <div class="flex items-center gap-1.5">
                 <input
-                  :value="settings.customBgColor2 || settings.customBgColor"
+                  :value="activeProfile.bgColor2 || activeProfile.bgColor"
                   type="color"
                   class="h-7 w-10 cursor-pointer rounded border border-base-content/15 bg-transparent"
-                  @input="settings.customBgColor2 = ($event.target as HTMLInputElement).value"
+                  @input="updateActiveProfile({ bgColor2: ($event.target as HTMLInputElement).value })"
                 />
                 <button
-                  v-if="settings.customBgColor2"
+                  v-if="activeProfile.bgColor2"
                   type="button"
                   class="btn btn-ghost btn-xs"
-                  @click="settings.customBgColor2 = ''"
+                  @click="updateActiveProfile({ bgColor2: '' })"
                 >
                   {{ t.surface.clearGradient }}
                 </button>
               </div>
             </div>
           </div>
+
+          <!-- Custom Wallpaper Controls -->
+          <div
+            v-else-if="activeProfile.bgType === 'image'"
+            class="space-y-2.5 rounded-xl bg-base-200/55 p-3"
+          >
+            <div class="flex items-center gap-2">
+              <label class="btn btn-primary btn-xs flex-1 gap-1.5">
+                <Upload class="h-3.5 w-3.5" />
+                <span>{{ t.surface.uploadImage }}</span>
+                <input type="file" accept="image/*" class="hidden" @change="handleWallpaperUpload" />
+              </label>
+              <button
+                v-if="activeProfile.bgImage"
+                type="button"
+                class="btn btn-ghost btn-xs"
+                @click="updateActiveProfile({ bgImage: '' })"
+              >
+                {{ t.surface.clearImage }}
+              </button>
+            </div>
+
+            <input
+              :value="activeProfile.bgImage"
+              type="text"
+              class="input input-bordered input-xs w-full"
+              :placeholder="t.surface.imageUrl"
+              @input="updateActiveProfile({ bgImage: ($event.target as HTMLInputElement).value })"
+            />
+
+            <div class="space-y-1 text-xs">
+              <div class="flex justify-between">
+                <span class="opacity-70">{{ t.surface.bgBlur }}</span>
+                <span class="font-mono">{{ activeProfile.bgBlur }}px</span>
+              </div>
+              <input
+                :value="activeProfile.bgBlur"
+                type="range"
+                min="0"
+                max="24"
+                step="1"
+                class="range range-primary range-xs w-full"
+                @input="updateActiveProfile({ bgBlur: Number(($event.target as HTMLInputElement).value) })"
+              />
+            </div>
+
+            <div class="space-y-1 text-xs">
+              <div class="flex justify-between">
+                <span class="opacity-70">{{ t.surface.bgDim }}</span>
+                <span class="font-mono">{{ activeProfile.bgDim }}%</span>
+              </div>
+              <input
+                :value="activeProfile.bgDim"
+                type="range"
+                min="0"
+                max="75"
+                step="5"
+                class="range range-primary range-xs w-full"
+                @input="updateActiveProfile({ bgDim: Number(($event.target as HTMLInputElement).value) })"
+              />
+            </div>
+          </div>
         </div>
 
-        <!-- Card & Panel Surface Style -->
+        <!-- 4. Surface Material (Glass / Solid / Minimal / Neon) -->
         <div class="space-y-2.5">
           <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
             {{ t.surface.title }}
@@ -271,32 +402,33 @@ function handleAddEngine() {
               :key="style"
               type="button"
               class="btn btn-xs"
-              :class="settings.surfaceStyle === style ? 'btn-secondary' : 'btn-ghost bg-base-200/70'"
-              @click="settings.surfaceStyle = style"
+              :class="activeProfile.surfaceStyle === style ? 'btn-secondary' : 'btn-ghost bg-base-200/70'"
+              @click="updateActiveProfile({ surfaceStyle: style })"
             >
               {{ t.surface[style] }}
             </button>
           </div>
           <div
-            v-if="settings.surfaceStyle === 'glass' || settings.surfaceStyle === 'neon'"
+            v-if="activeProfile.surfaceStyle === 'glass' || activeProfile.surfaceStyle === 'neon'"
             class="space-y-1 rounded-xl bg-base-200/50 px-3 py-2 text-xs"
           >
             <div class="flex justify-between">
               <span class="opacity-70">{{ t.surface.opacity }}</span>
-              <span class="font-mono">{{ settings.surfaceOpacity }}%</span>
+              <span class="font-mono">{{ activeProfile.surfaceOpacity }}%</span>
             </div>
             <input
-              v-model.number="settings.surfaceOpacity"
+              :value="activeProfile.surfaceOpacity"
               type="range"
               min="30"
               max="100"
               step="2"
               class="range range-secondary range-xs w-full"
+              @input="updateActiveProfile({ surfaceOpacity: Number(($event.target as HTMLInputElement).value) })"
             />
           </div>
         </div>
 
-        <!-- Homepage Sections Toggles -->
+        <!-- 5. Homepage Sections Toggles -->
         <div class="space-y-2">
           <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
             {{ t.drawer.sections }}
@@ -325,7 +457,7 @@ function handleAddEngine() {
           </div>
         </div>
 
-        <!-- Search Engines Manager -->
+        <!-- 6. Search Engines Manager -->
         <div class="space-y-2">
           <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
             {{ t.drawer.searchEngines }}
@@ -378,7 +510,7 @@ function handleAddEngine() {
           </div>
         </div>
 
-        <!-- Mobile List Mode & Language -->
+        <!-- 7. Mobile List Mode & Language -->
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
             <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
@@ -401,7 +533,7 @@ function handleAddEngine() {
           </div>
         </div>
 
-        <!-- Startup & Reset Actions -->
+        <!-- 8. Startup & Reset -->
         <div class="space-y-2 pt-2 border-t border-base-content/10">
           <button
             type="button"

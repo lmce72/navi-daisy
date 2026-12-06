@@ -9,7 +9,7 @@ import UndoToast from './components/UndoToast.vue'
 import { useNavigationStore } from './composables/useNavigationStore'
 import type { NavCategory, NavItem } from './types/navigation'
 
-// Lazy-loaded modules (startup layer: load heavy modals/tools on demand)
+// Lazy-loaded modules (load heavy modals/tools on demand)
 const SiteModal = defineAsyncComponent(() => import('./components/SiteModal.vue'))
 const CategoryModal = defineAsyncComponent(() => import('./components/CategoryModal.vue'))
 const BatchImportModal = defineAsyncComponent(() => import('./components/BatchImportModal.vue'))
@@ -56,9 +56,9 @@ function openEditCategory(cat: NavCategory) {
 <template>
   <div class="relative flex min-h-screen flex-col text-base-content">
     <!-- Atmospheric translucent background -->
-    <AmbientBackground :scene="settings.ambientScene" />
+    <AmbientBackground />
 
-    <!-- Top Navigation Bar -->
+    <!-- Transparent Top Navigation Bar (with centered expandable search) -->
     <TopNavbar
       @open-add-site="openAddSite()"
       @open-add-category="openAddCategory"
@@ -69,12 +69,12 @@ function openEditCategory(cat: NavCategory) {
     />
 
     <!-- Main Content -->
-    <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-      <!-- Multi-Engine Search & AI Quick Jump -->
-      <SearchHub />
+    <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-3 py-4 sm:px-6 lg:px-8">
+      <!-- Pure Search Mode -->
+      <SearchHub v-if="settings.pureSearchMode" />
 
-      <!-- Full Navigation Workspace (hidden in pure search mode) -->
-      <template v-if="!settings.pureSearchMode">
+      <!-- Full Navigation Workspace -->
+      <template v-else>
         <QuickSections />
         <NavigationViews
           @add-site="openAddSite"
@@ -86,7 +86,7 @@ function openEditCategory(cat: NavCategory) {
 
     <!-- Subtle Footer -->
     <footer class="py-5 text-center text-xs opacity-50">
-      Navi Daisy · Built with Vite + Vue 3 + Tailwind CSS + daisyUI
+      KaleidScope · Accent-Driven Navigation Homepage
     </footer>
 
     <!-- Lazy-Loaded Modals, Workbench & Right Settings Drawer -->
