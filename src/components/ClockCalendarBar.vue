@@ -216,10 +216,10 @@ const topRowCols = computed(() =>
     class="grid gap-4"
     :class="topRowCols"
   >
-    <!-- Card 1 (Left): Clock, Date & Calendar -->
+    <!-- Card 1 (Left): Clock, Date & Floating Right-Aligned Calendar Popover -->
     <div
       v-if="settings.showClockCalendar"
-      class="card border border-base-content/10 shadow-sm"
+      class="card relative overflow-visible border border-base-content/10 shadow-sm"
       :class="surfaceClass"
     >
       <div class="card-body p-4">
@@ -238,7 +238,7 @@ const topRowCols = computed(() =>
           </div>
 
           <div
-            :class="{ 'tooltip tooltip-left': settings.floatingIconLabels }"
+            :class="{ 'tooltip tooltip-left': settings.floatingIconLabels && !calendarOpen }"
             :data-tip="t.sections.clockCalendar"
           >
             <button
@@ -251,50 +251,58 @@ const topRowCols = computed(() =>
             </button>
           </div>
         </div>
+      </div>
 
-        <!-- Inline Expandable Monthly Calendar -->
-        <div v-if="calendarOpen" class="mt-3 border-t border-base-content/10 pt-3">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <button type="button" class="btn btn-ghost btn-xs btn-square" @click="prevMonth">
-              <ChevronLeft class="h-4 w-4" />
+      <!-- Floating Right-Side Monthly Calendar Popover (zero height stretch!) -->
+      <div
+        v-if="calendarOpen"
+        class="fixed inset-0 z-20"
+        @click="calendarOpen = false"
+      />
+      <div
+        v-if="calendarOpen"
+        class="absolute right-3 top-14 z-30 w-64 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 shadow-2xl backdrop-blur-xl"
+      >
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <button type="button" class="btn btn-ghost btn-xs btn-square" @click="prevMonth">
+            <ChevronLeft class="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            class="text-xs font-semibold hover:text-primary transition-colors"
+            @click="goToday"
+          >
+            {{ monthHeaderText }}
+          </button>
+          <div class="flex items-center gap-1">
+            <button type="button" class="btn btn-ghost btn-xs px-1.5 text-[11px]" @click="goToday">
+              {{ t.sections.today }}
             </button>
-            <button
-              type="button"
-              class="text-xs font-semibold hover:text-primary transition-colors"
-              @click="goToday"
-            >
-              {{ monthHeaderText }}
+            <button type="button" class="btn btn-ghost btn-xs btn-square" @click="nextMonth">
+              <ChevronRight class="h-4 w-4" />
             </button>
-            <div class="flex items-center gap-1">
-              <button type="button" class="btn btn-ghost btn-xs px-1.5 text-[11px]" @click="goToday">
-                {{ t.sections.today }}
-              </button>
-              <button type="button" class="btn btn-ghost btn-xs btn-square" @click="nextMonth">
-                <ChevronRight class="h-4 w-4" />
-              </button>
-            </div>
           </div>
+        </div>
 
-          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-medium opacity-60 mb-1">
-            <span v-for="wd in t.sections.weekdays" :key="wd">{{ wd }}</span>
-          </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-medium opacity-60 mb-1">
+          <span v-for="wd in t.sections.weekdays" :key="wd">{{ wd }}</span>
+        </div>
 
-          <div class="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
-            <span
-              v-for="cell in calendarCells"
-              :key="cell.key"
-              class="flex h-7 w-full items-center justify-center rounded-lg transition-colors"
-              :class="[
-                cell.isToday
-                  ? 'bg-primary text-primary-content font-bold shadow-xs'
-                  : cell.inCurrentMonth
-                    ? 'hover:bg-base-content/10'
-                    : 'opacity-30',
-              ]"
-            >
-              {{ cell.day }}
-            </span>
-          </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
+          <span
+            v-for="cell in calendarCells"
+            :key="cell.key"
+            class="flex h-7 w-full items-center justify-center rounded-lg transition-colors"
+            :class="[
+              cell.isToday
+                ? 'bg-primary text-primary-content font-bold shadow-xs'
+                : cell.inCurrentMonth
+                  ? 'hover:bg-base-content/10'
+                  : 'opacity-30',
+            ]"
+          >
+            {{ cell.day }}
+          </span>
         </div>
       </div>
     </div>
