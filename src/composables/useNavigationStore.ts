@@ -90,6 +90,35 @@ function resolveSyncEndpoint(raw: string): string {
   return trimmed
 }
 
+function resolveCloudOrigin(): string {
+  const ep = cloudSync?.value?.endpoint?.trim() || ''
+  if (/^https?:\/\//i.test(ep)) {
+    try {
+      return new URL(ep).origin
+    } catch {
+      // ignore
+    }
+  }
+  return DEFAULT_CLOUD_ORIGIN
+}
+
+function resolveCloudAssetUrl(raw?: string): string {
+  const trimmed = (raw || '').trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('/api/') && !isHttpOrigin()) {
+    return `${resolveCloudOrigin()}${trimmed}`
+  }
+  return trimmed
+}
+
+function safeSaveLocalStorage(key: string, val: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val))
+  } catch {
+    // Prevent QuotaExceededError (e.g. large wallpaper) from crashing Vue watchers or auto-sync
+  }
+}
+
 const defaultSyncEndpoint = isHttpOrigin() ? '/api/sync' : `${DEFAULT_CLOUD_ORIGIN}/api/sync`
 
 const loadedCloudSync = loadJSON<Partial<CloudSyncConfig>>(STORAGE_KEYS.cloudSync, {})
@@ -419,20 +448,22 @@ function applyTypography() {
     ? `"${fonts.cjkFamily.trim()}"`
     : '"PingFang SC", "Microsoft YaHei", sans-serif'
 
-  if (fonts.latinUrl?.trim()) {
+  const resolvedLatinUrl = resolveCloudAssetUrl(fonts.latinUrl)
+  if (resolvedLatinUrl) {
     rules.push(`@font-face {
   font-family: "AstroLatinCloud";
-  src: url("${fonts.latinUrl.trim()}");
+  src: url("${resolvedLatinUrl}");
   font-display: swap;
   unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F;
 }`)
     latinStack = '"AstroLatinCloud"'
   }
 
-  if (fonts.cjkUrl?.trim()) {
+  const resolvedCjkUrl = resolveCloudAssetUrl(fonts.cjkUrl)
+  if (resolvedCjkUrl) {
     rules.push(`@font-face {
   font-family: "AstroCjkCloud";
-  src: url("${fonts.cjkUrl.trim()}");
+  src: url("${resolvedCjkUrl}");
   font-display: swap;
   unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
 }`)
@@ -539,11 +570,11 @@ async function pushToCloudInternal(silent = false): Promise<boolean> {
     const payload: NavigationConfigExport = {
       version: 2,
       exportedAt: new Date().toISOString(),
-      categories: categories.value,
-      items: items.value,
-      searchEngines: searchEngines.value,
-      profiles: profiles.value,
-      settings: settings.value,
+      categories: deepClone(categories.value),
+      items: deepClone(items.value),
+      searchEngines: deepClone(searchEngines.value),
+      profiles: deepClone(profiles.value),
+      settings: deepClone(settings.value),
     }
     const res = await fetch(url, {
       method: 'PUT',
@@ -613,6 +644,8 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
     if (data.settings) {
       mergeIncomingSettings(data.settings)
     }
+    applyTypography()
+    applyRootSizing()
     cloudSync.value.lastSyncedAt = new Date().toISOString()
     window.setTimeout(() => {
       isHydratingFromCloud = false
@@ -630,7 +663,7 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
 watch(
   categories,
   (val) => {
-    localStorage.setItem(STORAGE_KEYS.categories, JSON.stringify(val))
+    safeSaveLocalStorage(STORAGE_KEYS.categories, val)
     scheduleAutoPush()
   },
   { deep: true },
@@ -638,7 +671,7 @@ watch(
 watch(
   items,
   (val) => {
-    localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(val))
+    safeSaveLocalStorage(STORAGE_KEYS.items, val)
     scheduleAutoPush()
   },
   { deep: true },
@@ -646,7 +679,7 @@ watch(
 watch(
   searchEngines,
   (val) => {
-    localStorage.setItem(STORAGE_KEYS.engines, JSON.stringify(val))
+    safeSaveLocalStorage(STORAGE_KEYS.engines, val)
     scheduleAutoPush()
   },
   { deep: true },
@@ -654,7 +687,7 @@ watch(
 watch(
   profiles,
   (val) => {
-    localStorage.setItem(STORAGE_KEYS.profiles, JSON.stringify(val))
+    safeSaveLocalStorage(STORAGE_KEYS.profiles, val)
     scheduleAutoPush()
   },
   { deep: true },
@@ -662,12 +695,12 @@ watch(
 watch(
   settings,
   (val) => {
-    localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(val))
+    safeSaveLocalStorage(STORAGE_KEYS.settings, val)
     scheduleAutoPush()
   },
   { deep: true },
 )
-watch(cloudSync, (val) => localStorage.setItem(STORAGE_KEYS.cloudSync, JSON.stringify(val)), {
+watch(cloudSync, (val) => safeSaveLocalStorage(STORAGE_KEYS.cloudSync, val), {
   deep: true,
 })
 watch(aiConfig, (val) => localStorage.setItem(STORAGE_KEYS.aiConfig, JSON.stringify(val)), {
