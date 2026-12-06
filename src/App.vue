@@ -123,7 +123,7 @@ function openEditCategory(cat: NavCategory) {
     </main>
 
     <!-- Subtle Footer -->
-    <footer class="py-5 text-center text-xs opacity-50">
+    <footer class="wallpaper-adaptive-text py-5 text-center text-xs opacity-70">
       AstroScope Navi · Accent-Driven Navigation Homepage
     </footer>
 

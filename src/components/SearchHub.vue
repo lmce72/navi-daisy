@@ -17,7 +17,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { AI_JUMP_ENGINES } from '../data/defaults'
 import type { NavItem, SearchEngine } from '../types/navigation'
-import { parseIconSpec } from '../utils/iconStyle'
+import { parseIconSpec, resolveDisplayIconUrl } from '../utils/iconStyle'
 
 function iconBgStyle(icon?: string): Record<string, string> | undefined {
   const bg = parseIconSpec(icon).bg
@@ -30,6 +30,7 @@ const props = defineProps<{
 
 const {
   categories,
+  effectivePrimaryHex,
   searchQuery,
   searchOpen,
   enabledSearchEngines,
@@ -386,7 +387,7 @@ onMounted(() => {
               >
                 <img
                   v-if="item.icon"
-                  :src="item.icon"
+                  :src="resolveDisplayIconUrl(item.icon, effectivePrimaryHex)"
                   alt=""
                   class="h-4 w-4 rounded object-contain"
                 />

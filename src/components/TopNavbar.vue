@@ -41,6 +41,7 @@ const {
   activeProfile,
   searchOpen,
   isExtensionRuntime,
+  effectiveAccentFg,
   t,
   setViewMode,
   selectProfile,
@@ -146,7 +147,7 @@ onBeforeUnmount(() => {
             <span
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content shadow-sm"
             >
-              <AppIcon :name="activeProfile.icon" size-class="h-4 w-4" />
+              <AppIcon :name="activeProfile.icon" size-class="h-4 w-4" :color-hex="effectiveAccentFg" />
             </span>
             <div class="min-w-0 leading-tight">
               <div class="flex items-center gap-1 text-xs sm:text-sm font-bold tracking-tight">

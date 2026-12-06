@@ -3,16 +3,21 @@ import { ChevronLeft, ChevronRight, Clock, Flame, Globe, History, Pin, SlidersHo
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavItem } from '../types/navigation'
-import { parseIconSpec } from '../utils/iconStyle'
+import { parseIconSpec, resolveDisplayIconUrl } from '../utils/iconStyle'
 
 function iconBgStyle(icon?: string): Record<string, string> | undefined {
   const bg = parseIconSpec(icon).bg
   return bg ? { backgroundColor: bg } : undefined
 }
 
+function siteIconSrc(icon?: string): string {
+  return resolveDisplayIconUrl(icon, effectivePrimaryHex.value)
+}
+
 const {
   settings,
   surfaceClass,
+  effectivePrimaryHex,
   pinnedItems,
   recentItems,
   frequentItems,
@@ -249,11 +254,11 @@ function openUrl(url: string) {
               class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
               :style="iconBgStyle(item.icon)"
             >
-              <img :src="item.icon" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+              <img :src="siteIconSrc(item.icon)" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
             </span>
             <img
               v-else-if="item.icon"
-              :src="item.icon"
+              :src="siteIconSrc(item.icon)"
               alt=""
               class="h-4 w-4 shrink-0 rounded object-contain"
               loading="lazy"
@@ -408,11 +413,11 @@ function openUrl(url: string) {
               class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
               :style="iconBgStyle(item.icon)"
             >
-              <img :src="item.icon" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+              <img :src="siteIconSrc(item.icon)" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
             </span>
             <img
               v-else-if="item.icon"
-              :src="item.icon"
+              :src="siteIconSrc(item.icon)"
               alt=""
               class="h-4 w-4 shrink-0 rounded object-contain"
               loading="lazy"
@@ -565,11 +570,11 @@ function openUrl(url: string) {
               class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
               :style="iconBgStyle(item.icon)"
             >
-              <img :src="item.icon" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+              <img :src="siteIconSrc(item.icon)" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
             </span>
             <img
               v-else-if="item.icon"
-              :src="item.icon"
+              :src="siteIconSrc(item.icon)"
               alt=""
               class="h-4 w-4 shrink-0 rounded object-contain"
               loading="lazy"

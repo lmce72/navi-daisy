@@ -50,6 +50,11 @@
   --color-neutral: hsl(var(--accent-h), 14%, 22%);
   --color-neutral-content: hsl(var(--accent-h), 12%, 96%);
   --border-subtle: hsla(var(--accent-h), 18%, 22%, 0.11);
+  --solid-base-content: hsl(var(--accent-h), 12%, 14%);
+  --solid-primary: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
+  --solid-primary-content: var(--accent-fg);
+  --solid-secondary: hsl(calc(var(--accent-h) + 28), calc(var(--accent-s) * 0.85), var(--accent-l));
+  --solid-accent: hsl(calc(var(--accent-h) - 32), calc(var(--accent-s) * 0.9), var(--accent-l));
 }
 
 :root[data-mode="dark"] {
@@ -61,6 +66,11 @@
   --color-neutral: hsl(var(--accent-h), 14%, 24%);
   --color-neutral-content: hsl(var(--accent-h), 15%, 94%);
   --border-subtle: hsla(var(--accent-h), 24%, 82%, 0.12);
+  --solid-base-content: hsl(var(--accent-h), 15%, 90%);
+  --solid-primary: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
+  --solid-primary-content: var(--accent-fg);
+  --solid-secondary: hsl(calc(var(--accent-h) + 28), calc(var(--accent-s) * 0.85), var(--accent-l));
+  --solid-accent: hsl(calc(var(--accent-h) - 32), calc(var(--accent-s) * 0.9), var(--accent-l));
 }
 
 @layer base {
@@ -126,6 +136,64 @@
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--color-primary) 22%, transparent),
     0 10px 30px -10px color-mix(in oklab, var(--color-primary) 34%, transparent);
+}
+
+/* ============================================================================
+   Adaptive Frosted-Surface Vibrancy (Win11 / visionOS style)
+   When Light Mode uses low card opacity over a dark wallpaper (or Dark Mode
+   uses low opacity over a bright wallpaper), automatically flip foreground
+   ink and WCAG-adapted accents on translucent cards while preserving solid
+   mode colors inside opaque inner pills/badges/popovers.
+   ============================================================================ */
+:root[data-mode="light"][data-glass-tone="dark"] .surface-glass,
+:root[data-mode="light"][data-glass-tone="dark"] .surface-minimal,
+:root[data-mode="light"][data-glass-tone="dark"] .surface-neon {
+  --color-base-content: hsl(var(--accent-h), 18%, 95%);
+  --color-primary: hsl(var(--accent-h), var(--glass-accent-s, var(--accent-s)), var(--glass-accent-l, var(--accent-l)));
+  --color-primary-content: var(--glass-accent-fg, var(--accent-fg));
+  --color-secondary: hsl(calc(var(--accent-h) + 28), calc(var(--glass-accent-s, var(--accent-s)) * 0.85), var(--glass-accent-l, var(--accent-l)));
+  --color-accent: hsl(calc(var(--accent-h) - 32), calc(var(--glass-accent-s, var(--accent-s)) * 0.9), var(--glass-accent-l, var(--accent-l)));
+  --border-subtle: hsla(var(--accent-h), 24%, 92%, 0.24);
+  color: var(--color-base-content);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-mode="dark"][data-glass-tone="light"] .surface-glass,
+:root[data-mode="dark"][data-glass-tone="light"] .surface-minimal,
+:root[data-mode="dark"][data-glass-tone="light"] .surface-neon {
+  --color-base-content: hsl(var(--accent-h), 12%, 14%);
+  --color-primary: hsl(var(--accent-h), var(--glass-accent-s, var(--accent-s)), var(--glass-accent-l, var(--accent-l)));
+  --color-primary-content: var(--glass-accent-fg, var(--accent-fg));
+  --color-secondary: hsl(calc(var(--accent-h) + 28), calc(var(--glass-accent-s, var(--accent-s)) * 0.85), var(--glass-accent-l, var(--accent-l)));
+  --color-accent: hsl(calc(var(--accent-h) - 32), calc(var(--glass-accent-s, var(--accent-s)) * 0.9), var(--glass-accent-l, var(--accent-l)));
+  --border-subtle: hsla(var(--accent-h), 18%, 22%, 0.2);
+  color: var(--color-base-content);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.35);
+}
+
+:root[data-mode="light"][data-glass-tone="dark"]
+  :is(.surface-glass, .surface-minimal, .surface-neon)
+  :is([class*="bg-base-100"], [class*="bg-base-200"], [class*="bg-base-300"], .badge, .menu):not(.btn-primary):not(.bg-primary),
+:root[data-mode="dark"][data-glass-tone="light"]
+  :is(.surface-glass, .surface-minimal, .surface-neon)
+  :is([class*="bg-base-100"], [class*="bg-base-200"], [class*="bg-base-300"], .badge, .menu):not(.btn-primary):not(.bg-primary) {
+  --color-base-content: var(--solid-base-content);
+  --color-primary: var(--solid-primary);
+  --color-primary-content: var(--solid-primary-content);
+  --color-secondary: var(--solid-secondary);
+  --color-accent: var(--solid-accent);
+  color: var(--solid-base-content);
+  text-shadow: none;
+}
+
+/* Text floating directly over the wallpaper (outside cards, e.g., sort label & footer) */
+:root[data-bg-tone="dark"] .wallpaper-adaptive-text {
+  color: rgba(248, 250, 252, 0.9);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+:root[data-bg-tone="light"] .wallpaper-adaptive-text {
+  color: rgba(15, 23, 42, 0.82);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.4);
 }
 
 /* MUI-inspired floating label refinement */

@@ -23,12 +23,20 @@ import {
 import { reactive, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavCategory, NavItem, SortMode } from '../types/navigation'
-import { iconImgStyle, parseIconSpec } from '../utils/iconStyle'
+import { iconImgStyle, parseIconSpec, resolveDisplayIconUrl } from '../utils/iconStyle'
 import AppIcon from './AppIcon.vue'
 
 function iconBgStyle(icon?: string): Record<string, string> | undefined {
   const bg = parseIconSpec(icon).bg
   return bg ? { backgroundColor: bg } : undefined
+}
+
+function siteIconSrc(icon?: string): string {
+  const fallback =
+    settings.value.iconBoxStyle === 'frameless'
+      ? effectiveGlassPrimaryHex.value
+      : effectivePrimaryHex.value
+  return resolveDisplayIconUrl(icon, fallback)
 }
 
 function siteIconBoxClass(icon?: string): string {
@@ -50,6 +58,8 @@ const {
   sortedCategories,
   settings,
   surfaceClass,
+  effectivePrimaryHex,
+  effectiveGlassPrimaryHex,
   activeTagFilter,
   allTags,
   t,
@@ -205,7 +215,7 @@ function hostOf(url: string): string {
     <!-- Toolbar: Sort controls + Expand/Collapse all -->
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="text-xs font-medium opacity-65">{{ t.sort.label }}:</span>
+        <span class="wallpaper-adaptive-text text-xs font-medium">{{ t.sort.label }}:</span>
         <div class="join rounded-xl bg-base-200/70 p-0.5">
           <button
             v-for="opt in sortOptions"
@@ -225,7 +235,7 @@ function hostOf(url: string): string {
         </div>
         <span
           v-if="settings.sortMode === 'manual'"
-          class="hidden md:inline-flex items-center gap-1 text-xs opacity-60 ml-1"
+          class="wallpaper-adaptive-text hidden md:inline-flex items-center gap-1 text-xs opacity-80 ml-1"
         >
           <GripVertical class="h-3.5 w-3.5" />
           {{ t.sort.dragHint }}
@@ -457,11 +467,11 @@ function hostOf(url: string): string {
                   class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
                   :style="iconBgStyle(item.icon)"
                 >
-                  <img :src="item.icon" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
+                  <img :src="siteIconSrc(item.icon)" alt="" class="h-3.5 w-3.5 rounded object-contain" loading="lazy" />
                 </span>
                 <img
                   v-else-if="item.icon"
-                  :src="item.icon"
+                  :src="siteIconSrc(item.icon)"
                   alt=""
                   class="h-4 w-4 shrink-0 rounded object-contain"
                   loading="lazy"
@@ -642,7 +652,7 @@ function hostOf(url: string): string {
                     >
                       <img
                         v-if="item.icon"
-                        :src="item.icon"
+                        :src="siteIconSrc(item.icon)"
                         alt=""
                         class="site-icon-img-tile rounded-lg object-contain"
                         :style="iconImgStyle(item.icon)"
@@ -731,7 +741,7 @@ function hostOf(url: string): string {
                       >
                         <img
                           v-if="item.icon"
-                          :src="item.icon"
+                          :src="siteIconSrc(item.icon)"
                           alt=""
                           class="h-6 w-6 rounded object-contain"
                         />
@@ -788,7 +798,7 @@ function hostOf(url: string): string {
                     >
                       <img
                         v-if="item.icon"
-                        :src="item.icon"
+                        :src="siteIconSrc(item.icon)"
                         alt=""
                         class="site-icon-img-grid rounded-lg object-contain"
                         :style="iconImgStyle(item.icon)"
@@ -899,7 +909,7 @@ function hostOf(url: string): string {
                             :style="iconBgStyle(item.icon)"
                           >
                             <img
-                              :src="item.icon"
+                              :src="siteIconSrc(item.icon)"
                               alt=""
                               class="site-icon-img-sm shrink-0 rounded object-contain"
                               loading="lazy"
@@ -907,7 +917,7 @@ function hostOf(url: string): string {
                           </span>
                           <img
                             v-else-if="item.icon"
-                            :src="item.icon"
+                            :src="siteIconSrc(item.icon)"
                             alt=""
                             class="site-icon-img-sm shrink-0 rounded object-contain"
                             loading="lazy"

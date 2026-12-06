@@ -357,34 +357,50 @@ function wcagContrast(l1: number, l2: number): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
+function rgbToHex(r: number, g: number, b: number): string {
+  const toHex = (n: number) =>
+    Math.max(0, Math.min(255, Math.round(n)))
+      .toString(16)
+      .padStart(2, '0')
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const [r, g, b] = hslToRgb(h, s, l)
+  return rgbToHex(r, g, b)
+}
+
+const effectivePrimaryHex = ref('#4c78dd')
+const effectiveGlassPrimaryHex = ref('#60a5fa')
+const effectiveAccentFg = ref<'#0f172a' | '#ffffff'>('#ffffff')
+const glassSurfaceIsDark = ref(true)
+
 /**
  * Material You / Windows 11 style tonal accent adaptation:
- * Automatically lifts accent lightness in Dark Mode and deepens it in Light Mode
- * until WCAG contrast against card surfaces reaches >= 5.2:1, and picks the
- * highest-contrast foreground ink (#0f172a vs #ffffff) for filled primary buttons.
+ * Automatically lifts accent lightness on dark surfaces and deepens it on light
+ * surfaces until WCAG contrast against the target surface luminance reaches >= 5.2:1,
+ * and picks the highest-contrast foreground ink (#0f172a vs #ffffff) for filled buttons.
  */
-function adaptAccentForMode(
+function adaptAccentForLuminance(
   h: number,
   s: number,
   l: number,
-  isDark: boolean,
+  surfaceLum: number,
+  surfaceIsDark: boolean,
 ): { s: number; l: number; fg: '#0f172a' | '#ffffff' } {
-  const [sr, sg, sb] = isDark ? hslToRgb(h, 15, 15) : hslToRgb(h, 18, 96)
-  const surfaceLum = rgbLuminance(sr, sg, sb)
+  const sEff = surfaceIsDark ? Math.min(Math.max(s, 30), 86) : Math.max(s, 24)
+  let lEff = surfaceIsDark ? Math.min(Math.max(l, 58), 90) : Math.min(Math.max(l, 20), 50)
 
-  const sEff = isDark ? Math.min(Math.max(s, 28), 84) : Math.max(s, 24)
-  let lEff = isDark ? Math.min(Math.max(l, 54), 86) : Math.min(Math.max(l, 22), 52)
-
-  for (let step = 0; step < 24; step++) {
+  for (let step = 0; step < 28; step++) {
     const [ar, ag, ab] = hslToRgb(h, sEff, lEff)
     const accentLum = rgbLuminance(ar, ag, ab)
     if (wcagContrast(accentLum, surfaceLum) >= 5.2) break
-    if (isDark) {
-      if (lEff >= 88) break
-      lEff = Math.min(88, lEff + 2)
+    if (surfaceIsDark) {
+      if (lEff >= 92) break
+      lEff = Math.min(92, lEff + 2)
     } else {
-      if (lEff <= 20) break
-      lEff = Math.max(20, lEff - 2)
+      if (lEff <= 18) break
+      lEff = Math.max(18, lEff - 2)
     }
   }
 
@@ -397,40 +413,28 @@ function adaptAccentForMode(
   return { s: Math.round(sEff), l: Math.round(lEff), fg }
 }
 
-function applyThemeVariables() {
-  if (typeof document === 'undefined') return
-  const prof = activeProfile.value
-  const root = document.documentElement
-  const [h, s, l] = hexToHsl(prof.accentColor || '#4c78dd')
+function adaptAccentForMode(
+  h: number,
+  s: number,
+  l: number,
+  isDark: boolean,
+): { s: number; l: number; fg: '#0f172a' | '#ffffff' } {
+  const [sr, sg, sb] = isDark ? hslToRgb(h, 15, 15) : hslToRgb(h, 18, 96)
+  const surfaceLum = rgbLuminance(sr, sg, sb)
+  return adaptAccentForLuminance(h, s, l, surfaceLum, isDark)
+}
 
-  root.style.setProperty('--accent-h', String(h))
-  root.style.setProperty('--surface-opacity', `${prof.surfaceOpacity}%`)
+const rawImageLumCache = new Map<string, number>()
 
-  const setMode = (mode: 'dark' | 'light') => {
-    const isDark = mode === 'dark'
-    const adapted = adaptAccentForMode(h, s, l, isDark)
-    root.style.setProperty('--accent-s', `${adapted.s}%`)
-    root.style.setProperty('--accent-l', `${adapted.l}%`)
-    root.style.setProperty('--accent-fg', adapted.fg)
-    root.setAttribute('data-mode', mode)
-    updateDynamicFavicon(prof.accentColor || '#4c78dd', isDark)
-  }
+async function sampleRawImageLuminance(imageSrc: string): Promise<number | null> {
+  const trimmed = imageSrc.trim()
+  if (!trimmed || typeof document === 'undefined') return null
+  const cached = rawImageLumCache.get(trimmed)
+  if (cached !== undefined) return cached
 
-  // Determine light/dark mode (with WCAG luminance override for custom color/image when colorMode === 'system')
-  if (prof.colorMode === 'light' || prof.colorMode === 'dark') {
-    setMode(prof.colorMode)
-    return
-  }
+  const usableSrc = /^https?:\/\//i.test(trimmed) ? await getOrCacheBlobUrl(trimmed) : trimmed
 
-  if (prof.bgType === 'color') {
-    const l1 = hexLuminance(prof.bgColor || '#111827')
-    const l2 = prof.bgColor2?.trim() ? hexLuminance(prof.bgColor2) : l1
-    setMode((l1 + l2) / 2 < 0.34 ? 'dark' : 'light')
-    return
-  }
-
-  if (prof.bgType === 'image' && prof.bgImage?.trim()) {
-    const dimFactor = 1 - Math.min(Math.max(prof.bgDim ?? 20, 0), 100) / 100
+  return new Promise((resolve) => {
     const img = new window.Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => {
@@ -439,30 +443,121 @@ function applyThemeVariables() {
         canvas.width = 16
         canvas.height = 16
         const ctx = canvas.getContext('2d')
-        if (!ctx) return
+        if (!ctx) {
+          resolve(null)
+          return
+        }
         ctx.drawImage(img, 0, 0, 16, 16)
         const data = ctx.getImageData(0, 0, 16, 16).data
         let total = 0
         const px = data.length / 4
         for (let i = 0; i < data.length; i += 4) {
           total +=
-            0.2126 * srgbToLinear(data[i]! * dimFactor) +
-            0.7152 * srgbToLinear(data[i + 1]! * dimFactor) +
-            0.0722 * srgbToLinear(data[i + 2]! * dimFactor)
+            0.2126 * srgbToLinear(data[i]!) +
+            0.7152 * srgbToLinear(data[i + 1]!) +
+            0.0722 * srgbToLinear(data[i + 2]!)
         }
-        setMode(total / px < 0.34 ? 'dark' : 'light')
+        const lum = total / px
+        rawImageLumCache.set(trimmed, lum)
+        resolve(lum)
       } catch {
-        setMode(effectiveDarkMode.value ? 'dark' : 'light')
+        resolve(null)
       }
     }
-    img.onerror = () => {
-      setMode(effectiveDarkMode.value ? 'dark' : 'light')
-    }
-    img.src = prof.bgImage
+    img.onerror = () => resolve(null)
+    img.src = usableSrc
+  })
+}
+
+let themeApplySeq = 0
+
+function applyThemeVariables() {
+  if (typeof document === 'undefined') return
+  const seq = ++themeApplySeq
+  const prof = activeProfile.value
+  const root = document.documentElement
+  const [h, s, l] = hexToHsl(prof.accentColor || '#4c78dd')
+
+  root.style.setProperty('--accent-h', String(h))
+  root.style.setProperty('--surface-opacity', `${prof.surfaceOpacity}%`)
+
+  const applyWithBgLum = (bgLum: number) => {
+    if (seq !== themeApplySeq) return
+    const mode: 'dark' | 'light' =
+      prof.colorMode === 'light' || prof.colorMode === 'dark'
+        ? prof.colorMode
+        : prof.bgType === 'color' || (prof.bgType === 'image' && prof.bgImage?.trim())
+          ? bgLum < 0.34
+            ? 'dark'
+            : 'light'
+          : systemPrefersDark.value
+            ? 'dark'
+            : 'light'
+
+    const isDark = mode === 'dark'
+    const solidAdapted = adaptAccentForMode(h, s, l, isDark)
+    root.style.setProperty('--accent-s', `${solidAdapted.s}%`)
+    root.style.setProperty('--accent-l', `${solidAdapted.l}%`)
+    root.style.setProperty('--accent-fg', solidAdapted.fg)
+    root.setAttribute('data-mode', mode)
+
+    // Porter-Duff source-over composited luminance of translucent glass cards over the wallpaper:
+    // L_eff = alpha * L_card + (1 - alpha) * L_bg
+    const alpha = Math.min(Math.max(prof.surfaceOpacity ?? 74, 0), 100) / 100
+    const effAlpha =
+      prof.surfaceStyle === 'solid' ? 1 : prof.surfaceStyle === 'minimal' ? 0.2 : alpha
+    const cardBaseLum = isDark ? 0.015 : 0.96
+    const effectiveGlassLum = effAlpha * cardBaseLum + (1 - effAlpha) * bgLum
+    const glassIsDark = effectiveGlassLum < 0.42
+    const bgIsDark = bgLum < 0.42
+
+    const glassAdapted = adaptAccentForLuminance(h, s, l, effectiveGlassLum, glassIsDark)
+    root.style.setProperty('--glass-accent-s', `${glassAdapted.s}%`)
+    root.style.setProperty('--glass-accent-l', `${glassAdapted.l}%`)
+    root.style.setProperty('--glass-accent-fg', glassAdapted.fg)
+    root.setAttribute('data-glass-tone', glassIsDark ? 'dark' : 'light')
+    root.setAttribute('data-bg-tone', bgIsDark ? 'dark' : 'light')
+
+    effectivePrimaryHex.value = hslToHex(h, solidAdapted.s, solidAdapted.l)
+    effectiveGlassPrimaryHex.value = hslToHex(h, glassAdapted.s, glassAdapted.l)
+    effectiveAccentFg.value = solidAdapted.fg
+    glassSurfaceIsDark.value = glassIsDark
+
+    updateDynamicFavicon(prof.accentColor || '#4c78dd', isDark)
+  }
+
+  if (prof.bgType === 'color') {
+    const l1 = hexLuminance(prof.bgColor || '#111827')
+    const l2 = prof.bgColor2?.trim() ? hexLuminance(prof.bgColor2) : l1
+    applyWithBgLum((l1 + l2) / 2)
     return
   }
 
-  setMode(systemPrefersDark.value ? 'dark' : 'light')
+  if (prof.bgType === 'image' && prof.bgImage?.trim()) {
+    const dimFactor = 1 - Math.min(Math.max(prof.bgDim ?? 20, 0), 100) / 100
+    const cachedRaw = rawImageLumCache.get(prof.bgImage.trim())
+    if (cachedRaw !== undefined) {
+      applyWithBgLum(cachedRaw * dimFactor * dimFactor)
+      return
+    }
+    // Immediate optimistic fallback while image decodes (starry/dimmed images usually dark if bgDim > 15)
+    const fallbackLum = effectiveDarkMode.value ? 0.1 : 0.72
+    applyWithBgLum(fallbackLum)
+    void sampleRawImageLuminance(prof.bgImage).then((rawLum) => {
+      if (rawLum !== null) {
+        // Approximate sRGB dim factor in linear luminance (~dimFactor^2)
+        applyWithBgLum(rawLum * dimFactor * dimFactor)
+      }
+    })
+    return
+  }
+
+  // Mesh or default ambient background
+  const fallbackMeshLum =
+    prof.colorMode === 'dark' || (prof.colorMode === 'system' && systemPrefersDark.value)
+      ? 0.08
+      : 0.88
+  applyWithBgLum(fallbackMeshLum)
 }
 
 watch([activeProfile, systemPrefersDark], applyThemeVariables, { immediate: true, deep: true })
@@ -2003,6 +2098,10 @@ export function useNavigationStore() {
     profiles,
     activeProfile,
     effectiveDarkMode,
+    effectivePrimaryHex,
+    effectiveGlassPrimaryHex,
+    effectiveAccentFg,
+    glassSurfaceIsDark,
     settings,
     surfaceClass,
     cloudSync,

@@ -26,12 +26,16 @@ import {
   Zap,
 } from 'lucide-vue-next'
 import { type Component, computed } from 'vue'
-import { parseIconSpec } from '../utils/iconStyle'
+import { useNavigationStore } from '../composables/useNavigationStore'
+import { contrastBwForHex, isMulticolorIconPrefix, parseIconSpec, resolveDisplayIconUrl } from '../utils/iconStyle'
 
 const props = defineProps<{
   name?: string
   sizeClass?: string
+  colorHex?: string
 }>()
+
+const { effectiveGlassPrimaryHex } = useNavigationStore()
 
 const ICON_MAP: Record<string, Component> = {
   sparkles: Sparkles,
@@ -86,17 +90,25 @@ const ICON_MAP: Record<string, Component> = {
 
 const spec = computed(() => parseIconSpec(props.name))
 
+const effectiveFg = computed(() => {
+  if (spec.value.fg) return spec.value.fg
+  if (spec.value.bg) return contrastBwForHex(spec.value.bg)
+  return props.colorHex || effectiveGlassPrimaryHex.value
+})
+
 const resolvedUrl = computed(() => {
   const n = spec.value.base
   if (n.startsWith('http://') || n.startsWith('https://') || n.startsWith('data:')) {
-    return n
+    return resolveDisplayIconUrl(props.name, effectiveFg.value)
   }
   if (!ICON_MAP[n] && !ICON_MAP[n.toLowerCase()] && n.includes(':')) {
     const colonIdx = n.indexOf(':')
     const prefix = n.slice(0, colonIdx)
     const icon = n.slice(colonIdx + 1)
     if (prefix && icon && /^[a-z0-9_.-]+$/i.test(prefix) && /^[a-z0-9_.-]+$/i.test(icon)) {
-      const colorParam = spec.value.fg ? `?color=${encodeURIComponent(spec.value.fg)}` : ''
+      const autoColor =
+        spec.value.fg || (!isMulticolorIconPrefix(prefix) ? effectiveFg.value : '')
+      const colorParam = autoColor ? `?color=${encodeURIComponent(autoColor)}` : ''
       return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(icon)}.svg${colorParam}`
     }
   }
@@ -113,7 +125,7 @@ const resolvedComponent = computed<Component>(() => {
   <span
     v-if="spec.bg"
     class="inline-flex shrink-0 items-center justify-center rounded-full p-1 shadow-xs"
-    :style="{ backgroundColor: spec.bg, color: spec.fg || undefined }"
+    :style="{ backgroundColor: spec.bg, color: spec.fg || contrastBwForHex(spec.bg) }"
   >
     <img
       v-if="resolvedUrl"
@@ -127,7 +139,7 @@ const resolvedComponent = computed<Component>(() => {
       v-else
       class="shrink-0"
       :class="sizeClass || 'h-4 w-4'"
-      :style="spec.fg ? { color: spec.fg } : undefined"
+      :style="{ color: spec.fg || contrastBwForHex(spec.bg) }"
     />
   </span>
   <img

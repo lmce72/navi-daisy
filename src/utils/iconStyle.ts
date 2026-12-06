@@ -144,6 +144,40 @@ export function buildStyledIcon(
   return fragStr ? `${base}#${fragStr}` : base
 }
 
+export function isMulticolorIconPrefix(prefix: string): boolean {
+  return MULTICOLOR_PREFIXES.has(prefix.toLowerCase())
+}
+
+/**
+ * Resolve an icon URL for display. If it is a monochrome Iconify URL without an
+ * explicit foreground color, automatically tint it with `fallbackAccentHex`
+ * (or high-contrast B/W if a custom background color is set) so it follows the
+ * active accent color and adaptive contrast.
+ */
+export function resolveDisplayIconUrl(rawIcon: string | undefined, fallbackAccentHex: string): string {
+  const spec = parseIconSpec(rawIcon)
+  const base = spec.base
+  if (!base) return ''
+
+  const isIconifyUrl = /^https?:\/\/api\.(?:iconify\.design|simplesvg\.com|unisvg\.com)\//i.test(base)
+  if (isIconifyUrl) {
+    try {
+      const u = new URL(base)
+      const prefix = decodeURIComponent(u.pathname.split('/')[1] || '')
+      if (!isMulticolorIconPrefix(prefix) && !spec.fg) {
+        const autoColor = spec.bg ? contrastBwForHex(spec.bg) : fallbackAccentHex
+        if (autoColor) {
+          u.searchParams.set('color', autoColor)
+        }
+      }
+      return u.toString()
+    } catch {
+      return base
+    }
+  }
+  return base
+}
+
 export function iconImgStyle(icon?: string): Record<string, string> | undefined {
   const spec = parseIconSpec(icon)
   if (!spec.blend && !spec.invert) return undefined
