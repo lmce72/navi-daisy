@@ -15,6 +15,7 @@ import {
   Pencil,
   Pin,
   Plus,
+  Tag,
   Trash2,
   X,
 } from 'lucide-vue-next'
@@ -33,6 +34,8 @@ const {
   sortedCategories,
   settings,
   surfaceClass,
+  activeTagFilter,
+  allTags,
   t,
   itemsForCategory,
   recordVisit,
@@ -245,6 +248,32 @@ function hostOf(url: string): string {
           </div>
         </template>
       </div>
+    </div>
+
+    <!-- Tag Filter Bar (shown when library has tags) -->
+    <div v-if="allTags.length > 0" class="flex flex-wrap items-center gap-1.5">
+      <span class="inline-flex items-center gap-1 text-xs opacity-65">
+        <Tag class="h-3.5 w-3.5" />
+      </span>
+      <button
+        type="button"
+        class="btn btn-xs rounded-full"
+        :class="!activeTagFilter ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+        @click="activeTagFilter = ''"
+      >
+        {{ settings.locale === 'zh' ? '全部' : 'All' }}
+      </button>
+      <button
+        v-for="entry in allTags"
+        :key="entry.tag"
+        type="button"
+        class="btn btn-xs rounded-full gap-1"
+        :class="activeTagFilter === entry.tag ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+        @click="activeTagFilter = activeTagFilter === entry.tag ? '' : entry.tag"
+      >
+        <span>#{{ entry.tag }}</span>
+        <span class="opacity-65 text-[10px]">{{ entry.count }}</span>
+      </button>
     </div>
 
     <!-- Batch Selection Action Bar -->
@@ -575,13 +604,15 @@ function hostOf(url: string): string {
                     v-if="item.tags.length > 0 || item.clicks > 0"
                     class="mt-2.5 flex min-w-0 flex-wrap items-center gap-1"
                   >
-                    <span
-                      v-for="tag in item.tags.slice(0, 2)"
+                    <button
+                      v-for="tag in item.tags.slice(0, 3)"
                       :key="tag"
-                      class="badge badge-ghost badge-xs"
+                      type="button"
+                      class="badge badge-ghost badge-xs hover:badge-primary transition-colors cursor-pointer"
+                      @click.stop="activeTagFilter = activeTagFilter === tag ? '' : tag"
                     >
                       #{{ tag }}
-                    </span>
+                    </button>
                     <span v-if="item.clicks > 0" class="badge badge-primary badge-soft badge-xs">
                       {{ item.clicks }}
                     </span>

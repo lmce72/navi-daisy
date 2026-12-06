@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
             @click="atmosphereMenuOpen = !atmosphereMenuOpen; viewMenuOpen = false; mobileMenuOpen = false"
           >
             <span
-              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm"
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content shadow-sm"
             >
               <AppIcon :name="activeProfile.icon" size-class="h-4 w-4" />
             </span>
@@ -230,7 +230,7 @@ onBeforeUnmount(() => {
         >
           <button
             type="button"
-            class="btn btn-sm btn-square"
+            class="btn btn-sm btn-circle"
             :class="searchOpen ? 'btn-primary' : 'btn-ghost hover:bg-base-content/10'"
             @click="searchOpen = !searchOpen"
           >
@@ -292,7 +292,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn-primary btn-sm"
-              :class="settings.floatingIconLabels ? 'btn-square' : 'gap-1.5'"
+              :class="settings.floatingIconLabels ? 'btn-circle' : 'rounded-full gap-1.5'"
               @click="emit('open-add-site')"
             >
               <Plus class="h-4 w-4" />
@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
           >
             <button
               type="button"
-              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
               @click="emit('open-add-category')"
             >
               <FolderPlus class="h-4 w-4" />
@@ -317,7 +317,7 @@ onBeforeUnmount(() => {
           >
             <button
               type="button"
-              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
               @click="emit('open-batch-import')"
             >
               <Upload class="h-4 w-4" />
@@ -329,7 +329,7 @@ onBeforeUnmount(() => {
           >
             <button
               type="button"
-              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
               @click="emit('open-tools')"
             >
               <Wrench class="h-4 w-4" />
@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
           >
             <button
               type="button"
-              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
               @click="toggleLocale"
             >
               <Languages class="h-4 w-4" />
@@ -359,7 +359,7 @@ onBeforeUnmount(() => {
           >
             <button
               type="button"
-              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
               @click="cycleColorMode"
             >
               <component :is="modeIcon" class="h-4 w-4" />
@@ -371,7 +371,7 @@ onBeforeUnmount(() => {
           >
             <button
               type="button"
-              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
               @click="emit('open-settings')"
             >
               <Settings class="h-4 w-4" />
@@ -383,7 +383,7 @@ onBeforeUnmount(() => {
         <div class="relative md:hidden">
           <button
             type="button"
-            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+            class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
             @click="mobileMenuOpen = !mobileMenuOpen"
           >
             <Menu class="h-4 w-4" />

@@ -39,7 +39,7 @@ function confirmAndEnter() {
 
       <div class="text-center">
         <div
-          class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-content shadow-md"
+          class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-content shadow-md"
         >
           <Orbit class="h-6 w-6" />
         </div>

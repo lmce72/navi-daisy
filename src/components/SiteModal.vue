@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Globe, Loader2, Sparkles, X } from 'lucide-vue-next'
+import { Globe, Loader2, Plus, Sparkles, Tag, X } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
@@ -16,13 +16,43 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
-const { sortedCategories, activeProfile, settings, t, addItem, updateItem, deleteItem, aiParseSiteDraft } =
-  useNavigationStore()
+const {
+  sortedCategories,
+  activeProfile,
+  settings,
+  allTags,
+  t,
+  addItem,
+  updateItem,
+  deleteItem,
+  aiParseSiteDraft,
+} = useNavigationStore()
 
 const showIconPicker = ref(false)
 const iconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd')
 const aiQuickInput = ref('')
 const aiParsing = ref(false)
+const tagInput = ref('')
+
+function addTagValue(raw: string) {
+  const parts = raw
+    .split(/[,，\s]+/)
+    .map((s) => s.trim().replace(/^#/, ''))
+    .filter(Boolean)
+  for (const p of parts) {
+    if (!form.tags.includes(p)) form.tags.push(p)
+  }
+  tagInput.value = ''
+}
+
+function removeTag(tag: string) {
+  form.tags = form.tags.filter((x) => x !== tag)
+}
+
+function toggleSuggestedTag(tag: string) {
+  if (form.tags.includes(tag)) removeTag(tag)
+  else form.tags.push(tag)
+}
 
 async function handleAiQuickFill() {
   if (!aiQuickInput.value.trim()) return
@@ -34,7 +64,11 @@ async function handleAiQuickFill() {
   if (draft.url) form.url = draft.url
   if (draft.description) form.description = draft.description
   if (draft.categoryId) form.categoryId = draft.categoryId
-  if (draft.tags.length > 0) form.tagsText = draft.tags.join(', ')
+  if (draft.tags.length > 0) {
+    for (const tg of draft.tags) {
+      if (!form.tags.includes(tg)) form.tags.push(tg)
+    }
+  }
 }
 
 function extractColorFromUrl(url: string): string | null {
@@ -69,7 +103,7 @@ const form = reactive({
   categoryId: '',
   description: '',
   icon: '',
-  tagsText: '',
+  tags: [] as string[],
   pinned: false,
 })
 
@@ -77,13 +111,14 @@ watch(
   () => [props.open, props.editingItem, props.defaultCategoryId] as const,
   ([isOpen, item, defaultCat]) => {
     if (!isOpen) return
+    tagInput.value = ''
     if (item) {
       form.title = item.title
       form.url = item.url
       form.categoryId = item.categoryId
       form.description = item.description
       form.icon = item.icon
-      form.tagsText = item.tags.join(', ')
+      form.tags = [...(item.tags || [])]
       form.pinned = item.pinned
       iconColor.value = extractColorFromUrl(item.icon) || activeProfile.value.accentColor || '#4c78dd'
     } else {
@@ -92,7 +127,7 @@ watch(
       form.categoryId = defaultCat || sortedCategories.value[0]?.id || ''
       form.description = ''
       form.icon = ''
-      form.tagsText = ''
+      form.tags = []
       form.pinned = false
       iconColor.value = activeProfile.value.accentColor || '#4c78dd'
     }
@@ -114,10 +149,10 @@ const previewIcon = computed(() => {
 
 function submit() {
   if (!form.url.trim() || !form.categoryId) return
-  const tags = form.tagsText
-    .split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean)
+  if (tagInput.value.trim()) {
+    addTagValue(tagInput.value)
+  }
+  const tags = [...form.tags]
 
   if (props.editingItem) {
     updateItem(props.editingItem.id, {
@@ -284,15 +319,65 @@ function remove() {
             />
           </div>
 
-          <label class="floating-label mui-field">
-            <span>{{ t.form.tags }}</span>
-            <input
-              v-model="form.tagsText"
-              type="text"
-              class="input input-bordered w-full"
-              placeholder="dev, ui, ai"
-            />
-          </label>
+          <!-- Interactive Tag Chips Input -->
+          <div class="space-y-1.5">
+            <div class="join w-full">
+              <input
+                v-model="tagInput"
+                type="text"
+                class="input input-bordered input-sm join-item flex-1"
+                :placeholder="settings.locale === 'zh' ? '输入标签回车添加…' : 'Add tag + Enter…'"
+                @keydown.enter.prevent="addTagValue(tagInput)"
+                @keydown.,.prevent="addTagValue(tagInput)"
+              />
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost border border-base-content/15 join-item"
+                @click="addTagValue(tagInput)"
+              >
+                <Plus class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected Tags + Existing Library Tag Suggestions -->
+        <div
+          v-if="form.tags.length > 0 || allTags.length > 0"
+          class="space-y-2 rounded-xl bg-base-200/45 p-2.5"
+        >
+          <div v-if="form.tags.length > 0" class="flex flex-wrap items-center gap-1.5">
+            <span
+              v-for="tg in form.tags"
+              :key="tg"
+              class="badge badge-primary badge-sm gap-1 pr-1"
+            >
+              <span>#{{ tg }}</span>
+              <button
+                type="button"
+                class="hover:opacity-75"
+                @click="removeTag(tg)"
+              >
+                <X class="h-3 w-3" />
+              </button>
+            </span>
+          </div>
+
+          <div v-if="allTags.length > 0" class="flex flex-wrap items-center gap-1">
+            <span class="mr-1 inline-flex items-center gap-1 text-[11px] opacity-60">
+              <Tag class="h-3 w-3" />
+            </span>
+            <button
+              v-for="entry in allTags.slice(0, 12)"
+              :key="entry.tag"
+              type="button"
+              class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[11px]"
+              :class="form.tags.includes(entry.tag) ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+              @click="toggleSuggestedTag(entry.tag)"
+            >
+              #{{ entry.tag }}
+            </button>
+          </div>
         </div>
 
         <IconPicker

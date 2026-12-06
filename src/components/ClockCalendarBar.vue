@@ -243,7 +243,7 @@ const topRowCols = computed(() =>
           >
             <button
               type="button"
-              class="btn btn-sm btn-square"
+              class="btn btn-sm btn-circle"
               :class="calendarOpen ? 'btn-primary' : 'btn-ghost bg-base-200/60'"
               @click="calendarOpen = !calendarOpen"
             >
@@ -331,7 +331,12 @@ const topRowCols = computed(() =>
           >
             <button
               type="button"
-              class="btn btn-sm h-auto min-h-9 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-3 py-2 font-normal hover:border-primary/45 hover:bg-primary/10"
+              class="btn btn-sm border border-base-content/10 bg-base-200/60 font-normal hover:border-primary/45 hover:bg-primary/10"
+              :class="
+                settings.floatingIconLabels
+                  ? 'btn-circle h-9 w-9'
+                  : 'h-auto min-h-9 gap-1.5 rounded-full px-3.5 py-2'
+              "
               @click="openBrowserShortcut(sc.url)"
             >
               <component :is="sc.icon" class="h-4 w-4 text-primary shrink-0" />

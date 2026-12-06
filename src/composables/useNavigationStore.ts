@@ -101,6 +101,7 @@ let autoSyncTimer: number | null = null
 
 const searchQuery = ref('')
 const searchOpen = ref(false)
+const activeTagFilter = ref('')
 const toasts = ref<ToastNotice[]>([])
 const undoStack = ref<UndoSnapshot[]>([])
 const showStartupModal = ref(!settings.value.rememberStartup)
@@ -642,7 +643,7 @@ function normalizeUrl(raw: string): string {
 }
 
 function scoreMatch(item: NavItem, query: string): number {
-  const q = query.trim().toLowerCase()
+  const q = query.trim().toLowerCase().replace(/^#/, '')
   if (!q) return 1
   const title = item.title.toLowerCase()
   const url = item.url.toLowerCase()
@@ -753,9 +754,29 @@ export function useNavigationStore() {
     return limit > 0 ? list.slice(0, limit) : list
   })
 
+  const allTags = computed<Array<{ tag: string; count: number }>>(() => {
+    const map = new Map<string, number>()
+    for (const item of items.value) {
+      for (const rawTag of item.tags || []) {
+        const tag = rawTag.trim()
+        if (!tag) continue
+        map.set(tag, (map.get(tag) || 0) + 1)
+      }
+    }
+    return Array.from(map.entries())
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+  })
+
   function itemsForCategory(categoryId: string): NavItem[] {
     const q = searchQuery.value.trim()
+    const tagFilter = activeTagFilter.value.trim().toLowerCase()
     let list = items.value.filter((item) => item.categoryId === categoryId)
+    if (tagFilter) {
+      list = list.filter((item) =>
+        (item.tags || []).some((tg) => tg.trim().toLowerCase() === tagFilter),
+      )
+    }
     if (q) {
       list = list.filter((item) => scoreMatch(item, q) > 0)
     }
@@ -1350,6 +1371,8 @@ export function useNavigationStore() {
     aiConfig,
     searchQuery,
     searchOpen,
+    activeTagFilter,
+    allTags,
     toasts,
     undoStack,
     showStartupModal,

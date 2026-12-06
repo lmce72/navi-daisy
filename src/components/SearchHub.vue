@@ -303,9 +303,16 @@ onMounted(() => {
                     {{ categoryNameMap.get(item.categoryId) || '' }}
                   </span>
                 </div>
-                <div class="mt-0.5 flex items-center gap-2 text-xs opacity-65">
-                  <span v-if="item.description" class="truncate">{{ item.description }}</span>
+                <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs opacity-65">
+                  <span v-if="item.description" class="truncate max-w-xs">{{ item.description }}</span>
                   <span class="shrink-0 font-mono text-[11px] opacity-80">{{ hostOf(item.url) }}</span>
+                  <span
+                    v-for="tg in (item.tags || []).slice(0, 2)"
+                    :key="tg"
+                    class="badge badge-primary badge-soft badge-xs"
+                  >
+                    #{{ tg }}
+                  </span>
                 </div>
               </div>
 
