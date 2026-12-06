@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LayoutGrid, Orbit, Search } from 'lucide-vue-next'
+import { LayoutGrid, Orbit, Search, X } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import AppIcon from './AppIcon.vue'
@@ -27,8 +27,16 @@ function confirmAndEnter() {
 </script>
 
 <template>
-  <dialog class="modal" :class="{ 'modal-open': open }">
-    <div class="modal-box max-w-xl rounded-3xl border border-base-content/10 p-6 shadow-2xl">
+  <dialog class="modal" :class="{ 'modal-open': open }" @keydown.esc="emit('close')">
+    <div class="modal-box relative max-w-xl rounded-3xl border border-base-content/10 p-6 shadow-2xl">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm btn-circle absolute top-4 right-4"
+        @click="emit('close')"
+      >
+        <X class="h-4 w-4" />
+      </button>
+
       <div class="text-center">
         <div
           class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-content shadow-md"
@@ -108,5 +116,8 @@ function confirmAndEnter() {
         </button>
       </div>
     </div>
+    <form method="dialog" class="modal-backdrop" @click="emit('close')">
+      <button type="button">close</button>
+    </form>
   </dialog>
 </template>
