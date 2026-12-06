@@ -31,6 +31,7 @@ const {
   profiles,
   activeProfile,
   searchEngines,
+  aiConfig,
   t,
   selectProfile,
   updateActiveProfile,
@@ -57,6 +58,18 @@ const bgTypes: Array<{ id: BgType; labelKey: 'bgNone' | 'bgMesh' | 'bgColor' | '
 
 const meshPresets: BgMeshPreset[] = ['aurora', 'midnight', 'sunset', 'ocean', 'forest']
 const surfaceOptions: SurfaceStyle[] = ['glass', 'solid', 'minimal', 'neon']
+
+const AI_PRESETS = [
+  { name: 'OpenAI', endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini' },
+  { name: 'DeepSeek', endpoint: 'https://api.deepseek.com/v1/chat/completions', model: 'deepseek-chat' },
+  { name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'google/gemini-2.5-flash' },
+  {
+    name: 'Gemini',
+    endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+    model: 'gemini-2.5-flash',
+  },
+  { name: 'Ollama', endpoint: 'http://localhost:11434/v1/chat/completions', model: 'qwen2.5:7b' },
+] as const
 
 const newEngine = reactive({
   name: '',
@@ -510,7 +523,48 @@ function handleWallpaperUpload(e: Event) {
           </div>
         </div>
 
-        <!-- 7. Mobile List Mode & Language -->
+        <!-- 7. AI API Configuration (OpenAI-Compatible) -->
+        <div class="space-y-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
+            {{ t.drawer.aiConfig }}
+          </h3>
+          <div class="space-y-2 rounded-xl bg-base-200/50 p-3">
+            <div class="flex flex-wrap gap-1">
+              <button
+                v-for="p in AI_PRESETS"
+                :key="p.name"
+                type="button"
+                class="btn btn-xs"
+                :class="aiConfig.endpoint === p.endpoint ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="aiConfig.endpoint = p.endpoint; aiConfig.model = p.model"
+              >
+                {{ p.name }}
+              </button>
+            </div>
+            <input
+              v-model="aiConfig.endpoint"
+              type="text"
+              class="input input-bordered input-xs w-full font-mono"
+              :placeholder="t.drawer.aiEndpoint"
+            />
+            <div class="grid grid-cols-2 gap-1.5">
+              <input
+                v-model="aiConfig.model"
+                type="text"
+                class="input input-bordered input-xs w-full font-mono"
+                :placeholder="t.drawer.aiModel"
+              />
+              <input
+                v-model="aiConfig.apiKey"
+                type="password"
+                class="input input-bordered input-xs w-full font-mono"
+                :placeholder="t.drawer.aiKey"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- 8. Mobile List Mode & Language -->
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
             <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">

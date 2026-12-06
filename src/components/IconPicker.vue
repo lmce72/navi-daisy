@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { Globe, Loader2, Search } from 'lucide-vue-next'
+import { Globe, Loader2, Search, Sparkles } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 
 const props = defineProps<{
   siteUrl?: string
   initialQuery?: string
+  initialDescription?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'select', iconUrl: string): void
 }>()
 
-const { activeProfile, t } = useNavigationStore()
+const { activeProfile, t, suggestIconKeywords } = useNavigationStore()
 
 const ICON_SOURCES = [
   { id: '', label: 'All (Iconify)' },
@@ -25,6 +26,14 @@ const ICON_SOURCES = [
   { id: 'fa6-solid', label: 'FA Solid (Fas)' },
   { id: 'tabler', label: 'Tabler' },
 ] as const
+
+const aiDescription = ref(
+  [props.initialQuery, props.initialDescription].filter(Boolean).join(' - '),
+)
+const aiLoading = ref(false)
+const aiKeywords = ref<string[]>([])
+const aiUsedFallback = ref(false)
+const aiError = ref('')
 
 const query = ref(props.initialQuery || '')
 const selectedSource = ref<string>('')
@@ -72,11 +81,26 @@ function buildIconifyUrl(iconId: string): string {
   const [prefix, name] = iconId.split(':')
   if (!prefix || !name) return ''
   const base = `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg`
-  // Keep multi-color logos untouched; apply tint to monochrome icon packs when enabled
   if (useTint.value && prefix !== 'logos' && iconTint.value) {
     return `${base}?color=${encodeURIComponent(iconTint.value)}`
   }
   return base
+}
+
+async function handleAiSuggest() {
+  if (!aiDescription.value.trim()) return
+  aiLoading.value = true
+  aiError.value = ''
+  aiUsedFallback.value = false
+  const res = await suggestIconKeywords(aiDescription.value)
+  aiLoading.value = false
+  aiKeywords.value = res.keywords
+  aiUsedFallback.value = !res.usedAi
+  if (res.error) aiError.value = res.error
+  if (res.keywords.length > 0) {
+    query.value = res.keywords[0]!
+    void runSearch()
+  }
 }
 
 async function runSearch() {
@@ -112,14 +136,14 @@ watch([query, selectedSource], () => {
   }, 300)
 })
 
-if (query.value.trim()) {
+if (query.value.trim() && /^[a-z0-9\s-]+$/i.test(query.value.trim())) {
   void runSearch()
 }
 </script>
 
 <template>
   <div class="rounded-2xl border border-base-content/15 bg-base-200/45 p-3 space-y-3">
-    <!-- Multi-source Favicon Quick Picker (when editing a site with URL) -->
+    <!-- Multi-source Favicon Quick Picker -->
     <div v-if="faviconProviders.length > 0" class="space-y-1.5">
       <div class="text-[11px] font-semibold opacity-65">{{ t.iconPicker.faviconSources }}</div>
       <div class="grid grid-cols-4 gap-1.5">
@@ -133,6 +157,50 @@ if (query.value.trim()) {
           <img :src="fav.url" alt="" class="h-5 w-5 rounded object-contain" />
           <span class="truncate opacity-75">{{ fav.name }}</span>
         </button>
+      </div>
+    </div>
+
+    <!-- AI Description -> Icon Keywords Bar -->
+    <div class="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-2.5">
+      <div class="join w-full">
+        <input
+          v-model="aiDescription"
+          type="text"
+          class="input input-bordered input-xs join-item flex-1 bg-base-100"
+          :placeholder="t.iconPicker.aiPromptPlaceholder"
+          @keydown.enter.prevent="handleAiSuggest"
+        />
+        <button
+          type="button"
+          class="btn btn-primary btn-xs join-item gap-1"
+          :disabled="aiLoading || !aiDescription.trim()"
+          @click="handleAiSuggest"
+        >
+          <Loader2 v-if="aiLoading" class="h-3 w-3 animate-spin" />
+          <Sparkles v-else class="h-3 w-3" />
+          <span>{{ aiLoading ? t.iconPicker.aiThinking : t.iconPicker.aiSuggest }}</span>
+        </button>
+      </div>
+
+      <!-- AI Suggested Keyword Chips -->
+      <div v-if="aiKeywords.length > 0" class="space-y-1">
+        <div class="flex flex-wrap items-center gap-1">
+          <span class="text-[10px] opacity-65 mr-0.5">{{ t.iconPicker.aiKeywords }}:</span>
+          <button
+            v-for="kw in aiKeywords"
+            :key="kw"
+            type="button"
+            class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[11px]"
+            :class="query === kw ? 'btn-primary' : 'btn-ghost bg-base-100/80'"
+            @click="query = kw; runSearch()"
+          >
+            {{ kw }}
+          </button>
+        </div>
+        <div v-if="aiUsedFallback" class="text-[10px] opacity-60">
+          {{ t.iconPicker.aiFallbackTip }}
+          <span v-if="aiError" class="text-warning ml-1">({{ aiError }})</span>
+        </div>
       </div>
     </div>
 

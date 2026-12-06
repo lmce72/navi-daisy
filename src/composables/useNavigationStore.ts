@@ -9,6 +9,7 @@ import {
 } from '../data/defaults'
 import { MESSAGES } from '../i18n/messages'
 import type {
+  AiConfig,
   AppSettings,
   AtmosphereProfile,
   CloudSyncConfig,
@@ -30,6 +31,7 @@ const STORAGE_KEYS = {
   profiles: 'navi_daisy_profiles_v2',
   settings: 'navi_daisy_settings_v2',
   cloudSync: 'navi_daisy_cloud_sync_v1',
+  aiConfig: 'navi_daisy_ai_config_v1',
 }
 
 function deepClone<T>(val: T): T {
@@ -71,6 +73,13 @@ const cloudSync = ref<CloudSyncConfig>({
   autoSync: false,
   lastSyncedAt: null,
   ...loadJSON<Partial<CloudSyncConfig>>(STORAGE_KEYS.cloudSync, {}),
+})
+
+const aiConfig = ref<AiConfig>({
+  endpoint: 'https://api.openai.com/v1/chat/completions',
+  apiKey: '',
+  model: 'gpt-4o-mini',
+  ...loadJSON<Partial<AiConfig>>(STORAGE_KEYS.aiConfig, {}),
 })
 
 let isHydratingFromCloud = false
@@ -473,6 +482,9 @@ watch(
 watch(cloudSync, (val) => localStorage.setItem(STORAGE_KEYS.cloudSync, JSON.stringify(val)), {
   deep: true,
 })
+watch(aiConfig, (val) => localStorage.setItem(STORAGE_KEYS.aiConfig, JSON.stringify(val)), {
+  deep: true,
+})
 
 if (typeof window !== 'undefined' && cloudSync.value.autoSync && cloudSync.value.endpoint.trim()) {
   void pullFromCloudInternal(true)
@@ -839,6 +851,113 @@ export function useNavigationStore() {
     return pullFromCloudInternal(false)
   }
 
+  function localIconKeywordFallback(desc: string): string[] {
+    const text = desc.toLowerCase()
+    const rules: Array<[RegExp, string[]]> = [
+      [/书|图书|电子书|阅读|文献|论文|epub|book|read|pdf/, ['book', 'book-open', 'library', 'bookmark']],
+      [/视频|影视|电影|番剧|字幕|录屏|剪辑|b站|video|film|youtube/, ['video', 'film', 'play', 'tv', 'clapperboard']],
+      [/音乐|音频|播客|歌|music|audio|sound/, ['music', 'headphones', 'disc', 'radio']],
+      [/云|网盘|存储|备份|同步|drive|cloud|disk/, ['cloud', 'hard-drive', 'folder', 'database']],
+      [/代码|编程|开发|前端|后端|算法|linux|git|code|dev|tech/, ['code', 'terminal', 'cpu', 'git-branch', 'braces']],
+      [/ai|智能|模型|对话|机器人|llm|gpt|claude|gemini/, ['sparkles', 'bot', 'brain', 'wand']],
+      [/设计|图标|字体|画|素材|配色|ui|figma|design|art/, ['palette', 'pen-tool', 'image', 'layers', 'figma']],
+      [/邮箱|邮件|mail|email|outlook|gmail/, ['mail', 'inbox', 'send']],
+      [/论坛|社区|讨论|问答|社交|forum|reddit|chat/, ['message-square', 'messages-square', 'users', 'globe']],
+      [/搜索|百科|词典|查询|search|wiki/, ['search', 'compass', 'globe', 'telescope']],
+      [/工具|转换|压缩|计算|效率|tool|util/, ['wrench', 'hammer', 'sliders', 'zap']],
+      [/经济|金融|新闻|资讯|市场|news|econ|finance/, ['newspaper', 'trending-up', 'bar-chart', 'landmark']],
+      [/英语|外语|翻译|单词|english|translate/, ['languages', 'globe', 'book-a', 'graduation-cap']],
+      [/数学|科学|学术|math|science|arxiv/, ['sigma', 'calculator', 'atom', 'flask-conical']],
+    ]
+    const matched = new Set<string>()
+    for (const [re, words] of rules) {
+      if (re.test(text)) {
+        words.forEach((w) => matched.add(w))
+      }
+    }
+    const asciiWords = text.match(/[a-z][a-z0-9-]{2,}/g) || []
+    asciiWords.slice(0, 3).forEach((w) => matched.add(w))
+    if (matched.size === 0) {
+      return ['globe', 'bookmark', 'link', 'star']
+    }
+    return Array.from(matched).slice(0, 6)
+  }
+
+  async function suggestIconKeywords(
+    description: string,
+  ): Promise<{ keywords: string[]; usedAi: boolean; error?: string }> {
+    const prompt = description.trim()
+    if (!prompt) return { keywords: [], usedAi: false }
+
+    const endpoint = aiConfig.value.endpoint.trim()
+    const apiKey = aiConfig.value.apiKey.trim()
+    const model = aiConfig.value.model.trim() || 'gpt-4o-mini'
+    const isLocalOllama = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(endpoint)
+
+    if (!endpoint || (!apiKey && !isLocalOllama)) {
+      return { keywords: localIconKeywordFallback(prompt), usedAi: false }
+    }
+
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      }
+      if (apiKey) {
+        headers.Authorization = `Bearer ${apiKey}`
+      }
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model,
+          temperature: 0.3,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are an icon keyword assistant for Iconify (Simple Icons, Lucide, Remix, Feather, FontAwesome, Logos). Given a user description of a website or category in any language, return ONLY a valid JSON array of 4 to 6 short lowercase English icon search keywords (single words or brand slugs, e.g. ["book","library","ebook","bookmark"]). No markdown fences, no explanation.',
+            },
+            {
+              role: 'user',
+              content: prompt,
+            },
+          ],
+        }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>
+      }
+      const rawContent = data.choices?.[0]?.message?.content?.trim() || ''
+      const arrayMatch = rawContent.match(/\[[\s\S]*\]/)
+      let parsed: string[] = []
+      if (arrayMatch) {
+        const arr = JSON.parse(arrayMatch[0]) as unknown
+        if (Array.isArray(arr)) {
+          parsed = arr
+            .map((x) => String(x).trim().toLowerCase())
+            .filter((x) => /^[a-z0-9][a-z0-9 -]{0,28}$/.test(x))
+        }
+      }
+      if (parsed.length === 0) {
+        parsed = rawContent
+          .split(/[,\n]/)
+          .map((s) => s.replace(/^["'\-\d.\s]+|["'\s]+$/g, '').toLowerCase())
+          .filter((x) => /^[a-z0-9][a-z0-9 -]{0,28}$/.test(x))
+      }
+      if (parsed.length === 0) {
+        return { keywords: localIconKeywordFallback(prompt), usedAi: false }
+      }
+      return { keywords: Array.from(new Set(parsed)).slice(0, 6), usedAi: true }
+    } catch (err) {
+      return {
+        keywords: localIconKeywordFallback(prompt),
+        usedAi: false,
+        error: err instanceof Error ? err.message : String(err),
+      }
+    }
+  }
+
   function toggleSearchEngine(id: string) {
     const target = searchEngines.value.find((e) => e.id === id)
     if (!target) return
@@ -895,6 +1014,7 @@ export function useNavigationStore() {
     settings,
     surfaceClass,
     cloudSync,
+    aiConfig,
     searchQuery,
     searchOpen,
     toasts,
@@ -930,6 +1050,7 @@ export function useNavigationStore() {
     importConfig,
     pushToCloud,
     pullFromCloud,
+    suggestIconKeywords,
     toggleSearchEngine,
     addSearchEngine,
     removeSearchEngine,

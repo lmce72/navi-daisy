@@ -115,3 +115,9 @@ export interface CloudSyncConfig {
   autoSync: boolean
   lastSyncedAt: string | null
 }
+
+export interface AiConfig {
+  endpoint: string
+  apiKey: string
+  model: string
+}

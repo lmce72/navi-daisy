@@ -210,6 +210,7 @@ function remove() {
           v-if="showIconPicker"
           :site-url="form.url"
           :initial-query="form.title"
+          :initial-description="form.description"
           @select="form.icon = $event"
         />
 
