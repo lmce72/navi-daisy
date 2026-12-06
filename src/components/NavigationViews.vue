@@ -496,7 +496,36 @@ function hostOf(url: string): string {
                     :checked="isSelected(item.id)"
                     tabindex="-1"
                   />
-                  <div class="flex items-start gap-3">
+                  <!-- Floating Hover Action Pill (top-right, zero layout footprint) -->
+                  <div
+                    v-if="!selectionMode"
+                    class="absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-base-content/10 bg-base-100/90 p-0.5 shadow-sm backdrop-blur-md opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                  >
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+                      :class="{ 'text-primary': item.pinned }"
+                      @click.stop="togglePin(item.id)"
+                    >
+                      <Pin class="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0"
+                      @click.stop="emit('edit-site', item)"
+                    >
+                      <Pencil class="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-square h-6 w-6 min-h-0 text-error"
+                      @click.stop="deleteItem(item.id)"
+                    >
+                      <Trash2 class="h-3 w-3" />
+                    </button>
+                  </div>
+
+                  <div class="flex items-center gap-3">
                     <button
                       type="button"
                       class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-base-100 shadow-xs border border-base-content/10"
@@ -512,7 +541,7 @@ function hostOf(url: string): string {
                       <Globe v-else class="h-5 w-5 opacity-60" />
                     </button>
 
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1 pr-14 sm:pr-0">
                       <button
                         type="button"
                         class="flex w-full items-center gap-1.5 text-left"
@@ -532,46 +561,20 @@ function hostOf(url: string): string {
                     </div>
                   </div>
 
-                  <div class="mt-3 flex items-center justify-between gap-2">
-                    <div class="flex min-w-0 flex-wrap items-center gap-1">
-                      <span
-                        v-for="tag in item.tags.slice(0, 2)"
-                        :key="tag"
-                        class="badge badge-ghost badge-xs"
-                      >
-                        #{{ tag }}
-                      </span>
-                      <span v-if="item.clicks > 0" class="badge badge-primary badge-soft badge-xs">
-                        {{ item.clicks }}
-                      </span>
-                    </div>
-
-                    <div
-                      class="flex shrink-0 items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                  <div
+                    v-if="item.tags.length > 0 || item.clicks > 0"
+                    class="mt-2.5 flex min-w-0 flex-wrap items-center gap-1"
+                  >
+                    <span
+                      v-for="tag in item.tags.slice(0, 2)"
+                      :key="tag"
+                      class="badge badge-ghost badge-xs"
                     >
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-xs btn-square"
-                        :class="{ 'text-primary': item.pinned }"
-                        @click.stop="togglePin(item.id)"
-                      >
-                        <Pin class="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-xs btn-square"
-                        @click.stop="emit('edit-site', item)"
-                      >
-                        <Pencil class="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-xs btn-square text-error"
-                        @click.stop="deleteItem(item.id)"
-                      >
-                        <Trash2 class="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                      #{{ tag }}
+                    </span>
+                    <span v-if="item.clicks > 0" class="badge badge-primary badge-soft badge-xs">
+                      {{ item.clicks }}
+                    </span>
                   </div>
                 </article>
               </div>
