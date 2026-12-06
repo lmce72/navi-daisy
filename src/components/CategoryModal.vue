@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { X } from 'lucide-vue-next'
-import { reactive, watch } from 'vue'
+import { Sparkles, X } from 'lucide-vue-next'
+import { reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavCategory } from '../types/navigation'
+import IconPicker from './IconPicker.vue'
 
 const props = defineProps<{
   open: boolean
@@ -15,6 +16,7 @@ const emit = defineEmits<{
 
 const { t, addCategory, updateCategory, deleteCategory } = useNavigationStore()
 
+const showIconPicker = ref(false)
 const quickEmojis = ['⚡', '✨', '🎨', '🧰', '📚', '🎬', '☁️', '💼', '🎮', '🧪']
 
 const form = reactive({
@@ -89,7 +91,7 @@ function remove() {
           />
         </label>
 
-        <div class="flex flex-wrap gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
           <button
             v-for="emoji in quickEmojis"
             :key="emoji"
@@ -100,7 +102,21 @@ function remove() {
           >
             {{ emoji }}
           </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs gap-1 text-primary ml-auto"
+            @click="showIconPicker = !showIconPicker"
+          >
+            <Sparkles class="h-3.5 w-3.5" />
+            <span>{{ showIconPicker ? t.iconPicker.close : t.iconPicker.open }}</span>
+          </button>
         </div>
+
+        <IconPicker
+          v-if="showIconPicker"
+          :initial-query="form.name"
+          @select="form.icon = $event"
+        />
 
         <div class="modal-action mt-5 flex items-center justify-between">
           <div>

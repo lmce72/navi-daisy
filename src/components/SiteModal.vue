@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Globe, X } from 'lucide-vue-next'
-import { computed, reactive, watch } from 'vue'
+import { Globe, Sparkles, X } from 'lucide-vue-next'
+import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
 import type { NavItem } from '../types/navigation'
+import IconPicker from './IconPicker.vue'
 
 const props = defineProps<{
   open: boolean
@@ -16,6 +17,8 @@ const emit = defineEmits<{
 }>()
 
 const { sortedCategories, t, addItem, updateItem, deleteItem } = useNavigationStore()
+
+const showIconPicker = ref(false)
 
 const form = reactive({
   title: '',
@@ -172,15 +175,25 @@ function remove() {
         </label>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label class="floating-label mui-field">
-            <span>{{ t.form.icon }}</span>
-            <input
-              v-model="form.icon"
-              type="text"
-              class="input input-bordered w-full"
-              :placeholder="t.form.icon"
-            />
-          </label>
+          <div class="space-y-1.5">
+            <label class="floating-label mui-field block">
+              <span>{{ t.form.icon }}</span>
+              <input
+                v-model="form.icon"
+                type="text"
+                class="input input-bordered w-full"
+                :placeholder="t.form.icon"
+              />
+            </label>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs gap-1 text-primary px-1"
+              @click="showIconPicker = !showIconPicker"
+            >
+              <Sparkles class="h-3.5 w-3.5" />
+              <span>{{ showIconPicker ? t.iconPicker.close : t.iconPicker.open }}</span>
+            </button>
+          </div>
 
           <label class="floating-label mui-field">
             <span>{{ t.form.tags }}</span>
@@ -192,6 +205,13 @@ function remove() {
             />
           </label>
         </div>
+
+        <IconPicker
+          v-if="showIconPicker"
+          :site-url="form.url"
+          :initial-query="form.title"
+          @select="form.icon = $event"
+        />
 
         <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-base-200/60 px-3 py-2.5">
           <input v-model="form.pinned" type="checkbox" class="toggle toggle-primary toggle-sm" />
