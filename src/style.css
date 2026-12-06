@@ -204,6 +204,17 @@
   text-shadow: none;
 }
 
+/* Fix daisyUI .btn-ghost hover background (defaults to --color-base-200) on flipped glass surfaces */
+:root[data-mode="light"][data-glass-tone="dark"]
+  :is(.surface-glass, .surface-minimal, .surface-neon)
+  .btn-ghost:not([class^="bg-base-"]):not([class*=" bg-base-"]):hover,
+:root[data-mode="dark"][data-glass-tone="light"]
+  :is(.surface-glass, .surface-minimal, .surface-neon)
+  .btn-ghost:not([class^="bg-base-"]):not([class*=" bg-base-"]):hover {
+  background-color: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  border-color: transparent;
+}
+
 /* Text floating directly over the wallpaper (outside cards, e.g., sort label & footer) */
 :root[data-bg-tone="dark"] .wallpaper-adaptive-text {
   color: rgba(248, 250, 252, 0.9);
