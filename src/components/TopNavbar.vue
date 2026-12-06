@@ -62,9 +62,13 @@ function toggleLocale() {
 }
 
 const mobileMenuOpen = ref(false)
+const atmosphereMenuOpen = ref(false)
+const viewMenuOpen = ref(false)
 
 function closeDropdown() {
   mobileMenuOpen.value = false
+  atmosphereMenuOpen.value = false
+  viewMenuOpen.value = false
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur()
   }
@@ -111,13 +115,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 <template>
   <header class="sticky top-0 z-30 bg-transparent transition-all">
     <div class="navbar min-h-14 px-2.5 sm:px-6 gap-1.5 sm:gap-2">
-      <!-- Left: Clickable AstroScope Navi Header (compact on mobile) -->
+      <!-- Left: Clickable AstroScope Navi Header (compact on mobile, Vue-controlled toggle) -->
       <div class="navbar-start min-w-0 flex-1 md:flex-none w-auto">
-        <div class="dropdown max-w-full">
-          <div
-            tabindex="0"
-            role="button"
+        <div class="relative max-w-full">
+          <button
+            type="button"
             class="flex max-w-full cursor-pointer items-center gap-2 rounded-xl px-1.5 sm:px-2 py-1 text-left transition-colors hover:bg-base-content/10"
+            @click="atmosphereMenuOpen = !atmosphereMenuOpen; viewMenuOpen = false; mobileMenuOpen = false"
           >
             <span
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm"
@@ -127,17 +131,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             <div class="min-w-0 leading-tight">
               <div class="flex items-center gap-1 text-xs sm:text-sm font-bold tracking-tight">
                 <span class="truncate">{{ settings.siteTitle || 'AstroScope Navi' }}</span>
-                <ChevronDown class="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 opacity-60" />
+                <ChevronDown
+                  class="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 opacity-60 transition-transform"
+                  :class="{ 'rotate-180': atmosphereMenuOpen }"
+                />
               </div>
               <div class="max-w-40 sm:max-w-44 truncate text-[10px] sm:text-[11px] opacity-70">
                 {{ activeProfile.name }}
               </div>
             </div>
-          </div>
+          </button>
+
+          <div
+            v-if="atmosphereMenuOpen"
+            class="fixed inset-0 z-40"
+            @click="atmosphereMenuOpen = false"
+          />
 
           <ul
-            tabindex="0"
-            class="menu dropdown-content z-50 mt-2.5 w-60 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-2xl"
+            v-if="atmosphereMenuOpen"
+            class="menu absolute left-0 top-full z-50 mt-2 w-60 rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
           >
             <li class="menu-title text-xs">{{ t.ambientMode }}</li>
             <li v-for="prof in profiles" :key="prof.id">
@@ -201,33 +214,43 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 
         <!-- Desktop Actions (md and up) -->
         <div class="hidden md:flex items-center gap-1">
-          <!-- View Switcher -->
-          <div v-if="!settings.pureSearchMode" class="dropdown dropdown-end">
+          <!-- View Switcher (Vue-controlled toggle) -->
+          <div v-if="!settings.pureSearchMode" class="relative">
             <div
-              :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
+              :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels && !viewMenuOpen }"
               :data-tip="t.views[settings.viewMode]"
             >
-              <div
-                tabindex="0"
-                role="button"
+              <button
+                type="button"
                 class="btn btn-ghost btn-sm gap-1 px-2 hover:bg-base-content/10"
+                @click="viewMenuOpen = !viewMenuOpen; atmosphereMenuOpen = false"
               >
                 <component :is="currentViewIcon" class="h-4 w-4" />
                 <span v-if="!settings.floatingIconLabels" class="hidden xl:inline text-xs">
                   {{ t.views[settings.viewMode] }}
                 </span>
-                <ChevronDown class="h-3 w-3 opacity-60" />
-              </div>
+                <ChevronDown
+                  class="h-3 w-3 opacity-60 transition-transform"
+                  :class="{ 'rotate-180': viewMenuOpen }"
+                />
+              </button>
             </div>
+
+            <div
+              v-if="viewMenuOpen"
+              class="fixed inset-0 z-40"
+              @click="viewMenuOpen = false"
+            />
+
             <ul
-              tabindex="0"
-              class="menu dropdown-content z-50 mt-2.5 w-44 rounded-box border border-base-content/10 bg-base-100 p-1.5 shadow-xl"
+              v-if="viewMenuOpen"
+              class="menu absolute right-0 top-full z-50 mt-2 w-44 rounded-box border border-base-content/15 bg-base-100 p-1.5 shadow-xl"
             >
               <li v-for="v in viewOptions" :key="v.id">
                 <button
                   type="button"
                   :class="{ 'menu-active': settings.viewMode === v.id }"
-                  @click="setViewMode(v.id); closeDropdown()"
+                  @click="setViewMode(v.id); viewMenuOpen = false"
                 >
                   <component :is="v.icon" class="h-4 w-4" />
                   <span>{{ t.views[v.id] }}</span>
