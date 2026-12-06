@@ -1,7 +1,25 @@
 <script setup lang="ts">
-import { Globe, Loader2, Search, Sparkles } from 'lucide-vue-next'
+import { Globe, Loader2, Pin, Search, Sparkles } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
+
+const ICON_PICKER_DEFAULTS_KEY = 'navi_daisy_icon_picker_defaults_v1'
+
+interface IconPickerDefaults {
+  useTint: boolean
+  iconTint: string
+  selectedSource: string
+}
+
+function loadPickerDefaults(): Partial<IconPickerDefaults> {
+  try {
+    const raw = localStorage.getItem(ICON_PICKER_DEFAULTS_KEY)
+    if (!raw) return {}
+    return JSON.parse(raw) as Partial<IconPickerDefaults>
+  } catch {
+    return {}
+  }
+}
 
 const props = defineProps<{
   siteUrl?: string
@@ -15,7 +33,7 @@ const emit = defineEmits<{
   (e: 'update:tintColor', color: string): void
 }>()
 
-const { activeProfile, t, suggestIconKeywords } = useNavigationStore()
+const { settings, activeProfile, t, suggestIconKeywords, pushToast } = useNavigationStore()
 
 const ICON_SOURCES = [
   { id: '', label: 'All (Iconify)' },
@@ -53,13 +71,47 @@ const aiKeywords = ref<string[]>([])
 const aiUsedFallback = ref(false)
 const aiError = ref('')
 
+const savedDefaults = ref<Partial<IconPickerDefaults>>(loadPickerDefaults())
+
 const query = ref('')
-const selectedSource = ref<string>('')
-const iconTint = ref<string>(props.tintColor || activeProfile.value.accentColor || '#4c78dd')
-const useTint = ref(true)
+const selectedSource = ref<string>(savedDefaults.value.selectedSource ?? '')
+const iconTint = ref<string>(
+  savedDefaults.value.iconTint || props.tintColor || activeProfile.value.accentColor || '#4c78dd',
+)
+const useTint = ref<boolean>(savedDefaults.value.useTint ?? false)
 const loading = ref(false)
 const results = ref<string[]>([])
 let debounceTimer: number | null = null
+
+const isCurrentPinnedDefault = computed(() => {
+  const d = savedDefaults.value
+  return (
+    d.useTint !== undefined &&
+    d.useTint === useTint.value &&
+    (d.selectedSource ?? '') === selectedSource.value &&
+    (!useTint.value || d.iconTint === iconTint.value)
+  )
+})
+
+function pinCurrentAsDefault() {
+  const next: IconPickerDefaults = {
+    useTint: useTint.value,
+    iconTint: iconTint.value,
+    selectedSource: selectedSource.value,
+  }
+  savedDefaults.value = next
+  try {
+    localStorage.setItem(ICON_PICKER_DEFAULTS_KEY, JSON.stringify(next))
+  } catch {
+    // ignore storage quota errors
+  }
+  pushToast(
+    settings.value.locale === 'zh'
+      ? '已将当前图标选项设为默认'
+      : 'Saved current icon options as default',
+    'success',
+  )
+}
 
 watch(
   () => props.tintColor,
@@ -264,37 +316,48 @@ watch([query, selectedSource], () => {
         </select>
       </div>
 
-      <!-- Monochrome Tint Control -->
+      <!-- Monochrome Tint Control + Pin Current State as Default -->
       <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <label class="flex cursor-pointer items-center gap-1.5">
           <input v-model="useTint" type="checkbox" class="checkbox checkbox-primary checkbox-xs" />
           <span class="opacity-75">{{ t.iconPicker.iconColor }}</span>
         </label>
-        <div v-if="useTint" class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1.5">
+          <template v-if="useTint">
+            <button
+              type="button"
+              class="h-4 w-4 rounded-full border border-base-content/25 bg-white"
+              title="#ffffff"
+              @click="iconTint = '#ffffff'"
+            />
+            <button
+              type="button"
+              class="h-4 w-4 rounded-full border border-base-content/25 bg-slate-900"
+              title="#0f172a"
+              @click="iconTint = '#0f172a'"
+            />
+            <button
+              type="button"
+              class="h-4 w-4 rounded-full border border-base-content/25"
+              :style="{ backgroundColor: activeProfile.accentColor }"
+              title="Accent"
+              @click="iconTint = activeProfile.accentColor"
+            />
+            <input
+              v-model="iconTint"
+              type="color"
+              class="color-circle h-4 w-4 border border-base-content/25"
+            />
+          </template>
           <button
             type="button"
-            class="h-4 w-4 rounded-full border border-base-content/25 bg-white"
-            title="#ffffff"
-            @click="iconTint = '#ffffff'"
-          />
-          <button
-            type="button"
-            class="h-4 w-4 rounded-full border border-base-content/25 bg-slate-900"
-            title="#0f172a"
-            @click="iconTint = '#0f172a'"
-          />
-          <button
-            type="button"
-            class="h-4 w-4 rounded-full border border-base-content/25"
-            :style="{ backgroundColor: activeProfile.accentColor }"
-            title="Accent"
-            @click="iconTint = activeProfile.accentColor"
-          />
-          <input
-            v-model="iconTint"
-            type="color"
-            class="h-5 w-7 cursor-pointer rounded border border-base-content/15 bg-transparent"
-          />
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :class="isCurrentPinnedDefault ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+            :title="settings.locale === 'zh' ? '将当前状态设为默认' : 'Set current state as default'"
+            @click="pinCurrentAsDefault"
+          >
+            <Pin class="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
 
