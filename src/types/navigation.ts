@@ -1,6 +1,15 @@
 export type ViewMode = 'tile' | 'icon' | 'list' | 'category'
 export type SortMode = 'manual' | 'name' | 'frequency' | 'recent'
-export type AmbientScene = 'none' | 'aurora' | 'midnight' | 'sunset' | 'ocean' | 'forest'
+export type AmbientScene =
+  | 'none'
+  | 'aurora'
+  | 'midnight'
+  | 'sunset'
+  | 'ocean'
+  | 'forest'
+  | 'custom-image'
+  | 'custom-color'
+export type SurfaceStyle = 'glass' | 'solid' | 'minimal' | 'neon'
 export type StartupMode = 'full' | 'search' | 'ambient'
 export type MobileListMode = 'compact' | 'scroll'
 export type Locale = 'zh' | 'en'
@@ -42,6 +51,13 @@ export interface AppSettings {
   viewMode: ViewMode
   sortMode: SortMode
   ambientScene: AmbientScene
+  surfaceStyle: SurfaceStyle
+  surfaceOpacity: number
+  customBgImage: string
+  customBgBlur: number
+  customBgDim: number
+  customBgColor: string
+  customBgColor2: string
   pureSearchMode: boolean
   mobileListMode: MobileListMode
   showPinned: boolean

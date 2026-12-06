@@ -10,6 +10,7 @@ const {
   enabledSearchEngines,
   matchingItems,
   settings,
+  surfaceClass,
   t,
   recordVisit,
 } = useNavigationStore()
@@ -149,7 +150,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
       <div
         class="join w-full rounded-2xl border border-base-content/15 shadow-lg transition-all"
         :class="[
-          settings.ambientScene !== 'none' ? 'glass-panel' : 'bg-base-100',
+          surfaceClass,
           isFocused ? 'ring-2 ring-primary/35 border-primary/60' : '',
         ]"
       >
@@ -257,7 +258,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
     <div
       v-if="searchQuery.trim()"
       class="mt-4 rounded-2xl border border-base-content/10 p-3 shadow-sm"
-      :class="settings.ambientScene !== 'none' ? 'glass-card' : 'bg-base-100'"
+      :class="surfaceClass"
     >
       <div class="mb-2 flex items-center justify-between gap-2">
         <span class="text-xs font-semibold opacity-70">

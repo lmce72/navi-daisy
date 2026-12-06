@@ -3,7 +3,8 @@ import { Clock, Flame, Globe, Pin } from 'lucide-vue-next'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavItem } from '../types/navigation'
 
-const { settings, pinnedItems, recentItems, frequentItems, t, recordVisit } = useNavigationStore()
+const { settings, surfaceClass, pinnedItems, recentItems, frequentItems, t, recordVisit } =
+  useNavigationStore()
 
 const hasAnySection = () =>
   (settings.value.showPinned && pinnedItems.value.length > 0) ||
@@ -29,7 +30,7 @@ function open(item: NavItem) {
     <div
       v-if="settings.showPinned && pinnedItems.length > 0"
       class="card border border-base-content/10 shadow-sm"
-      :class="settings.ambientScene !== 'none' ? 'glass-card' : 'bg-base-100'"
+      :class="surfaceClass"
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between">
@@ -65,7 +66,7 @@ function open(item: NavItem) {
     <div
       v-if="settings.showRecent && recentItems.length > 0"
       class="card border border-base-content/10 shadow-sm"
-      :class="settings.ambientScene !== 'none' ? 'glass-card' : 'bg-base-100'"
+      :class="surfaceClass"
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between">
@@ -101,7 +102,7 @@ function open(item: NavItem) {
     <div
       v-if="settings.showFrequent && frequentItems.length > 0"
       class="card border border-base-content/10 shadow-sm"
-      :class="settings.ambientScene !== 'none' ? 'glass-card' : 'bg-base-100'"
+      :class="surfaceClass"
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between">

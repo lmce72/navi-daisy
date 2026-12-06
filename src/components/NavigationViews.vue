@@ -30,6 +30,7 @@ const emit = defineEmits<{
 const {
   sortedCategories,
   settings,
+  surfaceClass,
   t,
   itemsForCategory,
   recordVisit,
@@ -181,7 +182,7 @@ function hostOf(url: string): string {
         v-for="cat in sortedCategories"
         :key="cat.id"
         class="card border border-base-content/10 shadow-sm transition-all hover:shadow-md"
-        :class="settings.ambientScene !== 'none' ? 'glass-card' : 'bg-base-100'"
+        :class="surfaceClass"
       >
         <div class="card-body p-4">
           <div class="mb-2 flex items-center justify-between gap-2">
@@ -283,7 +284,7 @@ function hostOf(url: string): string {
         v-for="cat in sortedCategories"
         :key="cat.id"
         class="rounded-2xl border border-base-content/10 p-3 sm:p-4 shadow-sm transition-colors"
-        :class="settings.ambientScene !== 'none' ? 'glass-card' : 'bg-base-100'"
+        :class="surfaceClass"
       >
         <!-- Category Header -->
         <div class="flex items-center justify-between gap-2">

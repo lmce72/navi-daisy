@@ -1,19 +1,58 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useNavigationStore } from '../composables/useNavigationStore'
 import type { AmbientScene } from '../types/navigation'
 
-defineProps<{
+const props = defineProps<{
   scene: AmbientScene
 }>()
+
+const { settings } = useNavigationStore()
+
+const customColorStyle = computed(() => {
+  const c1 = settings.value.customBgColor || '#1e293b'
+  const c2 = settings.value.customBgColor2?.trim()
+  if (c2) {
+    return { background: `linear-gradient(135deg, ${c1}, ${c2})` }
+  }
+  return { backgroundColor: c1 }
+})
+
+const customImageStyle = computed(() => ({
+  backgroundImage: settings.value.customBgImage
+    ? `url("${settings.value.customBgImage}")`
+    : undefined,
+  filter: settings.value.customBgBlur > 0 ? `blur(${settings.value.customBgBlur}px)` : undefined,
+  transform: settings.value.customBgBlur > 0 ? 'scale(1.06)' : undefined,
+}))
 </script>
 
 <template>
   <div
-    v-if="scene !== 'none'"
+    v-if="props.scene !== 'none'"
     class="pointer-events-none fixed inset-0 -z-10 overflow-hidden transition-opacity duration-500"
     aria-hidden="true"
   >
+    <!-- Custom Wallpaper Image -->
+    <template v-if="props.scene === 'custom-image'">
+      <div
+        v-if="settings.customBgImage"
+        class="absolute inset-0 bg-cover bg-center transition-all duration-300"
+        :style="customImageStyle"
+      />
+      <div
+        class="absolute inset-0 transition-opacity duration-300"
+        :style="{ backgroundColor: `rgba(0, 0, 0, ${(settings.customBgDim ?? 20) / 100})` }"
+      />
+    </template>
+
+    <!-- Custom Solid / Gradient Color -->
+    <template v-else-if="props.scene === 'custom-color'">
+      <div class="absolute inset-0 transition-colors duration-300" :style="customColorStyle" />
+    </template>
+
     <!-- Aurora Mesh -->
-    <template v-if="scene === 'aurora'">
+    <template v-else-if="props.scene === 'aurora'">
       <div
         class="ambient-orb absolute -top-28 -left-24 h-[34rem] w-[34rem] rounded-full bg-primary/25 blur-3xl"
       />
@@ -26,7 +65,7 @@ defineProps<{
     </template>
 
     <!-- Midnight Nebula -->
-    <template v-else-if="scene === 'midnight'">
+    <template v-else-if="props.scene === 'midnight'">
       <div
         class="absolute inset-0 bg-gradient-to-br from-indigo-950/35 via-slate-900/20 to-fuchsia-950/30"
       />
@@ -39,7 +78,7 @@ defineProps<{
     </template>
 
     <!-- Sunset Glow -->
-    <template v-else-if="scene === 'sunset'">
+    <template v-else-if="props.scene === 'sunset'">
       <div
         class="absolute inset-0 bg-gradient-to-tr from-rose-500/15 via-amber-400/10 to-orange-500/15"
       />
@@ -52,7 +91,7 @@ defineProps<{
     </template>
 
     <!-- Ocean Glass -->
-    <template v-else-if="scene === 'ocean'">
+    <template v-else-if="props.scene === 'ocean'">
       <div
         class="absolute inset-0 bg-gradient-to-b from-cyan-500/15 via-sky-500/10 to-blue-600/15"
       />
@@ -65,7 +104,7 @@ defineProps<{
     </template>
 
     <!-- Forest Zen -->
-    <template v-else-if="scene === 'forest'">
+    <template v-else-if="props.scene === 'forest'">
       <div
         class="absolute inset-0 bg-gradient-to-br from-emerald-500/15 via-teal-500/10 to-lime-500/10"
       />

@@ -83,6 +83,14 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => settings.value.surfaceOpacity,
+  (opacity) => {
+    document.documentElement.style.setProperty('--surface-opacity', `${opacity}%`)
+  },
+  { immediate: true },
+)
+
 // Persist automatically
 watch(categories, (val) => localStorage.setItem(STORAGE_KEYS.categories, JSON.stringify(val)), {
   deep: true,
@@ -185,6 +193,20 @@ function sortItems(list: NavItem[], mode: SortMode): NavItem[] {
 }
 
 export function useNavigationStore() {
+  const surfaceClass = computed(() => {
+    switch (settings.value.surfaceStyle) {
+      case 'solid':
+        return 'surface-solid'
+      case 'minimal':
+        return 'surface-minimal'
+      case 'neon':
+        return 'surface-neon'
+      case 'glass':
+      default:
+        return 'surface-glass'
+    }
+  })
+
   const sortedCategories = computed(() =>
     [...categories.value].sort((a, b) => a.order - b.order),
   )
@@ -521,6 +543,7 @@ export function useNavigationStore() {
     searchEngines,
     enabledSearchEngines,
     settings,
+    surfaceClass,
     cloudSync,
     searchQuery,
     toasts,

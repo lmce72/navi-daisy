@@ -48,7 +48,37 @@
   overflow: hidden;
 }
 
-/* Glass surface for ambient mode */
+:root {
+  --surface-opacity: 68%;
+}
+
+/* Configurable surface styles (Glass / Solid / Minimal / Neon) */
+.surface-glass {
+  background: color-mix(in oklab, var(--color-base-100) var(--surface-opacity), transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+.surface-solid {
+  background: var(--color-base-100);
+}
+
+.surface-minimal {
+  background: color-mix(in oklab, var(--color-base-100) 24%, transparent);
+  border-color: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+}
+
+.surface-neon {
+  background: color-mix(in oklab, var(--color-base-100) var(--surface-opacity), transparent);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-primary) 20%, transparent),
+    0 8px 28px -8px color-mix(in oklab, var(--color-primary) 32%, transparent);
+}
+
+/* Glass surface for ambient mode (legacy alias) */
 .glass-panel {
   background: color-mix(in oklab, var(--color-base-100) 72%, transparent);
   backdrop-filter: blur(16px) saturate(140%);

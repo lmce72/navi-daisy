@@ -31,7 +31,7 @@ const emit = defineEmits<{
   (e: 'open-startup'): void
 }>()
 
-const { settings, t, setViewMode, setAmbientScene } = useNavigationStore()
+const { settings, surfaceClass, t, setViewMode, setAmbientScene } = useNavigationStore()
 
 const isDark = computed(() => {
   const found = DAISY_THEMES.find((th) => th.id === settings.value.theme)
@@ -57,7 +57,16 @@ function selectAmbient(scene: AmbientScene) {
   closeDropdown()
 }
 
-const ambientOptions: AmbientScene[] = ['none', 'aurora', 'midnight', 'sunset', 'ocean', 'forest']
+const ambientOptions: AmbientScene[] = [
+  'none',
+  'aurora',
+  'midnight',
+  'sunset',
+  'ocean',
+  'forest',
+  'custom-image',
+  'custom-color',
+]
 
 const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
   { id: 'tile', icon: LayoutGrid },
@@ -70,7 +79,7 @@ const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
 <template>
   <header
     class="navbar sticky top-0 z-30 border-b border-base-content/10 px-3 sm:px-6 transition-colors"
-    :class="settings.ambientScene !== 'none' ? 'glass-panel' : 'bg-base-100/95 backdrop-blur'"
+    :class="surfaceClass"
   >
     <!-- Left: Clickable Brand Header (opens Ambient / Quick Menu) -->
     <div class="navbar-start gap-1.5 sm:gap-2">
