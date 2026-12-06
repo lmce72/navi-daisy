@@ -210,6 +210,14 @@ function handleExport() {
   pushToast(t.value.toast.exported, 'success')
 }
 
+function fillDefaultCfEndpoint() {
+  cloudSync.value.provider = 'rest'
+  const isHttp = typeof window !== 'undefined' && window.location.protocol.startsWith('http')
+  cloudSync.value.endpoint = isHttp
+    ? '/api/sync'
+    : 'https://navi-daisy.rss-cf-proxy.workers.dev/api/sync'
+}
+
 function handleDownloadTemplate() {
   const template: NavigationConfigExport = {
     version: 2,
@@ -490,7 +498,7 @@ async function handleCloudPull() {
             <button
               type="button"
               class="btn btn-ghost btn-xs text-primary"
-              @click="cloudSync.provider = 'rest'; cloudSync.endpoint = '/api/sync'"
+              @click="fillDefaultCfEndpoint"
             >
               {{ t.sync.useCfDefault }}
             </button>

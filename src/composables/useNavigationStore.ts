@@ -75,9 +75,24 @@ const settings = ref<AppSettings>({
 
 const cloudFonts = ref<CloudFontMeta[]>([])
 
-const defaultSyncEndpoint =
-  typeof window !== 'undefined' && window.location.protocol.startsWith('http') ? '/api/sync' : ''
+const DEFAULT_CLOUD_ORIGIN = 'https://navi-daisy.rss-cf-proxy.workers.dev'
 
+function isHttpOrigin(): boolean {
+  return typeof window !== 'undefined' && window.location.protocol.startsWith('http')
+}
+
+function resolveSyncEndpoint(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('/') && !isHttpOrigin()) {
+    return `${DEFAULT_CLOUD_ORIGIN}${trimmed}`
+  }
+  return trimmed
+}
+
+const defaultSyncEndpoint = isHttpOrigin() ? '/api/sync' : `${DEFAULT_CLOUD_ORIGIN}/api/sync`
+
+const loadedCloudSync = loadJSON<Partial<CloudSyncConfig>>(STORAGE_KEYS.cloudSync, {})
 const cloudSync = ref<CloudSyncConfig>({
   provider: 'rest',
   endpoint: defaultSyncEndpoint,
@@ -86,8 +101,11 @@ const cloudSync = ref<CloudSyncConfig>({
   token: '',
   autoSync: false,
   lastSyncedAt: null,
-  ...loadJSON<Partial<CloudSyncConfig>>(STORAGE_KEYS.cloudSync, {}),
+  ...loadedCloudSync,
 })
+if (!cloudSync.value.endpoint?.trim() || (cloudSync.value.endpoint.trim() === '/api/sync' && !isHttpOrigin())) {
+  cloudSync.value.endpoint = defaultSyncEndpoint
+}
 
 const aiConfig = ref<AiConfig>({
   endpoint: 'https://api.openai.com/v1/chat/completions',
@@ -515,7 +533,7 @@ function buildSyncHeaders(): HeadersInit {
 }
 
 async function pushToCloudInternal(silent = false): Promise<boolean> {
-  const url = cloudSync.value.endpoint.trim()
+  const url = resolveSyncEndpoint(cloudSync.value.endpoint)
   if (!url) return false
   try {
     const payload: NavigationConfigExport = {
@@ -568,7 +586,7 @@ function normalizeIncomingItems(list: NavItem[]): NavItem[] {
 }
 
 async function pullFromCloudInternal(silent = false): Promise<boolean> {
-  const url = cloudSync.value.endpoint.trim()
+  const url = resolveSyncEndpoint(cloudSync.value.endpoint)
   if (!url) return false
   try {
     const res = await fetch(url, {
