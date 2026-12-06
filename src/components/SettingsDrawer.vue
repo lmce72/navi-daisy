@@ -180,25 +180,15 @@ function handleWallpaperUpload(e: Event) {
 </script>
 
 <template>
-  <div class="drawer drawer-end z-40">
-    <input
-      id="settings-drawer-toggle"
-      type="checkbox"
-      class="drawer-toggle"
-      :checked="open"
-      @change="emit('close')"
+  <div v-if="open" class="fixed inset-0 z-50 flex justify-end">
+    <div
+      class="fixed inset-0 bg-black/45 backdrop-blur-xs"
+      @click="emit('close')"
     />
-    <div class="drawer-side">
-      <label
-        for="settings-drawer-toggle"
-        aria-label="close sidebar"
-        class="drawer-overlay"
-        @click="emit('close')"
-      />
 
-      <aside
-        class="min-h-full w-[88vw] max-w-sm sm:w-96 border-l border-base-content/10 bg-base-100 p-5 text-base-content shadow-2xl space-y-6"
-      >
+    <aside
+      class="relative z-10 h-full w-full sm:w-96 overflow-y-auto sm:border-l border-base-content/10 bg-base-100 p-5 text-base-content shadow-2xl space-y-6"
+    >
         <div class="flex items-center justify-between">
           <h2 class="text-lg font-bold">{{ t.settings }}</h2>
           <button type="button" class="btn btn-ghost btn-sm btn-circle" @click="emit('close')">
@@ -893,7 +883,7 @@ function handleWallpaperUpload(e: Event) {
           </div>
         </div>
 
-        <!-- 8. Startup & Reset -->
+        <!-- 9. Startup & Reset -->
         <div class="space-y-2 pt-2 border-t border-base-content/10">
           <button
             type="button"
@@ -913,7 +903,6 @@ function handleWallpaperUpload(e: Event) {
             {{ t.drawer.resetAll }}
           </button>
         </div>
-      </aside>
-    </div>
+    </aside>
   </div>
 </template>

@@ -18,7 +18,7 @@ import {
   Upload,
   Wrench,
 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { ViewMode } from '../types/navigation'
 import AppIcon from './AppIcon.vue'
@@ -61,7 +61,10 @@ function toggleLocale() {
   settings.value.locale = settings.value.locale === 'zh' ? 'en' : 'zh'
 }
 
+const mobileMenuOpen = ref(false)
+
 function closeDropdown() {
+  mobileMenuOpen.value = false
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur()
   }
@@ -305,18 +308,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
           </div>
         </div>
 
-        <!-- Mobile Vertical Collapsed Menu (< md) -->
-        <div class="dropdown dropdown-end md:hidden">
-          <div
-            tabindex="0"
-            role="button"
+        <!-- Mobile Vertical Collapsed Menu (< md, Vue-controlled for 100% reliable touch clicks) -->
+        <div class="relative md:hidden">
+          <button
+            type="button"
             class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+            @click="mobileMenuOpen = !mobileMenuOpen"
           >
             <Menu class="h-4 w-4" />
-          </div>
+          </button>
+
+          <div
+            v-if="mobileMenuOpen"
+            class="fixed inset-0 z-40"
+            @click="mobileMenuOpen = false"
+          />
+
           <ul
-            tabindex="0"
-            class="menu dropdown-content z-50 mt-2.5 w-52 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-2xl"
+            v-if="mobileMenuOpen"
+            class="menu absolute right-0 top-full z-50 mt-2 w-52 rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
           >
             <template v-if="!settings.pureSearchMode">
               <li class="menu-title text-[11px]">{{ t.views[settings.viewMode] }}</li>
@@ -324,7 +334,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
                 <button
                   type="button"
                   :class="{ 'menu-active': settings.viewMode === v.id }"
-                  @click="setViewMode(v.id); closeDropdown()"
+                  @click="setViewMode(v.id); mobileMenuOpen = false"
                 >
                   <component :is="v.icon" class="h-4 w-4" />
                   <span>{{ t.views[v.id] }}</span>
@@ -334,34 +344,34 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             </template>
 
             <li>
-              <button type="button" @click="emit('open-add-site'); closeDropdown()">
+              <button type="button" @click="mobileMenuOpen = false; emit('open-add-site')">
                 <Plus class="h-4 w-4" /> {{ t.addSite }}
               </button>
             </li>
             <li>
-              <button type="button" @click="emit('open-add-category'); closeDropdown()">
+              <button type="button" @click="mobileMenuOpen = false; emit('open-add-category')">
                 <FolderPlus class="h-4 w-4" /> {{ t.addCategory }}
               </button>
             </li>
             <li>
-              <button type="button" @click="emit('open-batch-import'); closeDropdown()">
+              <button type="button" @click="mobileMenuOpen = false; emit('open-batch-import')">
                 <Upload class="h-4 w-4" /> {{ t.batchImport }}
               </button>
             </li>
             <li>
-              <button type="button" @click="emit('open-tools'); closeDropdown()">
+              <button type="button" @click="mobileMenuOpen = false; emit('open-tools')">
                 <Wrench class="h-4 w-4" /> {{ t.tools.button }}
               </button>
             </li>
             <div class="divider my-1" />
             <li>
-              <button type="button" @click="toggleLocale(); closeDropdown()">
+              <button type="button" @click="toggleLocale(); mobileMenuOpen = false">
                 <Languages class="h-4 w-4" />
                 {{ settings.locale === 'zh' ? 'English' : '简体中文' }}
               </button>
             </li>
             <li>
-              <button type="button" @click="cycleColorMode(); closeDropdown()">
+              <button type="button" @click="cycleColorMode(); mobileMenuOpen = false">
                 <component :is="modeIcon" class="h-4 w-4" />
                 {{
                   activeProfile.colorMode === 'system'
@@ -373,7 +383,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
               </button>
             </li>
             <li>
-              <button type="button" @click="emit('open-settings'); closeDropdown()">
+              <button type="button" @click="mobileMenuOpen = false; emit('open-settings')">
                 <Settings class="h-4 w-4" /> {{ t.settings }}
               </button>
             </li>
