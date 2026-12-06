@@ -118,6 +118,7 @@ export interface AppSettings {
   browserShortcuts: Record<BrowserShortcutId, boolean>
   floatingIconLabels: boolean
   showAIBar: boolean
+  autoLocalCache: boolean
   rememberStartup: boolean
   startupMode: StartupMode
   uiScale: number

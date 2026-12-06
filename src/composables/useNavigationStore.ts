@@ -674,6 +674,9 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
     }
     applyTypography()
     applyRootSizing()
+    if (settings.value.autoLocalCache !== false) {
+      void warmLocalCacheInternal(true)
+    }
     cloudSync.value.lastSyncedAt = new Date().toISOString()
     window.setTimeout(() => {
       isHydratingFromCloud = false
@@ -712,10 +715,35 @@ async function saveFullIdbSnapshot() {
 }
 
 function scheduleIdbSnapshot() {
+  if (settings.value.autoLocalCache === false) return
   if (idbSnapshotTimer !== null) window.clearTimeout(idbSnapshotTimer)
   idbSnapshotTimer = window.setTimeout(() => {
     void saveFullIdbSnapshot()
   }, 600)
+}
+
+async function warmLocalCacheInternal(silent = false): Promise<void> {
+  await saveFullIdbSnapshot()
+  const urls: string[] = []
+  const latin = resolveCloudAssetUrl(settings.value.fonts?.latinUrl)
+  const cjk = resolveCloudAssetUrl(settings.value.fonts?.cjkUrl)
+  if (latin) urls.push(latin)
+  if (cjk) urls.push(cjk)
+  for (const p of profiles.value) {
+    if (p.bgType === 'image' && /^https?:\/\//i.test(p.bgImage || '')) {
+      urls.push(p.bgImage.trim())
+    }
+  }
+  await Promise.all(urls.map((u) => getOrCacheBlobUrl(u)))
+  localCacheStats.value = await getLocalCacheStats()
+  if (!silent) {
+    pushToast(
+      settings.value.locale === 'zh'
+        ? '已将页面数据、壁纸与字体缓存到本地'
+        : 'Cached page data, wallpapers, and fonts locally',
+      'success',
+    )
+  }
 }
 
 async function hydrateFromIdbFallback() {
@@ -735,6 +763,9 @@ async function hydrateFromIdbFallback() {
       }
     }
     localCacheStats.value = await getLocalCacheStats()
+    if (settings.value.autoLocalCache !== false) {
+      void warmLocalCacheInternal(true)
+    }
   } catch {
     // ignore
   }
@@ -1533,25 +1564,7 @@ export function useNavigationStore() {
   }
 
   async function warmLocalCache(): Promise<void> {
-    await saveFullIdbSnapshot()
-    const urls: string[] = []
-    const latin = resolveCloudAssetUrl(settings.value.fonts?.latinUrl)
-    const cjk = resolveCloudAssetUrl(settings.value.fonts?.cjkUrl)
-    if (latin) urls.push(latin)
-    if (cjk) urls.push(cjk)
-    for (const p of profiles.value) {
-      if (p.bgType === 'image' && /^https?:\/\//i.test(p.bgImage || '')) {
-        urls.push(p.bgImage.trim())
-      }
-    }
-    await Promise.all(urls.map((u) => getOrCacheBlobUrl(u)))
-    localCacheStats.value = await getLocalCacheStats()
-    pushToast(
-      settings.value.locale === 'zh'
-        ? '已将页面数据、壁纸与字体缓存到本地'
-        : 'Cached page data, wallpapers, and fonts locally',
-      'success',
-    )
+    await warmLocalCacheInternal(false)
   }
 
   async function purgeLocalCache(): Promise<void> {

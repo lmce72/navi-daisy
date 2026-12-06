@@ -207,6 +207,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   floatingIconLabels: true,
   showAIBar: true,
+  autoLocalCache: true,
   rememberStartup: true,
   startupMode: 'full',
   uiScale: 140,

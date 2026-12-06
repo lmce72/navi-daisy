@@ -605,6 +605,16 @@ async function handleCloudPull() {
               {{ localCacheStats.blobCount }} {{ settings.locale === 'zh' ? '资源' : 'assets' }} · {{ formatCacheBytes(localCacheStats.blobBytes) }}
             </span>
           </div>
+          <label class="flex cursor-pointer items-center justify-between rounded-xl bg-base-100/70 px-2.5 py-1.5">
+            <span>
+              {{ settings.locale === 'zh' ? '自动保存页面与数据到本地' : 'Auto-save page & data locally' }}
+            </span>
+            <input
+              v-model="settings.autoLocalCache"
+              type="checkbox"
+              class="toggle toggle-primary toggle-xs"
+            />
+          </label>
           <p class="text-[11px] opacity-65">
             {{
               settings.locale === 'zh'
