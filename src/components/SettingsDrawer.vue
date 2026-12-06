@@ -7,6 +7,7 @@ import {
   Palette,
   Pipette,
   Plus,
+  Puzzle,
   RotateCcw,
   Sparkles,
   Sun,
@@ -30,6 +31,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'open-startup'): void
+  (e: 'open-install-ext'): void
 }>()
 
 const {
@@ -39,6 +41,7 @@ const {
   searchEngines,
   cloudFonts,
   aiConfig,
+  isExtensionRuntime,
   t,
   selectProfile,
   updateActiveProfile,
@@ -1070,6 +1073,16 @@ function handleWallpaperUpload(e: Event) {
 
         <!-- 9. Startup & Reset -->
         <div class="space-y-2 pt-2 border-t border-base-content/10">
+          <button
+            v-if="!isExtensionRuntime"
+            type="button"
+            class="btn btn-primary btn-soft btn-sm w-full justify-start gap-2"
+            @click="emit('close'); emit('open-install-ext')"
+          >
+            <Puzzle class="h-4 w-4" />
+            {{ settings.locale === 'zh' ? '安装浏览器扩展（自动同步设置）' : 'Install Browser Extension (Auto-Sync)' }}
+          </button>
+
           <button
             type="button"
             class="btn btn-outline btn-sm w-full justify-start gap-2"

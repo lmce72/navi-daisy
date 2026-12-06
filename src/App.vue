@@ -5,6 +5,7 @@ import AmbientBackground from './components/AmbientBackground.vue'
 import BatchImportModal from './components/BatchImportModal.vue'
 import CategoryModal from './components/CategoryModal.vue'
 import ClockCalendarBar from './components/ClockCalendarBar.vue'
+import InstallExtensionModal from './components/InstallExtensionModal.vue'
 import NavigationViews from './components/NavigationViews.vue'
 import QuickSections from './components/QuickSections.vue'
 import SearchHub from './components/SearchHub.vue'
@@ -35,6 +36,7 @@ function onGlobalEsc(e: KeyboardEvent) {
   else if (categoryModalOpen.value) categoryModalOpen.value = false
   else if (batchModalOpen.value) batchModalOpen.value = false
   else if (toolsOpen.value) toolsOpen.value = false
+  else if (installExtModalOpen.value) installExtModalOpen.value = false
   else if (settingsOpen.value) settingsOpen.value = false
   else if (showStartupModal.value) showStartupModal.value = false
 }
@@ -60,6 +62,7 @@ const editingCategory = ref<NavCategory | null>(null)
 const batchModalOpen = ref(false)
 const toolsOpen = ref(false)
 const settingsOpen = ref(false)
+const installExtModalOpen = ref(false)
 
 function openAddSite(categoryId?: string) {
   editingItem.value = null
@@ -97,6 +100,7 @@ function openEditCategory(cat: NavCategory) {
       @open-tools="toolsOpen = true"
       @open-settings="settingsOpen = true"
       @open-startup="showStartupModal = true"
+      @open-install-ext="installExtModalOpen = true"
     />
 
     <!-- Main Content -->
@@ -156,6 +160,13 @@ function openEditCategory(cat: NavCategory) {
       :open="settingsOpen"
       @close="settingsOpen = false"
       @open-startup="showStartupModal = true"
+      @open-install-ext="installExtModalOpen = true"
+    />
+
+    <InstallExtensionModal
+      v-if="installExtModalOpen"
+      :open="installExtModalOpen"
+      @close="installExtModalOpen = false"
     />
 
     <StartupOverlay

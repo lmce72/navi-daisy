@@ -12,6 +12,7 @@ import {
   Moon,
   Orbit,
   Plus,
+  Puzzle,
   Search,
   Settings,
   Sun,
@@ -31,6 +32,7 @@ const emit = defineEmits<{
   (e: 'open-tools'): void
   (e: 'open-settings'): void
   (e: 'open-startup'): void
+  (e: 'open-install-ext'): void
 }>()
 
 const {
@@ -38,6 +40,7 @@ const {
   profiles,
   activeProfile,
   searchOpen,
+  isExtensionRuntime,
   t,
   setViewMode,
   selectProfile,
@@ -312,6 +315,19 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div
+            v-if="!isExtensionRuntime"
+            :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
+            :data-tip="settings.locale === 'zh' ? '安装浏览器扩展（自动同步设置）' : 'Install Browser Extension'"
+          >
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10 text-primary"
+              @click="emit('open-install-ext')"
+            >
+              <Puzzle class="h-4 w-4" />
+            </button>
+          </div>
+          <div
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="t.batchImport"
           >
@@ -422,6 +438,12 @@ onBeforeUnmount(() => {
             <li>
               <button type="button" @click="mobileMenuOpen = false; emit('open-add-category')">
                 <FolderPlus class="h-4 w-4" /> {{ t.addCategory }}
+              </button>
+            </li>
+            <li v-if="!isExtensionRuntime">
+              <button type="button" class="text-primary" @click="mobileMenuOpen = false; emit('open-install-ext')">
+                <Puzzle class="h-4 w-4" />
+                {{ settings.locale === 'zh' ? '安装浏览器扩展' : 'Install Extension' }}
               </button>
             </li>
             <li>

@@ -7,10 +7,11 @@
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "build:file": "vue-tsc -b && SINGLE_FILE=1 vite build",
+    "package:ext": "rm -rf dist/downloads astroscope-navi-extension.zip && (cd dist && zip -qr ../astroscope-navi-extension.zip .) && mkdir -p dist/downloads && cp astroscope-navi-extension.zip dist/downloads/astroscope-navi-extension.zip",
     "preview": "vite preview",
     "cf-typegen": "wrangler types",
     "dev:cf": "bun run build && wrangler dev",
-    "deploy": "bun run build && wrangler deploy"
+    "deploy": "bun run build && bun run package:ext && wrangler deploy"
   },
   "dependencies": {
     "lucide-vue-next": "^1.0.0",

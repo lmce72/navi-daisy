@@ -30,12 +30,13 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url)
 
-  // Never cache dynamic sync / suggest / health APIs
+  // Never cache dynamic sync / suggest / health APIs or downloadable extension zips
   if (
     url.pathname === '/api/sync' ||
     url.pathname === '/api/suggest' ||
     url.pathname === '/api/health' ||
-    url.pathname === '/api/sites'
+    url.pathname === '/api/sites' ||
+    url.pathname.startsWith('/downloads/')
   ) {
     return
   }

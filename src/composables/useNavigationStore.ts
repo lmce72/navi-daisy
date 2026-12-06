@@ -128,8 +128,15 @@ function safeSaveLocalStorage(key: string, val: unknown) {
   }
 }
 
+const isExtensionRuntime =
+  typeof window !== 'undefined' &&
+  (window.location.protocol === 'chrome-extension:' ||
+    window.location.protocol === 'moz-extension:')
+
 const defaultSyncEndpoint = isHttpOrigin() ? '/api/sync' : `${DEFAULT_CLOUD_ORIGIN}/api/sync`
 
+const hasSavedCloudSync =
+  typeof window !== 'undefined' && Boolean(localStorage.getItem(STORAGE_KEYS.cloudSync))
 const loadedCloudSync = loadJSON<Partial<CloudSyncConfig>>(STORAGE_KEYS.cloudSync, {})
 const cloudSync = ref<CloudSyncConfig>({
   provider: 'rest',
@@ -137,7 +144,7 @@ const cloudSync = ref<CloudSyncConfig>({
   username: '',
   password: '',
   token: '',
-  autoSync: false,
+  autoSync: isExtensionRuntime && !hasSavedCloudSync,
   lastSyncedAt: null,
   ...loadedCloudSync,
 })
@@ -1127,8 +1134,116 @@ async function syncBidirectionalInternal(silent = false): Promise<boolean> {
   }
 }
 
-if (typeof window !== 'undefined' && cloudSync.value.autoSync && cloudSync.value.endpoint.trim()) {
-  void syncBidirectionalInternal(true)
+const EXT_BOOTSTRAP_FLAG_KEY = 'navi_daisy_ext_bootstrapped_v1'
+
+interface ExtensionBootstrapPayload {
+  version: number
+  createdAt: string
+  cloudSync: Partial<CloudSyncConfig>
+  snapshot?: Partial<NavigationConfigExport>
+}
+
+function resolveAbsoluteSyncEndpoint(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return `${DEFAULT_CLOUD_ORIGIN}/api/sync`
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  if (trimmed.startsWith('/')) {
+    const base = isHttpOrigin() ? window.location.origin : DEFAULT_CLOUD_ORIGIN
+    return `${base}${trimmed}`
+  }
+  return trimmed
+}
+
+function buildExtensionBootstrapPayload(includeSnapshot = true): ExtensionBootstrapPayload {
+  return {
+    version: 1,
+    createdAt: new Date().toISOString(),
+    cloudSync: {
+      provider: cloudSync.value.provider,
+      endpoint: resolveAbsoluteSyncEndpoint(cloudSync.value.endpoint),
+      username: cloudSync.value.username,
+      password: cloudSync.value.password,
+      token: cloudSync.value.token,
+      autoSync: true,
+    },
+    ...(includeSnapshot
+      ? {
+          snapshot: {
+            version: 2,
+            exportedAt: new Date().toISOString(),
+            categories: deepClone(categories.value),
+            items: deepClone(items.value),
+            searchEngines: deepClone(searchEngines.value),
+            profiles: deepClone(profiles.value),
+            settings: deepClone(settings.value),
+          },
+        }
+      : {}),
+  }
+}
+
+async function hydrateExtensionBootstrapAndSync() {
+  if (typeof window === 'undefined') return
+  if (isExtensionRuntime && !localStorage.getItem(EXT_BOOTSTRAP_FLAG_KEY)) {
+    try {
+      const res = await fetch('./sync-bootstrap.json', { cache: 'no-store' })
+      if (res.ok) {
+        const boot = (await res.json()) as Partial<ExtensionBootstrapPayload>
+        if (boot.cloudSync) {
+          cloudSync.value = {
+            ...cloudSync.value,
+            ...boot.cloudSync,
+            endpoint: resolveAbsoluteSyncEndpoint(boot.cloudSync.endpoint || cloudSync.value.endpoint),
+            autoSync: true,
+          }
+          safeSaveLocalStorage(STORAGE_KEYS.cloudSync, cloudSync.value)
+        }
+        if (boot.snapshot && localModifiedAt === 0) {
+          isHydratingFromCloud = true
+          if (Array.isArray(boot.snapshot.categories) && boot.snapshot.categories.length > 0) {
+            categories.value = boot.snapshot.categories
+          }
+          if (Array.isArray(boot.snapshot.items)) {
+            items.value = normalizeIncomingItems(boot.snapshot.items)
+          }
+          if (Array.isArray(boot.snapshot.searchEngines) && boot.snapshot.searchEngines.length > 0) {
+            searchEngines.value = boot.snapshot.searchEngines
+          }
+          if (Array.isArray(boot.snapshot.profiles) && boot.snapshot.profiles.length > 0) {
+            profiles.value = boot.snapshot.profiles
+          }
+          if (boot.snapshot.settings) {
+            mergeIncomingSettings(boot.snapshot.settings)
+          }
+          applyTypography()
+          applyRootSizing()
+          safeSaveLocalStorage(STORAGE_KEYS.categories, categories.value)
+          safeSaveLocalStorage(STORAGE_KEYS.items, items.value)
+          safeSaveLocalStorage(STORAGE_KEYS.engines, searchEngines.value)
+          safeSaveLocalStorage(STORAGE_KEYS.profiles, profiles.value)
+          safeSaveLocalStorage(STORAGE_KEYS.settings, settings.value)
+          window.setTimeout(() => {
+            isHydratingFromCloud = false
+          }, 200)
+        }
+      }
+    } catch {
+      // No bundled sync-bootstrap.json present; continue with default cloud sync
+    }
+    try {
+      localStorage.setItem(EXT_BOOTSTRAP_FLAG_KEY, '1')
+    } catch {
+      // ignore
+    }
+  }
+
+  if (cloudSync.value.autoSync && cloudSync.value.endpoint.trim()) {
+    await syncBidirectionalInternal(true)
+  }
+}
+
+if (typeof window !== 'undefined') {
+  void hydrateExtensionBootstrapAndSync()
 }
 
 function normalizeUrl(raw: string): string {
@@ -1902,6 +2017,7 @@ export function useNavigationStore() {
     undoStack,
     showStartupModal,
     hasBrowserHistory,
+    isExtensionRuntime,
     historyRecentDomains,
     historyFrequentDomains,
     t,
@@ -1929,6 +2045,7 @@ export function useNavigationStore() {
     deleteProfile,
     exportConfig,
     importConfig,
+    buildExtensionBootstrapPayload,
     pushToCloud,
     pullFromCloud,
     syncBidirectional,
