@@ -26,6 +26,7 @@ import {
   Zap,
 } from 'lucide-vue-next'
 import { type Component, computed } from 'vue'
+import { parseIconSpec } from '../utils/iconStyle'
 
 const props = defineProps<{
   name?: string
@@ -83,8 +84,10 @@ const ICON_MAP: Record<string, Component> = {
   '🌟': Star,
 }
 
+const spec = computed(() => parseIconSpec(props.name))
+
 const resolvedUrl = computed(() => {
-  const n = props.name?.trim() || ''
+  const n = spec.value.base
   if (n.startsWith('http://') || n.startsWith('https://') || n.startsWith('data:')) {
     return n
   }
@@ -93,21 +96,42 @@ const resolvedUrl = computed(() => {
     const prefix = n.slice(0, colonIdx)
     const icon = n.slice(colonIdx + 1)
     if (prefix && icon && /^[a-z0-9_.-]+$/i.test(prefix) && /^[a-z0-9_.-]+$/i.test(icon)) {
-      return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(icon)}.svg`
+      const colorParam = spec.value.fg ? `?color=${encodeURIComponent(spec.value.fg)}` : ''
+      return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(icon)}.svg${colorParam}`
     }
   }
   return ''
 })
 
 const resolvedComponent = computed<Component>(() => {
-  const key = props.name?.trim() || 'folder'
+  const key = spec.value.base || 'folder'
   return ICON_MAP[key] || ICON_MAP[key.toLowerCase()] || Folder
 })
 </script>
 
 <template>
+  <span
+    v-if="spec.bg"
+    class="inline-flex shrink-0 items-center justify-center rounded-full p-1 shadow-xs"
+    :style="{ backgroundColor: spec.bg, color: spec.fg || undefined }"
+  >
+    <img
+      v-if="resolvedUrl"
+      :src="resolvedUrl"
+      alt=""
+      class="shrink-0 object-contain"
+      :class="sizeClass || 'h-4 w-4'"
+    />
+    <component
+      :is="resolvedComponent"
+      v-else
+      class="shrink-0"
+      :class="sizeClass || 'h-4 w-4'"
+      :style="spec.fg ? { color: spec.fg } : undefined"
+    />
+  </span>
   <img
-    v-if="resolvedUrl"
+    v-else-if="resolvedUrl"
     :src="resolvedUrl"
     alt=""
     class="shrink-0 object-contain"
@@ -118,5 +142,6 @@ const resolvedComponent = computed<Component>(() => {
     v-else
     class="shrink-0"
     :class="sizeClass || 'h-4 w-4'"
+    :style="spec.fg ? { color: spec.fg } : undefined"
   />
 </template>

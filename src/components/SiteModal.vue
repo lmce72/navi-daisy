@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Globe, Loader2, Plus, Sparkles, Tag, X } from 'lucide-vue-next'
+import { Contrast, Globe, Loader2, Plus, Sparkles, Tag, X } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
 import type { NavItem } from '../types/navigation'
+import { buildStyledIcon, contrastBwForHex, parseIconSpec } from '../utils/iconStyle'
 import IconPicker from './IconPicker.vue'
 
 const props = defineProps<{
@@ -30,6 +31,7 @@ const {
 
 const showIconPicker = ref(false)
 const iconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd')
+const iconBg = ref<string>('')
 const aiQuickInput = ref('')
 const aiParsing = ref(false)
 const tagInput = ref('')
@@ -71,30 +73,37 @@ async function handleAiQuickFill() {
   }
 }
 
-function extractColorFromUrl(url: string): string | null {
-  try {
-    const parsed = new URL(url)
-    const c = parsed.searchParams.get('color')
-    if (c && /^#[0-9a-fA-F]{6}$/.test(c)) return c
-  } catch {
-    // ignore
-  }
-  return null
-}
-
 function applyColorToIcon(hex: string) {
   iconColor.value = hex
-  if (form.icon.startsWith('https://api.iconify.design/')) {
-    try {
-      const parsed = new URL(form.icon)
-      if (!parsed.pathname.startsWith('/logos/')) {
-        parsed.searchParams.set('color', hex)
-        form.icon = parsed.toString()
-      }
-    } catch {
-      // ignore
-    }
-  }
+  const baseIcon = form.icon.trim() || previewIcon.value
+  if (!baseIcon) return
+  form.icon = buildStyledIcon(baseIcon, { bg: iconBg.value, fg: hex })
+}
+
+function applyBgToIcon(hex: string) {
+  iconBg.value = hex
+  const baseIcon = form.icon.trim() || previewIcon.value
+  if (!baseIcon) return
+  form.icon = buildStyledIcon(baseIcon, { bg: hex, fg: iconColor.value })
+}
+
+function clearIconBg() {
+  iconBg.value = ''
+  if (!form.icon.trim()) return
+  form.icon = buildStyledIcon(form.icon, { bg: '', fg: iconColor.value })
+}
+
+function autoContrastBw() {
+  const targetBg = iconBg.value || activeProfile.value.accentColor || '#1e293b'
+  const bw = contrastBwForHex(targetBg)
+  applyColorToIcon(bw)
+}
+
+function selectPickedIcon(url: string) {
+  const parsed = parseIconSpec(url)
+  const fgToUse = parsed.fg || (iconBg.value ? iconColor.value : '')
+  form.icon = buildStyledIcon(parsed.base || url, { bg: iconBg.value, fg: fgToUse })
+  if (fgToUse) iconColor.value = fgToUse
 }
 
 const form = reactive({
@@ -120,7 +129,9 @@ watch(
       form.icon = item.icon
       form.tags = [...(item.tags || [])]
       form.pinned = item.pinned
-      iconColor.value = extractColorFromUrl(item.icon) || activeProfile.value.accentColor || '#4c78dd'
+      const parsed = parseIconSpec(item.icon)
+      iconBg.value = parsed.bg
+      iconColor.value = parsed.fg || activeProfile.value.accentColor || '#4c78dd'
     } else {
       form.title = ''
       form.url = ''
@@ -129,6 +140,7 @@ watch(
       form.icon = ''
       form.tags = []
       form.pinned = false
+      iconBg.value = ''
       iconColor.value = activeProfile.value.accentColor || '#4c78dd'
     }
     showIconPicker.value = false
@@ -285,16 +297,18 @@ function remove() {
           />
         </label>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 items-center">
-          <!-- Visual Icon Preview + Circular Color Picker (no URL textbox) -->
-          <div class="flex items-center justify-between gap-2 rounded-xl border border-base-content/15 bg-base-200/45 px-3 py-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 items-start">
+          <!-- Visual Icon Preview + Background Color + Icon Color + Auto B/W -->
+          <div class="space-y-2 rounded-xl border border-base-content/15 bg-base-200/45 px-3 py-2">
             <button
               type="button"
-              class="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+              class="flex w-full items-center gap-2.5 text-left"
               @click="showIconPicker = !showIconPicker"
             >
               <span
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-base-content/10 bg-base-100 shadow-xs"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-base-content/10 shadow-xs"
+                :class="iconBg ? '' : 'bg-base-100'"
+                :style="iconBg ? { backgroundColor: iconBg } : undefined"
               >
                 <img
                   v-if="previewIcon"
@@ -310,13 +324,45 @@ function remove() {
               </span>
             </button>
 
-            <input
-              :value="iconColor"
-              type="color"
-              class="color-circle h-7 w-7 shrink-0 border-2 border-base-content/20 shadow-xs"
-              :title="t.iconPicker.iconColor"
-              @input="applyColorToIcon(($event.target as HTMLInputElement).value)"
-            />
+            <div class="flex flex-wrap items-center justify-between gap-1.5 border-t border-base-content/10 pt-2 text-[11px]">
+              <div class="flex items-center gap-1">
+                <span class="opacity-70">{{ settings.locale === 'zh' ? '背景' : 'Bg' }}</span>
+                <input
+                  :value="iconBg || activeProfile.accentColor || '#4c78dd'"
+                  type="color"
+                  class="color-circle h-5 w-5 shrink-0 border border-base-content/25"
+                  :title="settings.locale === 'zh' ? '图标背景色' : 'Icon background color'"
+                  @input="applyBgToIcon(($event.target as HTMLInputElement).value)"
+                />
+                <button
+                  v-if="iconBg"
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-circle h-5 w-5 min-h-0 opacity-65 hover:opacity-100"
+                  @click="clearIconBg"
+                >
+                  <X class="h-3 w-3" />
+                </button>
+              </div>
+              <div class="flex items-center gap-1">
+                <span class="opacity-70">{{ settings.locale === 'zh' ? '图标' : 'Icon' }}</span>
+                <input
+                  :value="iconColor"
+                  type="color"
+                  class="color-circle h-5 w-5 shrink-0 border border-base-content/25"
+                  :title="t.iconPicker.iconColor"
+                  @input="applyColorToIcon(($event.target as HTMLInputElement).value)"
+                />
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 rounded-full border border-base-content/15 px-1.5 text-[10px]"
+                  :title="settings.locale === 'zh' ? '根据背景色自动设黑/白色' : 'Auto black/white'"
+                  @click="autoContrastBw"
+                >
+                  <Contrast class="h-3 w-3" />
+                  <span>{{ settings.locale === 'zh' ? '黑白' : 'B/W' }}</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Interactive Tag Chips Input -->
@@ -383,11 +429,9 @@ function remove() {
         <IconPicker
           v-if="showIconPicker"
           :site-url="form.url"
-          :initial-query="form.title"
-          :initial-description="form.description"
           :tint-color="iconColor"
           @update:tint-color="applyColorToIcon($event)"
-          @select="form.icon = $event"
+          @select="selectPickedIcon($event)"
         />
 
         <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-base-200/60 px-3 py-2.5">

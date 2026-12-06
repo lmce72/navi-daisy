@@ -1,0 +1,134 @@
+const MULTICOLOR_PREFIXES = new Set([
+  'logos',
+  'fluent-emoji',
+  'fluent-emoji-flat',
+  'noto',
+  'twemoji',
+  'vscode-icons',
+  'skill-icons',
+  'flat-color-icons',
+  'circle-flags',
+  'flag',
+  'emojione',
+  'openmoji',
+  'streamline-emojis',
+  'devicon',
+  'cif',
+])
+
+export interface ParsedIconSpec {
+  base: string
+  bg: string
+  fg: string
+}
+
+/**
+ * Compute high-contrast black or white foreground color for a given hex background
+ * using WCAG relative luminance.
+ */
+export function contrastBwForHex(hex: string): '#ffffff' | '#111827' {
+  const clean = hex.trim().replace(/^#/, '')
+  let r = 0
+  let g = 0
+  let b = 0
+  if (clean.length === 3) {
+    r = parseInt(clean[0]! + clean[0]!, 16)
+    g = parseInt(clean[1]! + clean[1]!, 16)
+    b = parseInt(clean[2]! + clean[2]!, 16)
+  } else if (clean.length >= 6) {
+    r = parseInt(clean.slice(0, 2), 16)
+    g = parseInt(clean.slice(2, 4), 16)
+    b = parseInt(clean.slice(4, 6), 16)
+  } else {
+    return '#ffffff'
+  }
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '#ffffff'
+  const toLin = (c: number) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  const lum = 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b)
+  return lum > 0.42 ? '#111827' : '#ffffff'
+}
+
+export function isValidHex(hex: string): boolean {
+  return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(hex.trim())
+}
+
+/**
+ * Parse an icon string that may include `#bg=#xxxxxx&fg=#yyyyyy` style fragment
+ * and/or Iconify `?color=#yyyyyy` query param.
+ */
+export function parseIconSpec(raw?: string): ParsedIconSpec {
+  const trimmed = (raw || '').trim()
+  if (!trimmed) return { base: '', bg: '', fg: '' }
+
+  let base = trimmed
+  let bg = ''
+  let fg = ''
+
+  const hashIdx = trimmed.indexOf('#')
+  if (hashIdx >= 0) {
+    const frag = trimmed.slice(hashIdx + 1)
+    if (frag.includes('bg=') || frag.includes('fg=')) {
+      base = trimmed.slice(0, hashIdx)
+      const params = new URLSearchParams(frag)
+      const b = params.get('bg') || ''
+      const f = params.get('fg') || ''
+      if (isValidHex(b)) bg = b
+      if (isValidHex(f)) fg = f
+    }
+  }
+
+  // Also inspect Iconify URL ?color= param if fg isn't explicitly set
+  if (!fg && /^https?:\/\/api\.(?:iconify\.design|simplesvg\.com|unisvg\.com)\//i.test(base)) {
+    try {
+      const parsed = new URL(base)
+      const c = parsed.searchParams.get('color') || ''
+      if (isValidHex(c)) fg = c
+    } catch {
+      // ignore
+    }
+  }
+
+  return { base, bg, fg }
+}
+
+/**
+ * Rebuild an icon string with optional background color (`bg`) and foreground color (`fg`).
+ * - For Iconify URLs, updates `?color=` directly so the SVG renders in `fg`.
+ * - Encodes `bg` (and `fg` for non-URL Lucide icons) in URL fragment `#bg=...&fg=...`,
+ *   which is ignored by HTTP servers and 100% backward-compatible with `<img :src>`.
+ */
+export function buildStyledIcon(
+  rawIcon: string,
+  opts: { bg?: string; fg?: string },
+): string {
+  const parsed = parseIconSpec(rawIcon)
+  let base = parsed.base
+  const bg = opts.bg !== undefined ? (isValidHex(opts.bg) ? opts.bg.trim() : '') : parsed.bg
+  const fg = opts.fg !== undefined ? (isValidHex(opts.fg) ? opts.fg.trim() : '') : parsed.fg
+
+  const isIconifyUrl = /^https?:\/\/api\.(?:iconify\.design|simplesvg\.com|unisvg\.com)\//i.test(base)
+  if (isIconifyUrl) {
+    try {
+      const u = new URL(base)
+      const prefix = decodeURIComponent(u.pathname.split('/')[1] || '')
+      if (fg && !MULTICOLOR_PREFIXES.has(prefix)) {
+        u.searchParams.set('color', fg)
+      } else if (!fg) {
+        u.searchParams.delete('color')
+      }
+      base = u.toString()
+    } catch {
+      // ignore
+    }
+  }
+
+  const frag = new URLSearchParams()
+  if (bg) frag.set('bg', bg)
+  if (fg && !isIconifyUrl) frag.set('fg', fg)
+
+  const fragStr = frag.toString()
+  return fragStr ? `${base}#${fragStr}` : base
+}

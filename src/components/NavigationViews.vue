@@ -22,7 +22,13 @@ import {
 import { reactive, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavCategory, NavItem, SortMode } from '../types/navigation'
+import { parseIconSpec } from '../utils/iconStyle'
 import AppIcon from './AppIcon.vue'
+
+function iconBgStyle(icon?: string): Record<string, string> | undefined {
+  const bg = parseIconSpec(icon).bg
+  return bg ? { backgroundColor: bg } : undefined
+}
 
 const emit = defineEmits<{
   (e: 'add-site', categoryId: string): void
@@ -568,6 +574,7 @@ function hostOf(url: string): string {
                     <button
                       type="button"
                       class="site-icon-box-tile flex shrink-0 items-center justify-center rounded-xl bg-base-100 shadow-xs border border-base-content/10"
+                      :style="iconBgStyle(item.icon)"
                       @click.stop="handleItemPrimaryClick(item)"
                     >
                       <img
@@ -658,6 +665,7 @@ function hostOf(url: string): string {
                   >
                     <div
                       class="site-icon-box-grid flex items-center justify-center rounded-2xl border border-base-content/10 bg-base-100 shadow-sm transition-transform group-hover:scale-105"
+                      :style="iconBgStyle(item.icon)"
                     >
                       <img
                         v-if="item.icon"
