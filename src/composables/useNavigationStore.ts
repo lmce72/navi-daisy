@@ -1063,7 +1063,7 @@ watch(
 watch(cloudSync, (val) => safeSaveLocalStorage(STORAGE_KEYS.cloudSync, val), {
   deep: true,
 })
-watch(aiConfig, (val) => localStorage.setItem(STORAGE_KEYS.aiConfig, JSON.stringify(val)), {
+watch(aiConfig, (val) => safeSaveLocalStorage(STORAGE_KEYS.aiConfig, val), {
   deep: true,
 })
 

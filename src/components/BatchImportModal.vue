@@ -264,7 +264,7 @@ function handleDownloadTemplate() {
         title: 'daisyUI',
         url: 'https://daisyui.com',
         description: 'Tailwind CSS Component Library',
-        icon: 'https://www.google.com/s2/favicons?domain=daisyui.com&sz=64',
+        icon: '/api/favicon?domain=daisyui.com',
         tags: ['ui', 'css'],
         pinned: true,
         clicks: 0,

@@ -55,6 +55,7 @@ watch(
       })
     }
   },
+  { immediate: true },
 )
 
 const renderedHtml = computed(() => renderMarkdown(draftMarkdown.value))

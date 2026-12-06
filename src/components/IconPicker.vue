@@ -137,11 +137,15 @@ const domain = computed(() => {
 
 const faviconProviders = computed(() => {
   if (!domain.value) return []
-  const d = encodeURIComponent(domain.value)
+  const d = encodeURIComponent(domain.value.toLowerCase())
+  const workerBase =
+    typeof window !== 'undefined' && window.location.protocol.startsWith('http')
+      ? ''
+      : 'https://navi-daisy.rss-cf-proxy.workers.dev'
   return [
     {
-      name: 'Google',
-      url: `https://www.google.com/s2/favicons?domain=${d}&sz=64`,
+      name: settings.value.locale === 'zh' ? 'Worker 永久缓存' : 'Worker Cache',
+      url: `${workerBase}/api/favicon?domain=${d}`,
     },
     {
       name: 'DuckDuckGo',

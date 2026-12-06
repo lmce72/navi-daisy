@@ -425,5 +425,5 @@ const topRowCols = computed(() => {
     </div>
   </section>
 
-  <BoardEditorModal :open="boardEditorOpen" @close="boardEditorOpen = false" />
+  <BoardEditorModal v-if="boardEditorOpen" :open="boardEditorOpen" @close="boardEditorOpen = false" />
 </template>

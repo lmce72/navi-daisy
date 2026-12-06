@@ -20,6 +20,7 @@ import { reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { BORDER_ACCENT_PRESETS, CJK_FONT_PRESETS, LATIN_FONT_PRESETS } from '../data/defaults'
 import type { BgMeshPreset, BgType, ColorMode, SurfaceStyle } from '../types/navigation'
+import { buildStyledIcon } from '../utils/iconStyle'
 import { extractWallpaperPalette } from '../utils/wallpaperColor'
 import AppIcon from './AppIcon.vue'
 import IconPicker from './IconPicker.vue'
@@ -129,17 +130,7 @@ const profileIconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd
 
 function applyProfileIconColor(hex: string) {
   profileIconColor.value = hex
-  if (activeProfile.value.icon.startsWith('https://api.iconify.design/')) {
-    try {
-      const parsed = new URL(activeProfile.value.icon)
-      if (!parsed.pathname.startsWith('/logos/')) {
-        parsed.searchParams.set('color', hex)
-        updateActiveProfile({ icon: parsed.toString() })
-      }
-    } catch {
-      // ignore
-    }
-  }
+  updateActiveProfile({ icon: buildStyledIcon(activeProfile.value.icon || 'sparkles', { fg: hex }) })
 }
 
 const colorModes: Array<{ id: ColorMode; icon: typeof Monitor }> = [
