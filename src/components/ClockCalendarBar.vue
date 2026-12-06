@@ -10,12 +10,16 @@ import {
   Download,
   History,
   KeyRound,
+  PenLine,
   Puzzle,
   Settings,
 } from 'lucide-vue-next'
 import { type Component, computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { BrowserShortcutId } from '../types/navigation'
+import { renderMarkdown, toggleMarkdownTask } from '../utils/markdown'
+import AppIcon from './AppIcon.vue'
+import BoardEditorModal from './BoardEditorModal.vue'
 
 const { settings, surfaceClass, t, pushToast } = useNavigationStore()
 
@@ -203,16 +207,46 @@ async function openBrowserShortcut(url: string) {
   }
 }
 
-const topRowCols = computed(() =>
-  settings.value.showClockCalendar && settings.value.showBrowserShortcuts
-    ? 'grid-cols-1 lg:grid-cols-2'
-    : 'grid-cols-1',
-)
+const boardEditorOpen = ref(false)
+const boardRenderedHtml = computed(() => renderMarkdown(settings.value.boardMarkdown || ''))
+
+function onBoardCardClick(e: MouseEvent) {
+  const target = e.target as HTMLElement | null
+  if (!target) {
+    boardEditorOpen.value = true
+    return
+  }
+  // Allow clicking links directly without opening editor
+  if (target.closest('a')) return
+  // Allow toggling task checkboxes directly on the board card
+  const checkbox = target.closest('input[data-md-task]') as HTMLInputElement | null
+  if (checkbox) {
+    const idx = Number(checkbox.dataset.mdTask)
+    if (!Number.isNaN(idx)) {
+      settings.value.boardMarkdown = toggleMarkdownTask(settings.value.boardMarkdown || '', idx)
+    }
+    return
+  }
+  if (target.closest('label') && target.closest('label')?.querySelector('input[data-md-task]')) {
+    return
+  }
+  boardEditorOpen.value = true
+}
+
+const topRowCols = computed(() => {
+  const count =
+    (settings.value.showClockCalendar ? 1 : 0) +
+    (settings.value.showBoardCard ? 1 : 0) +
+    (settings.value.showBrowserShortcuts ? 1 : 0)
+  if (count >= 3) return 'grid-cols-1 lg:grid-cols-3'
+  if (count === 2) return 'grid-cols-1 lg:grid-cols-2'
+  return 'grid-cols-1'
+})
 </script>
 
 <template>
   <section
-    v-if="settings.showClockCalendar || settings.showBrowserShortcuts"
+    v-if="settings.showClockCalendar || settings.showBoardCard || settings.showBrowserShortcuts"
     class="grid gap-4"
     :class="topRowCols"
   >
@@ -307,7 +341,47 @@ const topRowCols = computed(() =>
       </div>
     </div>
 
-    <!-- Card 2 (Right): Browser Quick Shortcuts -->
+    <!-- Card 2 (Middle): Markdown Board Card -->
+    <div
+      v-if="settings.showBoardCard"
+      class="card group cursor-pointer border border-base-content/10 shadow-sm transition-colors hover:border-primary/40"
+      :class="surfaceClass"
+      @click="onBoardCardClick"
+    >
+      <div class="card-body p-4">
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+            <AppIcon
+              :name="settings.boardIcon || 'lucide:layout-dashboard'"
+              size-class="h-3.5 w-3.5 text-primary shrink-0"
+            />
+            <span class="truncate">{{ settings.boardTitle || t.sections.boardCard }}</span>
+          </h2>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle opacity-65 transition-opacity group-hover:opacity-100"
+            :title="t.sections.boardEdit"
+            @click.stop="boardEditorOpen = true"
+          >
+            <PenLine class="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div
+          v-if="boardRenderedHtml"
+          class="md-board max-h-32 overflow-y-auto pr-1"
+          v-html="boardRenderedHtml"
+        />
+        <div
+          v-else
+          class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-content/15 px-3 py-2 text-center text-xs opacity-60 transition-colors group-hover:border-primary/40 group-hover:opacity-85"
+        >
+          {{ t.sections.boardPlaceholder }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3 (Right): Browser Quick Shortcuts -->
     <div
       v-if="settings.showBrowserShortcuts"
       class="card border border-base-content/10 shadow-sm"
@@ -350,4 +424,6 @@ const topRowCols = computed(() =>
       </div>
     </div>
   </section>
+
+  <BoardEditorModal :open="boardEditorOpen" @close="boardEditorOpen = false" />
 </template>

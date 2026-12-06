@@ -109,6 +109,10 @@ export interface AppSettings {
   recentLimit: number
   quickCardPageSize: number
   showClockCalendar: boolean
+  showBoardCard: boolean
+  boardTitle: string
+  boardIcon: string
+  boardMarkdown: string
   showBrowserShortcuts: boolean
   browserScheme: BrowserScheme
   browserShortcuts: Record<BrowserShortcutId, boolean>

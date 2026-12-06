@@ -190,6 +190,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   recentLimit: 0,
   quickCardPageSize: 6,
   showClockCalendar: true,
+  showBoardCard: true,
+  boardTitle: '',
+  boardIcon: 'lucide:layout-dashboard',
+  boardMarkdown: '',
   showBrowserShortcuts: true,
   browserScheme: 'auto',
   browserShortcuts: {

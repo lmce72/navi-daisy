@@ -748,6 +748,10 @@ function handleWallpaperUpload(e: Event) {
               <input v-model="settings.showClockCalendar" type="checkbox" class="toggle toggle-primary toggle-xs" />
             </label>
             <label class="flex cursor-pointer items-center justify-between text-sm">
+              <span>{{ t.sections.boardCard }}</span>
+              <input v-model="settings.showBoardCard" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between text-sm">
               <span>{{ t.sections.browserShortcuts }}</span>
               <input v-model="settings.showBrowserShortcuts" type="checkbox" class="toggle toggle-primary toggle-xs" />
             </label>
