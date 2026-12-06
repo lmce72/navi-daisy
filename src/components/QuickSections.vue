@@ -133,12 +133,12 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <div v-if="pagedPinned.length > 0" class="flex flex-wrap gap-1.5">
+        <div v-if="pagedPinned.length > 0" class="grid grid-cols-2 gap-1.5">
           <button
             v-for="item in pagedPinned"
             :key="item.id"
             type="button"
-            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-primary/40 hover:bg-primary/10"
+            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-primary/40 hover:bg-primary/10"
             @click="openItem(item)"
           >
             <span
@@ -152,11 +152,11 @@ function openUrl(url: string) {
               v-else-if="item.icon"
               :src="item.icon"
               alt=""
-              class="h-4 w-4 rounded object-contain"
+              class="h-4 w-4 shrink-0 rounded object-contain"
               loading="lazy"
             />
-            <Globe v-else class="h-3.5 w-3.5 opacity-60" />
-            <span class="max-w-28 truncate text-xs font-medium">{{ item.title }}</span>
+            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
+            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
           </button>
         </div>
         <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
@@ -206,33 +206,33 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <div v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0" class="flex flex-wrap gap-1.5">
+        <div v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0" class="grid grid-cols-2 gap-1.5">
           <button
             v-for="entry in pagedHistoryFrequent"
             :key="entry.domain"
             type="button"
-            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-accent/40 hover:bg-accent/10"
+            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-accent/40 hover:bg-accent/10"
             @click="openUrl(entry.url)"
           >
             <img
               v-if="entry.icon"
               :src="entry.icon"
               alt=""
-              class="h-4 w-4 rounded object-contain"
+              class="h-4 w-4 shrink-0 rounded object-contain"
               loading="lazy"
             />
-            <Globe v-else class="h-3.5 w-3.5 opacity-60" />
-            <span class="max-w-28 truncate text-xs font-medium">{{ entry.domain }}</span>
-            <span class="badge badge-accent badge-soft badge-xs">{{ entry.visits }}</span>
+            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
+            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
+            <span class="badge badge-accent badge-soft badge-xs shrink-0">{{ entry.visits }}</span>
           </button>
         </div>
 
-        <div v-else-if="pagedFrequentItems.length > 0" class="flex flex-wrap gap-1.5">
+        <div v-else-if="pagedFrequentItems.length > 0" class="grid grid-cols-2 gap-1.5">
           <button
             v-for="item in pagedFrequentItems"
             :key="item.id"
             type="button"
-            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-accent/40 hover:bg-accent/10"
+            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-accent/40 hover:bg-accent/10"
             @click="openItem(item)"
           >
             <span
@@ -246,12 +246,12 @@ function openUrl(url: string) {
               v-else-if="item.icon"
               :src="item.icon"
               alt=""
-              class="h-4 w-4 rounded object-contain"
+              class="h-4 w-4 shrink-0 rounded object-contain"
               loading="lazy"
             />
-            <Globe v-else class="h-3.5 w-3.5 opacity-60" />
-            <span class="max-w-24 truncate text-xs font-medium">{{ item.title }}</span>
-            <span class="badge badge-accent badge-soft badge-xs">{{ item.clicks }}</span>
+            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
+            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
+            <span class="badge badge-accent badge-soft badge-xs shrink-0">{{ item.clicks }}</span>
           </button>
         </div>
 
@@ -302,32 +302,32 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <div v-if="hasBrowserHistory && pagedHistoryRecent.length > 0" class="flex flex-wrap gap-1.5">
+        <div v-if="hasBrowserHistory && pagedHistoryRecent.length > 0" class="grid grid-cols-2 gap-1.5">
           <button
             v-for="entry in pagedHistoryRecent"
             :key="entry.domain"
             type="button"
-            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-secondary/40 hover:bg-secondary/10"
+            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-secondary/40 hover:bg-secondary/10"
             @click="openUrl(entry.url)"
           >
             <img
               v-if="entry.icon"
               :src="entry.icon"
               alt=""
-              class="h-4 w-4 rounded object-contain"
+              class="h-4 w-4 shrink-0 rounded object-contain"
               loading="lazy"
             />
-            <Globe v-else class="h-3.5 w-3.5 opacity-60" />
-            <span class="max-w-32 truncate text-xs font-medium">{{ entry.domain }}</span>
+            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
+            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
           </button>
         </div>
 
-        <div v-else-if="pagedRecentItems.length > 0" class="flex flex-wrap gap-1.5">
+        <div v-else-if="pagedRecentItems.length > 0" class="grid grid-cols-2 gap-1.5">
           <button
             v-for="item in pagedRecentItems"
             :key="item.id"
             type="button"
-            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-secondary/40 hover:bg-secondary/10"
+            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-secondary/40 hover:bg-secondary/10"
             @click="openItem(item)"
           >
             <span
@@ -341,11 +341,11 @@ function openUrl(url: string) {
               v-else-if="item.icon"
               :src="item.icon"
               alt=""
-              class="h-4 w-4 rounded object-contain"
+              class="h-4 w-4 shrink-0 rounded object-contain"
               loading="lazy"
             />
-            <Globe v-else class="h-3.5 w-3.5 opacity-60" />
-            <span class="max-w-28 truncate text-xs font-medium">{{ item.title }}</span>
+            <Globe v-else class="h-3.5 w-3.5 shrink-0 opacity-60" />
+            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
           </button>
         </div>
 

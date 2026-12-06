@@ -3,6 +3,11 @@
   "name": "AstroScope Navi",
   "version": "2.0.0",
   "description": "Replace your browser New Tab with AstroScope Navi personal navigation homepage.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": ["history"],
   "chrome_url_overrides": {
     "newtab": "index.html"

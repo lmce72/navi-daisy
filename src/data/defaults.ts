@@ -188,7 +188,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showFrequent: true,
   frequentLimit: 0,
   recentLimit: 0,
-  quickCardPageSize: 6,
+  quickCardPageSize: 8,
   showClockCalendar: true,
   showBoardCard: true,
   boardTitle: '',
