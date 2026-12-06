@@ -474,15 +474,26 @@ async function handleCloudPull() {
           </select>
         </label>
 
-        <label class="floating-label mui-field block">
-          <span>{{ t.sync.endpoint }}</span>
-          <input
-            v-model="cloudSync.endpoint"
-            type="url"
-            class="input input-bordered w-full"
-            placeholder="https://your-server.example.com/dav/navi-daisy.json"
-          />
-        </label>
+        <div class="space-y-1.5">
+          <label class="floating-label mui-field block">
+            <span>{{ t.sync.endpoint }}</span>
+            <input
+              v-model="cloudSync.endpoint"
+              type="text"
+              class="input input-bordered w-full"
+              placeholder="/api/sync"
+            />
+          </label>
+          <div class="flex justify-end">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs text-primary"
+              @click="cloudSync.provider = 'rest'; cloudSync.endpoint = '/api/sync'"
+            >
+              {{ t.sync.useCfDefault }}
+            </button>
+          </div>
+        </div>
 
         <label v-if="cloudSync.provider === 'rest'" class="floating-label mui-field block">
           <span>{{ t.sync.token }}</span>
@@ -490,7 +501,7 @@ async function handleCloudPull() {
             v-model="cloudSync.token"
             type="password"
             class="input input-bordered w-full"
-            placeholder="eyJhbGciOi..."
+            placeholder="SYNC_SECRET"
           />
         </label>
 
@@ -504,6 +515,15 @@ async function handleCloudPull() {
             <input v-model="cloudSync.password" type="password" class="input input-bordered w-full" />
           </label>
         </div>
+
+        <label class="flex cursor-pointer items-center justify-between rounded-xl bg-base-200/60 px-3.5 py-2.5 text-xs">
+          <span>{{ t.sync.autoSync }}</span>
+          <input
+            v-model="cloudSync.autoSync"
+            type="checkbox"
+            class="toggle toggle-primary toggle-sm"
+          />
+        </label>
 
         <div class="flex items-center justify-between rounded-xl bg-base-200/60 px-3.5 py-2 text-xs">
           <span class="opacity-70">{{ t.sync.lastSync }}:</span>

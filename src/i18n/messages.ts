@@ -164,6 +164,8 @@ const zh = {
     pull: '从云端拉取',
     lastSync: '上次同步',
     never: '尚未同步',
+    autoSync: '开启自动云同步（打开自动拉取，修改后自动保存）',
+    useCfDefault: '填入 Cloudflare 同域 /api/sync',
     uploadFile: '或上传 .md / .csv / 浏览器书签 .html 文件',
     jsHint:
       '编写返回数组 [{ title, url, description?, icon? }] 的 JavaScript 函数体，可用于自定义解析或动态生成导航项。',
@@ -362,6 +364,8 @@ const en: typeof zh = {
     pull: 'Pull from Cloud',
     lastSync: 'Last Synced',
     never: 'Never',
+    autoSync: 'Enable Auto Cloud Sync (pull on load, debounced push on edit)',
+    useCfDefault: 'Use Cloudflare /api/sync',
     uploadFile: 'Or upload .md / .csv / browser bookmarks .html',
     jsHint:
       'Write a JS function body returning [{ title, url, description?, icon? }] to parse or generate navigation items.',

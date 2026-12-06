@@ -98,5 +98,6 @@ export interface CloudSyncConfig {
   username: string
   password: string
   token: string
+  autoSync: boolean
   lastSyncedAt: string | null
 }

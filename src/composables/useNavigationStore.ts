@@ -50,16 +50,22 @@ const settings = ref<AppSettings>({
   ...DEFAULT_SETTINGS,
   ...loadJSON<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
 })
-const cloudSync = ref<CloudSyncConfig>(
-  loadJSON<CloudSyncConfig>(STORAGE_KEYS.cloudSync, {
-    provider: 'rest',
-    endpoint: '',
-    username: '',
-    password: '',
-    token: '',
-    lastSyncedAt: null,
-  }),
-)
+const defaultSyncEndpoint =
+  typeof window !== 'undefined' && window.location.protocol.startsWith('http') ? '/api/sync' : ''
+
+const cloudSync = ref<CloudSyncConfig>({
+  provider: 'rest',
+  endpoint: defaultSyncEndpoint,
+  username: '',
+  password: '',
+  token: '',
+  autoSync: false,
+  lastSyncedAt: null,
+  ...loadJSON<Partial<CloudSyncConfig>>(STORAGE_KEYS.cloudSync, {}),
+})
+
+let isHydratingFromCloud = false
+let autoSyncTimer: number | null = null
 
 const searchQuery = ref('')
 const toasts = ref<ToastNotice[]>([])
@@ -91,20 +97,139 @@ watch(
   { immediate: true },
 )
 
-// Persist automatically
-watch(categories, (val) => localStorage.setItem(STORAGE_KEYS.categories, JSON.stringify(val)), {
-  deep: true,
-})
-watch(items, (val) => localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(val)), { deep: true })
-watch(searchEngines, (val) => localStorage.setItem(STORAGE_KEYS.engines, JSON.stringify(val)), {
-  deep: true,
-})
-watch(settings, (val) => localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(val)), {
-  deep: true,
-})
+function scheduleAutoPush() {
+  if (!cloudSync.value.autoSync || !cloudSync.value.endpoint.trim() || isHydratingFromCloud) {
+    return
+  }
+  if (autoSyncTimer !== null) {
+    window.clearTimeout(autoSyncTimer)
+  }
+  autoSyncTimer = window.setTimeout(() => {
+    void pushToCloudInternal(true)
+  }, 1500)
+}
+
+function buildSyncHeaders(): HeadersInit {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (cloudSync.value.provider === 'webdav' && cloudSync.value.username) {
+    const creds = btoa(
+      unescape(encodeURIComponent(`${cloudSync.value.username}:${cloudSync.value.password}`)),
+    )
+    headers.Authorization = `Basic ${creds}`
+  } else if (cloudSync.value.provider === 'rest' && cloudSync.value.token.trim()) {
+    headers.Authorization = `Bearer ${cloudSync.value.token.trim()}`
+  }
+  return headers
+}
+
+async function pushToCloudInternal(silent = false): Promise<boolean> {
+  const url = cloudSync.value.endpoint.trim()
+  if (!url) return false
+  try {
+    const payload: NavigationConfigExport = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      categories: categories.value,
+      items: items.value,
+      searchEngines: searchEngines.value,
+      settings: settings.value,
+    }
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: buildSyncHeaders(),
+      body: JSON.stringify(payload, null, 2),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    cloudSync.value.lastSyncedAt = new Date().toISOString()
+    if (!silent) pushToast(t.value.toast.syncPushed, 'success')
+    return true
+  } catch {
+    if (!silent) pushToast(t.value.toast.syncFailed, 'error')
+    return false
+  }
+}
+
+async function pullFromCloudInternal(silent = false): Promise<boolean> {
+  const url = cloudSync.value.endpoint.trim()
+  if (!url) return false
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: buildSyncHeaders(),
+    })
+    if (res.status === 404 && silent) return false
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = (await res.json()) as NavigationConfigExport
+    isHydratingFromCloud = true
+    if (!silent) pushUndoSnapshot('pull-cloud')
+    if (Array.isArray(data.categories) && data.categories.length > 0) {
+      categories.value = data.categories
+    }
+    if (Array.isArray(data.items)) {
+      items.value = data.items
+    }
+    if (Array.isArray(data.searchEngines) && data.searchEngines.length > 0) {
+      searchEngines.value = data.searchEngines
+    }
+    if (data.settings) {
+      settings.value = { ...settings.value, ...data.settings }
+    }
+    cloudSync.value.lastSyncedAt = new Date().toISOString()
+    window.setTimeout(() => {
+      isHydratingFromCloud = false
+    }, 200)
+    if (!silent) pushToast(t.value.toast.syncPulled, 'success', true)
+    return true
+  } catch {
+    isHydratingFromCloud = false
+    if (!silent) pushToast(t.value.toast.syncFailed, 'error')
+    return false
+  }
+}
+
+// Persist automatically + trigger debounced cloud auto-sync
+watch(
+  categories,
+  (val) => {
+    localStorage.setItem(STORAGE_KEYS.categories, JSON.stringify(val))
+    scheduleAutoPush()
+  },
+  { deep: true },
+)
+watch(
+  items,
+  (val) => {
+    localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(val))
+    scheduleAutoPush()
+  },
+  { deep: true },
+)
+watch(
+  searchEngines,
+  (val) => {
+    localStorage.setItem(STORAGE_KEYS.engines, JSON.stringify(val))
+    scheduleAutoPush()
+  },
+  { deep: true },
+)
+watch(
+  settings,
+  (val) => {
+    localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(val))
+    scheduleAutoPush()
+  },
+  { deep: true },
+)
 watch(cloudSync, (val) => localStorage.setItem(STORAGE_KEYS.cloudSync, JSON.stringify(val)), {
   deep: true,
 })
+
+// Auto-pull on startup when autoSync is enabled
+if (typeof window !== 'undefined' && cloudSync.value.autoSync && cloudSync.value.endpoint.trim()) {
+  void pullFromCloudInternal(true)
+}
 
 const t = computed(() => MESSAGES[settings.value.locale])
 
@@ -407,58 +532,12 @@ export function useNavigationStore() {
     pushToast(`${t.value.toast.batchAdded} (${parsed.length})`, 'success', true)
   }
 
-  function buildSyncHeaders(): HeadersInit {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    }
-    if (cloudSync.value.provider === 'webdav' && cloudSync.value.username) {
-      const creds = btoa(
-        unescape(encodeURIComponent(`${cloudSync.value.username}:${cloudSync.value.password}`)),
-      )
-      headers.Authorization = `Basic ${creds}`
-    } else if (cloudSync.value.provider === 'rest' && cloudSync.value.token.trim()) {
-      headers.Authorization = `Bearer ${cloudSync.value.token.trim()}`
-    }
-    return headers
-  }
-
   async function pushToCloud(): Promise<boolean> {
-    const url = cloudSync.value.endpoint.trim()
-    if (!url) return false
-    try {
-      const res = await fetch(url, {
-        method: 'PUT',
-        headers: buildSyncHeaders(),
-        body: JSON.stringify(exportConfig(), null, 2),
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      cloudSync.value.lastSyncedAt = new Date().toISOString()
-      pushToast(t.value.toast.syncPushed, 'success')
-      return true
-    } catch {
-      pushToast(t.value.toast.syncFailed, 'error')
-      return false
-    }
+    return pushToCloudInternal(false)
   }
 
   async function pullFromCloud(): Promise<boolean> {
-    const url = cloudSync.value.endpoint.trim()
-    if (!url) return false
-    try {
-      const res = await fetch(url, {
-        method: 'GET',
-        headers: buildSyncHeaders(),
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = (await res.json()) as NavigationConfigExport
-      importConfig(data)
-      cloudSync.value.lastSyncedAt = new Date().toISOString()
-      pushToast(t.value.toast.syncPulled, 'success', true)
-      return true
-    } catch {
-      pushToast(t.value.toast.syncFailed, 'error')
-      return false
-    }
+    return pullFromCloudInternal(false)
   }
 
   function exportConfig(): NavigationConfigExport {
