@@ -67,11 +67,13 @@
     scroll-behavior: smooth;
     background-color: var(--color-base-100);
     color: var(--color-base-content);
+    font-family: var(--font-latin, 'Inter'), var(--font-cjk, 'PingFang SC'), system-ui, -apple-system, sans-serif;
   }
 
   body {
     background-color: transparent;
     color: var(--color-base-content);
+    font-family: inherit;
   }
 
   /* Left-aligned table headers */

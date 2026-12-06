@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Image,
+  Loader2,
   Monitor,
   Moon,
   Palette,
@@ -9,15 +10,16 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Type,
   Upload,
   X,
 } from 'lucide-vue-next'
-import { reactive } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
-import { BORDER_ACCENT_PRESETS } from '../data/defaults'
+import { BORDER_ACCENT_PRESETS, CJK_FONT_PRESETS, LATIN_FONT_PRESETS } from '../data/defaults'
 import type { BgMeshPreset, BgType, ColorMode, SurfaceStyle } from '../types/navigation'
 
-defineProps<{
+const props = defineProps<{
   open: boolean
 }>()
 
@@ -31,17 +33,59 @@ const {
   profiles,
   activeProfile,
   searchEngines,
+  cloudFonts,
   aiConfig,
   t,
   selectProfile,
   updateActiveProfile,
   createCustomProfile,
   deleteProfile,
+  fetchCloudFonts,
+  uploadCloudFont,
+  applyCloudFont,
+  deleteCloudFont,
   toggleSearchEngine,
   addSearchEngine,
   removeSearchEngine,
   resetToDefaults,
 } = useNavigationStore()
+
+const uploadingFont = ref<'latin' | 'cjk' | null>(null)
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) {
+      void fetchCloudFonts()
+    }
+  },
+  { immediate: true },
+)
+
+async function handleFontUpload(e: Event, target: 'latin' | 'cjk') {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  uploadingFont.value = target
+  await uploadCloudFont(file, target)
+  uploadingFont.value = null
+  input.value = ''
+}
+
+function selectLatinPreset(family: string) {
+  settings.value.fonts.latinFamily = family
+  settings.value.fonts.latinUrl = ''
+}
+
+function selectCjkPreset(family: string) {
+  settings.value.fonts.cjkFamily = family
+  settings.value.fonts.cjkUrl = ''
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${Math.round(bytes / 1024)} KB`
+}
 
 const colorModes: Array<{ id: ColorMode; icon: typeof Monitor }> = [
   { id: 'system', icon: Monitor },
@@ -441,7 +485,137 @@ function handleWallpaperUpload(e: Event) {
           </div>
         </div>
 
-        <!-- 5. Homepage Sections Toggles -->
+        <!-- 5. Typography: Separate Latin & CJK Fonts + Cloud Font Upload -->
+        <div class="space-y-2.5">
+          <h3 class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-65">
+            <Type class="h-3.5 w-3.5" />
+            {{ t.drawer.fontsTitle }}
+          </h3>
+
+          <div class="space-y-3 rounded-xl bg-base-200/50 p-3 text-xs">
+            <!-- Latin Font -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-medium opacity-80">{{ t.drawer.latinFont }}</span>
+                <label class="btn btn-primary btn-soft btn-xs gap-1">
+                  <Loader2 v-if="uploadingFont === 'latin'" class="h-3 w-3 animate-spin" />
+                  <Upload v-else class="h-3 w-3" />
+                  <span>{{ uploadingFont === 'latin' ? t.drawer.uploadingFont : t.drawer.uploadLatin }}</span>
+                  <input
+                    type="file"
+                    accept=".woff2,.woff,.ttf,.otf"
+                    class="hidden"
+                    :disabled="uploadingFont !== null"
+                    @change="handleFontUpload($event, 'latin')"
+                  />
+                </label>
+              </div>
+              <select
+                :value="settings.fonts.latinUrl ? '__cloud__' : settings.fonts.latinFamily"
+                class="select select-bordered select-xs w-full"
+                @change="selectLatinPreset(($event.target as HTMLSelectElement).value)"
+              >
+                <option v-if="settings.fonts.latinUrl" value="__cloud__">
+                  ☁️ {{ settings.fonts.latinFamily || 'Cloud Latin Font' }}
+                </option>
+                <option v-for="p in LATIN_FONT_PRESETS" :key="p.id" :value="p.id">
+                  {{ p.label }}
+                </option>
+              </select>
+              <input
+                :value="settings.fonts.latinFamily"
+                type="text"
+                class="input input-bordered input-xs w-full"
+                :placeholder="t.drawer.customFontFamily"
+                @input="
+                  settings.fonts.latinFamily = ($event.target as HTMLInputElement).value;
+                  settings.fonts.latinUrl = ''
+                "
+              />
+            </div>
+
+            <div class="divider my-0.5" />
+
+            <!-- CJK Font -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-medium opacity-80">{{ t.drawer.cjkFont }}</span>
+                <label class="btn btn-secondary btn-soft btn-xs gap-1">
+                  <Loader2 v-if="uploadingFont === 'cjk'" class="h-3 w-3 animate-spin" />
+                  <Upload v-else class="h-3 w-3" />
+                  <span>{{ uploadingFont === 'cjk' ? t.drawer.uploadingFont : t.drawer.uploadCjk }}</span>
+                  <input
+                    type="file"
+                    accept=".woff2,.woff,.ttf,.otf"
+                    class="hidden"
+                    :disabled="uploadingFont !== null"
+                    @change="handleFontUpload($event, 'cjk')"
+                  />
+                </label>
+              </div>
+              <select
+                :value="settings.fonts.cjkUrl ? '__cloud__' : settings.fonts.cjkFamily"
+                class="select select-bordered select-xs w-full"
+                @change="selectCjkPreset(($event.target as HTMLSelectElement).value)"
+              >
+                <option v-if="settings.fonts.cjkUrl" value="__cloud__">
+                  ☁️ {{ settings.fonts.cjkFamily || 'Cloud CJK Font' }}
+                </option>
+                <option v-for="p in CJK_FONT_PRESETS" :key="p.id" :value="p.id">
+                  {{ p.label }}
+                </option>
+              </select>
+              <input
+                :value="settings.fonts.cjkFamily"
+                type="text"
+                class="input input-bordered input-xs w-full"
+                :placeholder="t.drawer.customFontFamily"
+                @input="
+                  settings.fonts.cjkFamily = ($event.target as HTMLInputElement).value;
+                  settings.fonts.cjkUrl = ''
+                "
+              />
+            </div>
+
+            <!-- Uploaded Cloud Fonts List -->
+            <div v-if="cloudFonts.length > 0" class="space-y-1.5 border-t border-base-content/10 pt-2">
+              <div class="text-[11px] font-semibold opacity-65">{{ t.drawer.cloudFonts }}</div>
+              <div
+                v-for="f in cloudFonts"
+                :key="f.id"
+                class="flex items-center justify-between gap-1.5 rounded-lg bg-base-100/75 px-2 py-1.5"
+              >
+                <div class="min-w-0 flex-1">
+                  <div class="truncate font-medium">{{ f.name }}</div>
+                  <div class="text-[10px] opacity-60">{{ formatBytes(f.size) }}</div>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs px-1.5 text-[10px]"
+                  @click="applyCloudFont(f, 'latin')"
+                >
+                  {{ t.drawer.applyLatin }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs px-1.5 text-[10px]"
+                  @click="applyCloudFont(f, 'cjk')"
+                >
+                  {{ t.drawer.applyCjk }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-square text-error"
+                  @click="deleteCloudFont(f.id)"
+                >
+                  <Trash2 class="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Homepage Sections Toggles -->
         <div class="space-y-2">
           <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
             {{ t.drawer.sections }}

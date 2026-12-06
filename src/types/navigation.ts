@@ -66,6 +66,23 @@ export interface HistoryDomainEntry {
   lastVisitedAt: number
 }
 
+export interface CloudFontMeta {
+  id: string
+  name: string
+  target: 'latin' | 'cjk'
+  mime: string
+  url: string
+  size: number
+  uploadedAt: string
+}
+
+export interface FontSettings {
+  latinFamily: string
+  latinUrl: string
+  cjkFamily: string
+  cjkUrl: string
+}
+
 export interface AppSettings {
   activeProfileId: string
   locale: Locale
@@ -79,6 +96,7 @@ export interface AppSettings {
   showAIBar: boolean
   rememberStartup: boolean
   startupMode: StartupMode
+  fonts: FontSettings
 }
 
 export interface NavigationConfigExport {

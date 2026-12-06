@@ -1,10 +1,12 @@
 import { computed, ref, watch } from 'vue'
 import {
+  CJK_FONT_PRESETS,
   DEFAULT_CATEGORIES,
   DEFAULT_ITEMS,
   DEFAULT_PROFILES,
   DEFAULT_SEARCH_ENGINES,
   DEFAULT_SETTINGS,
+  LATIN_FONT_PRESETS,
   faviconForUrl,
 } from '../data/defaults'
 import { MESSAGES } from '../i18n/messages'
@@ -12,6 +14,7 @@ import type {
   AiConfig,
   AppSettings,
   AtmosphereProfile,
+  CloudFontMeta,
   CloudSyncConfig,
   HistoryDomainEntry,
   NavCategory,
@@ -56,10 +59,17 @@ const categories = ref<NavCategory[]>(loadJSON(STORAGE_KEYS.categories, DEFAULT_
 const items = ref<NavItem[]>(loadJSON(STORAGE_KEYS.items, DEFAULT_ITEMS))
 const searchEngines = ref<SearchEngine[]>(loadJSON(STORAGE_KEYS.engines, DEFAULT_SEARCH_ENGINES))
 const profiles = ref<AtmosphereProfile[]>(loadJSON(STORAGE_KEYS.profiles, DEFAULT_PROFILES))
+const loadedSettings = loadJSON<Partial<AppSettings>>(STORAGE_KEYS.settings, {})
 const settings = ref<AppSettings>({
   ...DEFAULT_SETTINGS,
-  ...loadJSON<Partial<AppSettings>>(STORAGE_KEYS.settings, {}),
+  ...loadedSettings,
+  fonts: {
+    ...DEFAULT_SETTINGS.fonts,
+    ...(loadedSettings.fonts || {}),
+  },
 })
+
+const cloudFonts = ref<CloudFontMeta[]>([])
 
 const defaultSyncEndpoint =
   typeof window !== 'undefined' && window.location.protocol.startsWith('http') ? '/api/sync' : ''
@@ -327,6 +337,81 @@ watch(
   },
   { immediate: true },
 )
+
+// ============================================================================
+// Latin & CJK Separate Font Engine (Presets + Cloud Uploaded Fonts)
+// ============================================================================
+function ensureWebFontLink(id: string, href: string) {
+  if (typeof document === 'undefined') return
+  const existing = document.getElementById(id) as HTMLLinkElement | null
+  if (!href) {
+    existing?.remove()
+    return
+  }
+  if (existing) {
+    if (existing.href !== href) existing.href = href
+    return
+  }
+  const link = document.createElement('link')
+  link.id = id
+  link.rel = 'stylesheet'
+  link.href = href
+  document.head.appendChild(link)
+}
+
+function applyTypography() {
+  if (typeof document === 'undefined') return
+  const fonts = settings.value.fonts ?? DEFAULT_SETTINGS.fonts
+  const root = document.documentElement
+
+  // Load Google Fonts / CDN CSS for built-in presets when no direct font binary URL is set
+  const latinPreset = LATIN_FONT_PRESETS.find((p) => p.id && p.id === fonts.latinFamily)
+  const cjkPreset = CJK_FONT_PRESETS.find((p) => p.id && p.id === fonts.cjkFamily)
+  ensureWebFontLink('astro-font-latin-css', !fonts.latinUrl && latinPreset ? latinPreset.cssUrl : '')
+  ensureWebFontLink('astro-font-cjk-css', !fonts.cjkUrl && cjkPreset ? cjkPreset.cssUrl : '')
+
+  // Inject @font-face with unicode-range separation for uploaded cloud fonts
+  let styleEl = document.getElementById('astro-custom-font-faces') as HTMLStyleElement | null
+  if (!styleEl) {
+    styleEl = document.createElement('style')
+    styleEl.id = 'astro-custom-font-faces'
+    document.head.appendChild(styleEl)
+  }
+
+  const rules: string[] = []
+  let latinStack = fonts.latinFamily.trim()
+    ? `"${fonts.latinFamily.trim()}"`
+    : 'system-ui'
+  let cjkStack = fonts.cjkFamily.trim()
+    ? `"${fonts.cjkFamily.trim()}"`
+    : '"PingFang SC", "Microsoft YaHei", sans-serif'
+
+  if (fonts.latinUrl?.trim()) {
+    rules.push(`@font-face {
+  font-family: "AstroLatinCloud";
+  src: url("${fonts.latinUrl.trim()}");
+  font-display: swap;
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F;
+}`)
+    latinStack = '"AstroLatinCloud"'
+  }
+
+  if (fonts.cjkUrl?.trim()) {
+    rules.push(`@font-face {
+  font-family: "AstroCjkCloud";
+  src: url("${fonts.cjkUrl.trim()}");
+  font-display: swap;
+  unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
+}`)
+    cjkStack = '"AstroCjkCloud"'
+  }
+
+  styleEl.textContent = rules.join('\n')
+  root.style.setProperty('--font-latin', latinStack)
+  root.style.setProperty('--font-cjk', cjkStack)
+}
+
+watch(() => settings.value.fonts, applyTypography, { immediate: true, deep: true })
 
 const t = computed(() => MESSAGES[settings.value.locale])
 
@@ -871,6 +956,99 @@ export function useNavigationStore() {
     return pullFromCloudInternal(false)
   }
 
+  function resolveFontsApiBase(): string {
+    const syncEp = cloudSync.value.endpoint.trim()
+    if (syncEp.endsWith('/api/sync')) {
+      return syncEp.replace(/\/api\/sync$/, '/api/fonts')
+    }
+    if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+      return '/api/fonts'
+    }
+    return 'https://navi-daisy.rss-cf-proxy.workers.dev/api/fonts'
+  }
+
+  async function fetchCloudFonts(): Promise<CloudFontMeta[]> {
+    try {
+      const res = await fetch(resolveFontsApiBase(), { method: 'GET' })
+      if (!res.ok) return []
+      const data = (await res.json()) as { fonts?: CloudFontMeta[] }
+      cloudFonts.value = Array.isArray(data.fonts) ? data.fonts : []
+      return cloudFonts.value
+    } catch {
+      return []
+    }
+  }
+
+  async function uploadCloudFont(file: File, target: 'latin' | 'cjk'): Promise<CloudFontMeta | null> {
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-Font-Name': encodeURIComponent(file.name),
+        'X-Font-Target': target,
+      }
+      if (cloudSync.value.token.trim()) {
+        headers.Authorization = `Bearer ${cloudSync.value.token.trim()}`
+      }
+      const res = await fetch(resolveFontsApiBase(), {
+        method: 'POST',
+        headers,
+        body: file,
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = (await res.json()) as { font?: CloudFontMeta; fonts?: CloudFontMeta[] }
+      if (Array.isArray(data.fonts)) {
+        cloudFonts.value = data.fonts
+      }
+      if (data.font) {
+        applyCloudFont(data.font, target)
+        pushToast(`${data.font.name} ↑`, 'success')
+        return data.font
+      }
+      return null
+    } catch {
+      pushToast(t.value.toast.syncFailed, 'error')
+      return null
+    }
+  }
+
+  function applyCloudFont(font: CloudFontMeta, target: 'latin' | 'cjk') {
+    const base = resolveFontsApiBase()
+    const resolvedUrl = base.startsWith('http')
+      ? `${base.replace(/\/api\/fonts$/, '')}${font.url}`
+      : font.url
+    if (target === 'latin') {
+      settings.value.fonts.latinFamily = font.name
+      settings.value.fonts.latinUrl = resolvedUrl
+    } else {
+      settings.value.fonts.cjkFamily = font.name
+      settings.value.fonts.cjkUrl = resolvedUrl
+    }
+  }
+
+  async function deleteCloudFont(id: string): Promise<boolean> {
+    try {
+      const headers: Record<string, string> = {}
+      if (cloudSync.value.token.trim()) {
+        headers.Authorization = `Bearer ${cloudSync.value.token.trim()}`
+      }
+      const res = await fetch(`${resolveFontsApiBase()}/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers,
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = (await res.json()) as { fonts?: CloudFontMeta[] }
+      if (Array.isArray(data.fonts)) {
+        cloudFonts.value = data.fonts
+      } else {
+        cloudFonts.value = cloudFonts.value.filter((f) => f.id !== id)
+      }
+      return true
+    } catch {
+      pushToast(t.value.toast.syncFailed, 'error')
+      return false
+    }
+  }
+
   function localIconKeywordFallback(desc: string): string[] {
     const text = desc.toLowerCase()
     const rules: Array<[RegExp, string[]]> = [
@@ -1034,6 +1212,7 @@ export function useNavigationStore() {
     settings,
     surfaceClass,
     cloudSync,
+    cloudFonts,
     aiConfig,
     searchQuery,
     searchOpen,
@@ -1070,6 +1249,10 @@ export function useNavigationStore() {
     importConfig,
     pushToCloud,
     pullFromCloud,
+    fetchCloudFonts,
+    uploadCloudFont,
+    applyCloudFont,
+    deleteCloudFont,
     suggestIconKeywords,
     toggleSearchEngine,
     addSearchEngine,

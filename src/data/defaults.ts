@@ -131,6 +131,50 @@ export const DEFAULT_PROFILES: AtmosphereProfile[] = [
   },
 ]
 
+export const LATIN_FONT_PRESETS = [
+  { id: '', label: 'System Default', cssUrl: '' },
+  {
+    id: 'Inter',
+    label: 'Inter',
+    cssUrl: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
+  },
+  {
+    id: 'Plus Jakarta Sans',
+    label: 'Plus Jakarta Sans',
+    cssUrl:
+      'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+  },
+  {
+    id: 'JetBrains Mono',
+    label: 'JetBrains Mono',
+    cssUrl: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap',
+  },
+  {
+    id: 'Merriweather',
+    label: 'Merriweather (Serif)',
+    cssUrl: 'https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap',
+  },
+] as const
+
+export const CJK_FONT_PRESETS = [
+  { id: '', label: '系统默认 / System', cssUrl: '' },
+  {
+    id: 'Noto Sans SC',
+    label: '思源黑体 (Noto Sans SC)',
+    cssUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap',
+  },
+  {
+    id: 'Noto Serif SC',
+    label: '思源宋体 (Noto Serif SC)',
+    cssUrl: 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap',
+  },
+  {
+    id: 'LXGW WenKai',
+    label: '霞鹜文楷 (LXGW WenKai)',
+    cssUrl: 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css',
+  },
+] as const
+
 export const DEFAULT_SETTINGS: AppSettings = {
   activeProfileId: 'profile-border-auto',
   locale: 'zh',
@@ -144,6 +188,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showAIBar: true,
   rememberStartup: true,
   startupMode: 'full',
+  fonts: {
+    latinFamily: '',
+    latinUrl: '',
+    cjkFamily: '',
+    cjkUrl: '',
+  },
 }
 
 export const DEFAULT_SEARCH_ENGINES: SearchEngine[] = [
