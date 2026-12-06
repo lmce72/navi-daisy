@@ -6,6 +6,7 @@ export type BgMeshPreset = 'aurora' | 'midnight' | 'sunset' | 'ocean' | 'forest'
 export type SurfaceStyle = 'glass' | 'solid' | 'minimal' | 'neon'
 export type StartupMode = 'full' | 'search' | 'ambient'
 export type MobileListMode = 'compact' | 'scroll'
+export type IconBoxStyle = 'card' | 'frameless' | 'light-pad'
 export type Locale = 'zh' | 'en'
 
 export interface AtmosphereProfile {
@@ -124,6 +125,7 @@ export interface AppSettings {
   uiScale: number
   fontSize: number
   iconSize: number
+  iconBoxStyle: IconBoxStyle
   fonts: FontSettings
 }
 

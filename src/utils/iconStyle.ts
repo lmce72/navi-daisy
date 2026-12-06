@@ -16,10 +16,14 @@ const MULTICOLOR_PREFIXES = new Set([
   'cif',
 ])
 
+export type IconBlendMode = '' | 'multiply' | 'screen'
+
 export interface ParsedIconSpec {
   base: string
   bg: string
   fg: string
+  blend: IconBlendMode
+  invert: boolean
 }
 
 /**
@@ -61,22 +65,27 @@ export function isValidHex(hex: string): boolean {
  */
 export function parseIconSpec(raw?: string): ParsedIconSpec {
   const trimmed = (raw || '').trim()
-  if (!trimmed) return { base: '', bg: '', fg: '' }
+  if (!trimmed) return { base: '', bg: '', fg: '', blend: '', invert: false }
 
   let base = trimmed
   let bg = ''
   let fg = ''
+  let blend: IconBlendMode = ''
+  let invert = false
 
   const hashIdx = trimmed.indexOf('#')
   if (hashIdx >= 0) {
     const frag = trimmed.slice(hashIdx + 1)
-    if (frag.includes('bg=') || frag.includes('fg=')) {
+    if (frag.includes('bg=') || frag.includes('fg=') || frag.includes('blend=') || frag.includes('invert=')) {
       base = trimmed.slice(0, hashIdx)
       const params = new URLSearchParams(frag)
       const b = params.get('bg') || ''
       const f = params.get('fg') || ''
+      const bl = params.get('blend') || ''
       if (isValidHex(b)) bg = b
       if (isValidHex(f)) fg = f
+      if (bl === 'multiply' || bl === 'screen') blend = bl
+      invert = params.get('invert') === '1'
     }
   }
 
@@ -91,23 +100,23 @@ export function parseIconSpec(raw?: string): ParsedIconSpec {
     }
   }
 
-  return { base, bg, fg }
+  return { base, bg, fg, blend, invert }
 }
 
 /**
- * Rebuild an icon string with optional background color (`bg`) and foreground color (`fg`).
- * - For Iconify URLs, updates `?color=` directly so the SVG renders in `fg`.
- * - Encodes `bg` (and `fg` for non-URL Lucide icons) in URL fragment `#bg=...&fg=...`,
- *   which is ignored by HTTP servers and 100% backward-compatible with `<img :src>`.
+ * Rebuild an icon string with optional background color (`bg`), foreground color (`fg`),
+ * blend mode (`multiply` removes white bg, `screen` removes black bg), and invert flag.
  */
 export function buildStyledIcon(
   rawIcon: string,
-  opts: { bg?: string; fg?: string },
+  opts: { bg?: string; fg?: string; blend?: IconBlendMode; invert?: boolean },
 ): string {
   const parsed = parseIconSpec(rawIcon)
   let base = parsed.base
   const bg = opts.bg !== undefined ? (isValidHex(opts.bg) ? opts.bg.trim() : '') : parsed.bg
   const fg = opts.fg !== undefined ? (isValidHex(opts.fg) ? opts.fg.trim() : '') : parsed.fg
+  const blend = opts.blend !== undefined ? opts.blend : parsed.blend
+  const invert = opts.invert !== undefined ? opts.invert : parsed.invert
 
   const isIconifyUrl = /^https?:\/\/api\.(?:iconify\.design|simplesvg\.com|unisvg\.com)\//i.test(base)
   if (isIconifyUrl) {
@@ -128,7 +137,18 @@ export function buildStyledIcon(
   const frag = new URLSearchParams()
   if (bg) frag.set('bg', bg)
   if (fg && !isIconifyUrl) frag.set('fg', fg)
+  if (blend) frag.set('blend', blend)
+  if (invert) frag.set('invert', '1')
 
   const fragStr = frag.toString()
   return fragStr ? `${base}#${fragStr}` : base
+}
+
+export function iconImgStyle(icon?: string): Record<string, string> | undefined {
+  const spec = parseIconSpec(icon)
+  if (!spec.blend && !spec.invert) return undefined
+  const style: Record<string, string> = {}
+  if (spec.blend) style.mixBlendMode = spec.blend
+  if (spec.invert) style.filter = 'invert(1) hue-rotate(180deg)'
+  return style
 }

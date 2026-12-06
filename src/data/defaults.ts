@@ -213,6 +213,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   uiScale: 140,
   fontSize: 16,
   iconSize: 28,
+  iconBoxStyle: 'frameless',
   fonts: {
     latinFamily: '',
     latinUrl: '',

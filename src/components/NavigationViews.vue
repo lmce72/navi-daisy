@@ -23,12 +23,19 @@ import {
 import { reactive, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavCategory, NavItem, SortMode } from '../types/navigation'
-import { parseIconSpec } from '../utils/iconStyle'
+import { iconImgStyle, parseIconSpec } from '../utils/iconStyle'
 import AppIcon from './AppIcon.vue'
 
 function iconBgStyle(icon?: string): Record<string, string> | undefined {
   const bg = parseIconSpec(icon).bg
   return bg ? { backgroundColor: bg } : undefined
+}
+
+function siteIconBoxClass(icon?: string): string {
+  if (parseIconSpec(icon).bg) return 'border border-base-content/10 shadow-xs'
+  if (settings.value.iconBoxStyle === 'frameless') return 'border-transparent bg-transparent shadow-none'
+  if (settings.value.iconBoxStyle === 'light-pad') return 'border border-black/10 bg-white/85 shadow-xs'
+  return 'border border-base-content/10 bg-base-100 shadow-sm'
 }
 
 const mobileCatMenuId = ref<string | null>(null)
@@ -628,7 +635,8 @@ function hostOf(url: string): string {
                   <div class="flex items-center gap-3">
                     <button
                       type="button"
-                      class="site-icon-box-tile flex shrink-0 items-center justify-center rounded-xl bg-base-100 shadow-xs border border-base-content/10"
+                      class="site-icon-box-tile flex shrink-0 items-center justify-center rounded-xl"
+                      :class="siteIconBoxClass(item.icon)"
                       :style="iconBgStyle(item.icon)"
                       @click.stop="handleItemPrimaryClick(item)"
                     >
@@ -636,7 +644,8 @@ function hostOf(url: string): string {
                         v-if="item.icon"
                         :src="item.icon"
                         alt=""
-                        class="site-icon-img-tile rounded object-contain"
+                        class="site-icon-img-tile rounded-lg object-contain"
+                        :style="iconImgStyle(item.icon)"
                         loading="lazy"
                       />
                       <Globe v-else class="site-icon-img-tile opacity-60" />
@@ -767,14 +776,16 @@ function hostOf(url: string): string {
                     @click="handleItemPrimaryClick(item)"
                   >
                     <div
-                      class="site-icon-box-grid flex items-center justify-center rounded-2xl border border-base-content/10 bg-base-100 shadow-sm transition-transform group-hover:scale-105"
+                      class="site-icon-box-grid flex items-center justify-center rounded-2xl transition-transform group-hover:scale-105"
+                      :class="siteIconBoxClass(item.icon)"
                       :style="iconBgStyle(item.icon)"
                     >
                       <img
                         v-if="item.icon"
                         :src="item.icon"
                         alt=""
-                        class="site-icon-img-grid rounded object-contain"
+                        class="site-icon-img-grid rounded-lg object-contain"
+                        :style="iconImgStyle(item.icon)"
                         loading="lazy"
                       />
                       <Globe v-else class="site-icon-img-grid opacity-60" />

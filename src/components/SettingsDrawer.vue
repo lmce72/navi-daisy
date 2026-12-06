@@ -5,6 +5,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  Pipette,
   Plus,
   RotateCcw,
   Sparkles,
@@ -18,6 +19,7 @@ import { reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { BORDER_ACCENT_PRESETS, CJK_FONT_PRESETS, LATIN_FONT_PRESETS } from '../data/defaults'
 import type { BgMeshPreset, BgType, ColorMode, SurfaceStyle } from '../types/navigation'
+import { extractWallpaperPalette } from '../utils/wallpaperColor'
 import AppIcon from './AppIcon.vue'
 import IconPicker from './IconPicker.vue'
 
@@ -53,6 +55,35 @@ const {
 } = useNavigationStore()
 
 const uploadingFont = ref<'latin' | 'cjk' | null>(null)
+const wallpaperPalette = ref<string[]>([])
+const extractingWallpaper = ref(false)
+
+async function refreshWallpaperPalette(autoApply = false) {
+  const src = activeProfile.value.bgImage?.trim()
+  if (!src || activeProfile.value.bgType !== 'image') {
+    wallpaperPalette.value = []
+    return
+  }
+  extractingWallpaper.value = true
+  const colors = await extractWallpaperPalette(src)
+  extractingWallpaper.value = false
+  wallpaperPalette.value = colors
+  if (autoApply && colors.length > 0) {
+    updateActiveProfile({ accentColor: colors[0]! })
+  }
+}
+
+watch(
+  () => [props.open, activeProfile.value.bgType, activeProfile.value.bgImage] as const,
+  ([isOpen, bgType, bgImage]) => {
+    if (isOpen && bgType === 'image' && bgImage?.trim()) {
+      void refreshWallpaperPalette(false)
+    } else if (bgType !== 'image') {
+      wallpaperPalette.value = []
+    }
+  },
+  { immediate: true },
+)
 
 watch(
   () => props.open,
@@ -363,6 +394,40 @@ function handleWallpaperUpload(e: Event) {
                 />
               </label>
             </div>
+
+            <!-- Wallpaper Dynamic Color Extraction (Material You / Win11 style) -->
+            <div
+              v-if="activeProfile.bgType === 'image' && activeProfile.bgImage"
+              class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-base-content/10 bg-base-100/60 px-2.5 py-2"
+            >
+              <button
+                type="button"
+                class="btn btn-primary btn-soft btn-xs gap-1 rounded-full"
+                :disabled="extractingWallpaper"
+                @click="refreshWallpaperPalette(true)"
+              >
+                <Loader2 v-if="extractingWallpaper" class="h-3 w-3 animate-spin" />
+                <Pipette v-else class="h-3 w-3" />
+                <span>{{ settings.locale === 'zh' ? '壁纸取色' : 'Pick from Wallpaper' }}</span>
+              </button>
+
+              <div v-if="wallpaperPalette.length > 0" class="flex items-center gap-1.5">
+                <button
+                  v-for="hex in wallpaperPalette"
+                  :key="hex"
+                  type="button"
+                  class="h-5 w-5 rounded-full border-2 transition-transform hover:scale-110"
+                  :style="{ backgroundColor: hex }"
+                  :class="
+                    activeProfile.accentColor.toLowerCase() === hex.toLowerCase()
+                      ? 'border-base-content scale-110'
+                      : 'border-base-content/20'
+                  "
+                  :title="hex"
+                  @click="updateActiveProfile({ accentColor: hex })"
+                />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -604,6 +669,39 @@ function handleWallpaperUpload(e: Event) {
               step="2"
               class="range range-accent range-xs w-full"
             />
+          </div>
+
+          <!-- Favicon Box Style (Remove Black/White Background Frame) -->
+          <div class="space-y-1.5 pt-1 border-t border-base-content/10">
+            <span class="font-medium opacity-80">
+              {{ settings.locale === 'zh' ? '站点图标底框样式' : 'Favicon Frame Style' }}
+            </span>
+            <div class="join w-full">
+              <button
+                type="button"
+                class="btn btn-xs join-item flex-1"
+                :class="settings.iconBoxStyle === 'frameless' ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="settings.iconBoxStyle = 'frameless'"
+              >
+                {{ settings.locale === 'zh' ? '透明去框' : 'Frameless' }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-xs join-item flex-1"
+                :class="settings.iconBoxStyle === 'card' ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="settings.iconBoxStyle = 'card'"
+              >
+                {{ settings.locale === 'zh' ? '默认底框' : 'Card Box' }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-xs join-item flex-1"
+                :class="settings.iconBoxStyle === 'light-pad' ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="settings.iconBoxStyle = 'light-pad'"
+              >
+                {{ settings.locale === 'zh' ? '浅色柔底' : 'Light Pad' }}
+              </button>
+            </div>
           </div>
         </div>
 

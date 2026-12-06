@@ -4,7 +4,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
 import type { NavItem } from '../types/navigation'
-import { buildStyledIcon, contrastBwForHex, parseIconSpec } from '../utils/iconStyle'
+import { type IconBlendMode, buildStyledIcon, contrastBwForHex, iconImgStyle, parseIconSpec } from '../utils/iconStyle'
 import IconPicker from './IconPicker.vue'
 
 const props = defineProps<{
@@ -32,6 +32,8 @@ const {
 const showIconPicker = ref(false)
 const iconColor = ref<string>(activeProfile.value.accentColor || '#4c78dd')
 const iconBg = ref<string>('')
+const iconBlend = ref<IconBlendMode>('')
+const iconInvert = ref(false)
 const aiQuickInput = ref('')
 const aiParsing = ref(false)
 const fetchingMeta = ref(false)
@@ -133,10 +135,39 @@ function autoContrastBw() {
   applyColorToIcon(bw)
 }
 
+function toggleIconBlend(mode: 'multiply' | 'screen') {
+  iconBlend.value = iconBlend.value === mode ? '' : mode
+  const baseIcon = form.icon.trim() || previewIcon.value
+  if (!baseIcon) return
+  form.icon = buildStyledIcon(baseIcon, {
+    bg: iconBg.value,
+    fg: iconColor.value,
+    blend: iconBlend.value,
+    invert: iconInvert.value,
+  })
+}
+
+function toggleIconInvert() {
+  iconInvert.value = !iconInvert.value
+  const baseIcon = form.icon.trim() || previewIcon.value
+  if (!baseIcon) return
+  form.icon = buildStyledIcon(baseIcon, {
+    bg: iconBg.value,
+    fg: iconColor.value,
+    blend: iconBlend.value,
+    invert: iconInvert.value,
+  })
+}
+
 function selectPickedIcon(url: string) {
   const parsed = parseIconSpec(url)
   const fgToUse = parsed.fg || (iconBg.value ? iconColor.value : '')
-  form.icon = buildStyledIcon(parsed.base || url, { bg: iconBg.value, fg: fgToUse })
+  form.icon = buildStyledIcon(parsed.base || url, {
+    bg: iconBg.value,
+    fg: fgToUse,
+    blend: iconBlend.value,
+    invert: iconInvert.value,
+  })
   if (fgToUse) iconColor.value = fgToUse
 }
 
@@ -166,6 +197,8 @@ watch(
       const parsed = parseIconSpec(item.icon)
       iconBg.value = parsed.bg
       iconColor.value = parsed.fg || activeProfile.value.accentColor || '#4c78dd'
+      iconBlend.value = parsed.blend
+      iconInvert.value = parsed.invert
     } else {
       form.title = ''
       form.url = ''
@@ -176,6 +209,8 @@ watch(
       form.pinned = false
       iconBg.value = ''
       iconColor.value = activeProfile.value.accentColor || '#4c78dd'
+      iconBlend.value = ''
+      iconInvert.value = false
     }
     showIconPicker.value = false
   },
@@ -368,6 +403,7 @@ function remove() {
                   :src="previewIcon"
                   alt=""
                   class="h-5 w-5 rounded object-contain"
+                  :style="iconImgStyle(previewIcon)"
                 />
                 <Globe v-else class="h-4 w-4 opacity-60" />
               </span>
@@ -415,6 +451,34 @@ function remove() {
                   <span>{{ settings.locale === 'zh' ? '黑白' : 'B/W' }}</span>
                 </button>
               </div>
+            </div>
+
+            <!-- Per-Icon Favicon Background Removal (Remove White / Remove Black / Invert) -->
+            <div class="flex flex-wrap items-center gap-1 border-t border-base-content/10 pt-1.5 text-[10px]">
+              <button
+                type="button"
+                class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[10px]"
+                :class="iconBlend === 'multiply' ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="toggleIconBlend('multiply')"
+              >
+                {{ settings.locale === 'zh' ? '去白底' : 'No White Bg' }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[10px]"
+                :class="iconBlend === 'screen' ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="toggleIconBlend('screen')"
+              >
+                {{ settings.locale === 'zh' ? '去黑底' : 'No Black Bg' }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[10px]"
+                :class="iconInvert ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="toggleIconInvert"
+              >
+                {{ settings.locale === 'zh' ? '深色反白' : 'Invert' }}
+              </button>
             </div>
           </div>
 
