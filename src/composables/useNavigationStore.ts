@@ -411,17 +411,28 @@ function applyTypography() {
   root.style.setProperty('--font-cjk', cjkStack)
 }
 
+function applyRootSizing() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return
+  const rawScale = settings.value.uiScale
+  const rawFont = settings.value.fontSize
+  const rawIcon = settings.value.iconSize
+  const isMobileViewport = window.innerWidth < 768
+  const requestedScale = Math.min(Math.max(Number(rawScale) || 140, 80), 180)
+  const effectiveScale = isMobileViewport ? Math.min(requestedScale, 100) : requestedScale
+  const fontPx = Math.min(Math.max(Number(rawFont) || 16, 12), 22)
+  const iconPx = Math.min(Math.max(Number(rawIcon) || 28, 16), 56)
+  const root = document.documentElement
+  root.style.fontSize = `${((fontPx * effectiveScale) / 100).toFixed(2)}px`
+  root.style.setProperty('--site-icon-size', `${isMobileViewport ? Math.min(iconPx, 28) : iconPx}px`)
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', applyRootSizing)
+}
+
 watch(
   () => [settings.value.uiScale, settings.value.fontSize, settings.value.iconSize],
-  ([rawScale, rawFont, rawIcon]) => {
-    if (typeof document === 'undefined') return
-    const scale = Math.min(Math.max(Number(rawScale) || 140, 80), 180)
-    const fontPx = Math.min(Math.max(Number(rawFont) || 16, 12), 22)
-    const iconPx = Math.min(Math.max(Number(rawIcon) || 28, 16), 56)
-    const root = document.documentElement
-    root.style.fontSize = `${((fontPx * scale) / 100).toFixed(2)}px`
-    root.style.setProperty('--site-icon-size', `${iconPx}px`)
-  },
+  applyRootSizing,
   { immediate: true },
 )
 

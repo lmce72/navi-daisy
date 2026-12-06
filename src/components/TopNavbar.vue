@@ -6,6 +6,7 @@ import {
   Languages,
   LayoutGrid,
   LayoutList,
+  Menu,
   Monitor,
   Moon,
   Orbit,
@@ -106,27 +107,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 
 <template>
   <header class="sticky top-0 z-30 bg-transparent transition-all">
-    <div class="navbar min-h-14 px-3 sm:px-6 gap-2">
-      <!-- Left: Clickable KaleidScope Header (opens Atmosphere Profiles Menu) -->
-      <div class="navbar-start w-auto flex-none">
-        <div class="dropdown">
+    <div class="navbar min-h-14 px-2.5 sm:px-6 gap-1.5 sm:gap-2">
+      <!-- Left: Clickable AstroScope Navi Header (compact on mobile) -->
+      <div class="navbar-start min-w-0 flex-1 md:flex-none w-auto">
+        <div class="dropdown max-w-full">
           <div
             tabindex="0"
             role="button"
-            class="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1 text-left transition-colors hover:bg-base-content/10"
-            :title="t.ambientMode"
+            class="flex max-w-full cursor-pointer items-center gap-2 rounded-xl px-1.5 sm:px-2 py-1 text-left transition-colors hover:bg-base-content/10"
           >
             <span
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm"
             >
               <Orbit class="h-4 w-4" />
             </span>
-            <div class="leading-tight">
-              <div class="flex items-center gap-1 text-sm font-bold tracking-tight">
-                <span>AstroScope Navi</span>
-                <ChevronDown class="h-3.5 w-3.5 opacity-60" />
+            <div class="min-w-0 leading-tight">
+              <div class="flex items-center gap-1 text-xs sm:text-sm font-bold tracking-tight">
+                <span class="truncate">AstroScope Navi</span>
+                <ChevronDown class="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 opacity-60" />
               </div>
-              <div class="max-w-36 truncate text-[11px] opacity-70">
+              <div class="hidden sm:block max-w-36 truncate text-[11px] opacity-70">
                 {{ activeProfile.name }}
               </div>
             </div>
@@ -179,7 +179,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
       </div>
 
       <!-- Right: Search Button + View Switcher + Actions -->
-      <div class="navbar-end flex-1 md:flex-none w-auto gap-1 sm:gap-1.5">
+      <div class="navbar-end shrink-0 w-auto gap-1 sm:gap-1.5">
         <!-- Search Toggle Button -->
         <div
           v-if="!settings.pureSearchMode"
@@ -196,38 +196,38 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
           </button>
         </div>
 
-        <!-- View Switcher (migrated to right button group) -->
-        <div v-if="!settings.pureSearchMode" class="dropdown dropdown-end">
-          <div class="tooltip tooltip-bottom" :data-tip="t.views[settings.viewMode]">
-            <div
-              tabindex="0"
-              role="button"
-              class="btn btn-ghost btn-sm gap-1 px-2 hover:bg-base-content/10"
-            >
-              <component :is="currentViewIcon" class="h-4 w-4" />
-              <span class="hidden xl:inline text-xs">{{ t.views[settings.viewMode] }}</span>
-              <ChevronDown class="h-3 w-3 opacity-60 hidden sm:inline" />
-            </div>
-          </div>
-          <ul
-            tabindex="0"
-            class="menu dropdown-content z-50 mt-2.5 w-44 rounded-box border border-base-content/10 bg-base-100 p-1.5 shadow-xl"
-          >
-            <li v-for="v in viewOptions" :key="v.id">
-              <button
-                type="button"
-                :class="{ 'menu-active': settings.viewMode === v.id }"
-                @click="setViewMode(v.id); closeDropdown()"
+        <!-- Desktop Actions (md and up) -->
+        <div class="hidden md:flex items-center gap-1">
+          <!-- View Switcher -->
+          <div v-if="!settings.pureSearchMode" class="dropdown dropdown-end">
+            <div class="tooltip tooltip-bottom" :data-tip="t.views[settings.viewMode]">
+              <div
+                tabindex="0"
+                role="button"
+                class="btn btn-ghost btn-sm gap-1 px-2 hover:bg-base-content/10"
               >
-                <component :is="v.icon" class="h-4 w-4" />
-                <span>{{ t.views[v.id] }}</span>
-              </button>
-            </li>
-          </ul>
-        </div>
+                <component :is="currentViewIcon" class="h-4 w-4" />
+                <span class="hidden xl:inline text-xs">{{ t.views[settings.viewMode] }}</span>
+                <ChevronDown class="h-3 w-3 opacity-60" />
+              </div>
+            </div>
+            <ul
+              tabindex="0"
+              class="menu dropdown-content z-50 mt-2.5 w-44 rounded-box border border-base-content/10 bg-base-100 p-1.5 shadow-xl"
+            >
+              <li v-for="v in viewOptions" :key="v.id">
+                <button
+                  type="button"
+                  :class="{ 'menu-active': settings.viewMode === v.id }"
+                  @click="setViewMode(v.id); closeDropdown()"
+                >
+                  <component :is="v.icon" class="h-4 w-4" />
+                  <span>{{ t.views[v.id] }}</span>
+                </button>
+              </li>
+            </ul>
+          </div>
 
-        <!-- Desktop Quick Actions -->
-        <div class="hidden sm:flex items-center gap-1">
           <button
             type="button"
             class="btn btn-primary btn-sm gap-1.5"
@@ -263,17 +263,75 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
               <Wrench class="h-4 w-4" />
             </button>
           </div>
+          <div
+            class="tooltip tooltip-bottom"
+            :data-tip="settings.locale === 'zh' ? 'Switch to English' : '切换中文'"
+          >
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              @click="toggleLocale"
+            >
+              <Languages class="h-4 w-4" />
+            </button>
+          </div>
+          <div
+            class="tooltip tooltip-bottom"
+            :data-tip="
+              activeProfile.colorMode === 'system'
+                ? t.drawer.modeSystem
+                : activeProfile.colorMode === 'dark'
+                  ? t.drawer.modeDark
+                  : t.drawer.modeLight
+            "
+          >
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              @click="cycleColorMode"
+            >
+              <component :is="modeIcon" class="h-4 w-4" />
+            </button>
+          </div>
+          <div class="tooltip tooltip-bottom tooltip-left" :data-tip="t.settings">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+              @click="emit('open-settings')"
+            >
+              <Settings class="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        <!-- Mobile Collapsed Action Menu -->
-        <div class="dropdown dropdown-end sm:hidden">
-          <div tabindex="0" role="button" class="btn btn-primary btn-sm btn-square">
-            <Plus class="h-4 w-4" />
+        <!-- Mobile Vertical Collapsed Menu (< md) -->
+        <div class="dropdown dropdown-end md:hidden">
+          <div
+            tabindex="0"
+            role="button"
+            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
+          >
+            <Menu class="h-4 w-4" />
           </div>
           <ul
             tabindex="0"
-            class="menu dropdown-content z-50 mt-2.5 w-48 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-xl"
+            class="menu dropdown-content z-50 mt-2.5 w-52 rounded-box border border-base-content/10 bg-base-100 p-2 shadow-2xl"
           >
+            <template v-if="!settings.pureSearchMode">
+              <li class="menu-title text-[11px]">{{ t.views[settings.viewMode] }}</li>
+              <li v-for="v in viewOptions" :key="v.id">
+                <button
+                  type="button"
+                  :class="{ 'menu-active': settings.viewMode === v.id }"
+                  @click="setViewMode(v.id); closeDropdown()"
+                >
+                  <component :is="v.icon" class="h-4 w-4" />
+                  <span>{{ t.views[v.id] }}</span>
+                </button>
+              </li>
+              <div class="divider my-1" />
+            </template>
+
             <li>
               <button type="button" @click="emit('open-add-site'); closeDropdown()">
                 <Plus class="h-4 w-4" /> {{ t.addSite }}
@@ -294,49 +352,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
                 <Wrench class="h-4 w-4" /> {{ t.tools.button }}
               </button>
             </li>
+            <div class="divider my-1" />
+            <li>
+              <button type="button" @click="toggleLocale(); closeDropdown()">
+                <Languages class="h-4 w-4" />
+                {{ settings.locale === 'zh' ? 'English' : '简体中文' }}
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="cycleColorMode(); closeDropdown()">
+                <component :is="modeIcon" class="h-4 w-4" />
+                {{
+                  activeProfile.colorMode === 'system'
+                    ? t.drawer.modeSystem
+                    : activeProfile.colorMode === 'dark'
+                      ? t.drawer.modeDark
+                      : t.drawer.modeLight
+                }}
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-settings'); closeDropdown()">
+                <Settings class="h-4 w-4" /> {{ t.settings }}
+              </button>
+            </li>
           </ul>
-        </div>
-
-        <div
-          class="tooltip tooltip-bottom hidden sm:inline-block"
-          :data-tip="settings.locale === 'zh' ? 'Switch to English' : '切换中文'"
-        >
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
-            @click="toggleLocale"
-          >
-            <Languages class="h-4 w-4" />
-          </button>
-        </div>
-
-        <div
-          class="tooltip tooltip-bottom"
-          :data-tip="
-            activeProfile.colorMode === 'system'
-              ? t.drawer.modeSystem
-              : activeProfile.colorMode === 'dark'
-                ? t.drawer.modeDark
-                : t.drawer.modeLight
-          "
-        >
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
-            @click="cycleColorMode"
-          >
-            <component :is="modeIcon" class="h-4 w-4" />
-          </button>
-        </div>
-
-        <div class="tooltip tooltip-bottom tooltip-left" :data-tip="t.settings">
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm btn-square hover:bg-base-content/10"
-            @click="emit('open-settings')"
-          >
-            <Settings class="h-4 w-4" />
-          </button>
         </div>
       </div>
     </div>
