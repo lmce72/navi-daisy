@@ -204,7 +204,7 @@ function hostOf(url: string): string {
   <section class="space-y-4">
     <!-- Sticky Floating Toolbar: Sort controls + Batch Edit + Tag Filter Bar -->
     <div
-      class="sticky top-14 z-20 space-y-2 rounded-2xl border border-base-content/12 bg-base-100/72 px-2.5 py-2 shadow-sm backdrop-blur-xl transition-all"
+      class="sticky top-15 z-20 space-y-2 rounded-2xl border border-base-content/12 bg-base-100/72 px-2.5 py-2 shadow-sm backdrop-blur-xl transition-all"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5">

@@ -28,7 +28,7 @@ function confirmAndEnter() {
 
 <template>
   <dialog class="modal" :class="{ 'modal-open': open }" @keydown.esc="emit('close')">
-    <div class="modal-box relative max-w-xl rounded-3xl border border-base-content/10 p-6 shadow-2xl">
+    <div class="modal-box relative max-w-xl rounded-3xl border border-base-content/15 bg-base-100/95 p-6 shadow-2xl backdrop-blur-xl">
       <button
         type="button"
         class="btn btn-ghost btn-sm btn-circle absolute top-4 right-4"

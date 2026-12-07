@@ -109,6 +109,11 @@
   .table th {
     text-align: left;
   }
+
+  /* Guarantee all daisyUI modals always have a solid theme surface background */
+  .modal-box {
+    background-color: var(--color-base-100);
+  }
 }
 
 /* Radar Search standalone circular gradient button (Light/Dark accent adaptive) */

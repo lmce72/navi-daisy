@@ -84,6 +84,7 @@ const mobileMenuOpen = ref(false)
 const atmosphereMenuOpen = ref(false)
 const viewMenuOpen = ref(false)
 const isScrolled = ref(false)
+const headerRef = ref<HTMLElement | null>(null)
 
 function onWindowScroll() {
   isScrolled.value = window.scrollY > 12
@@ -96,6 +97,12 @@ function closeDropdown() {
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur()
   }
+}
+
+function onGlobalPointerDown(e: MouseEvent) {
+  if (!mobileMenuOpen.value && !atmosphereMenuOpen.value && !viewMenuOpen.value) return
+  if (headerRef.value && headerRef.value.contains(e.target as Node)) return
+  closeDropdown()
 }
 
 function pickProfile(id: string) {
@@ -121,6 +128,10 @@ const currentViewIcon = computed(
 )
 
 function onGlobalKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && (mobileMenuOpen.value || atmosphereMenuOpen.value || viewMenuOpen.value)) {
+    closeDropdown()
+    return
+  }
   if (
     e.key === '/' &&
     document.activeElement?.tagName !== 'INPUT' &&
@@ -134,17 +145,22 @@ function onGlobalKeydown(e: KeyboardEvent) {
 
 onMounted(() => {
   window.addEventListener('keydown', onGlobalKeydown)
+  window.addEventListener('mousedown', onGlobalPointerDown)
   window.addEventListener('scroll', onWindowScroll, { passive: true })
   onWindowScroll()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('mousedown', onGlobalPointerDown)
   window.removeEventListener('scroll', onWindowScroll)
 })
 </script>
 
 <template>
-  <header class="sticky top-0 z-30 border-b border-transparent bg-transparent transition-all duration-300">
+  <header
+    ref="headerRef"
+    class="sticky top-0 z-30 border-b border-transparent bg-transparent transition-all duration-300"
+  >
     <div class="navbar min-h-14 px-2.5 sm:px-6 gap-1.5 sm:gap-2">
       <!-- Left: Brand Pill + Standalone Circular Radar Search Button -->
       <div class="navbar-start min-w-0 flex-1 md:flex-none w-auto flex items-center gap-2">
@@ -290,6 +306,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 class="btn btn-ghost btn-sm rounded-full gap-1 px-2 hover:bg-base-content/10"
+                :aria-label="t.views[settings.viewMode]"
                 @click="viewMenuOpen = !viewMenuOpen; atmosphereMenuOpen = false"
               >
                 <component :is="currentViewIcon" class="h-4 w-4" />
@@ -376,7 +393,7 @@ onBeforeUnmount(() => {
               type="button"
               class="btn btn-ghost btn-sm btn-circle relative hover:bg-base-content/10"
               :aria-label="syncStatusTooltip"
-              @click="emit('open-batch-import')"
+              @click="($event.currentTarget as HTMLElement)?.blur(); emit('open-batch-import')"
             >
               <RefreshCw v-if="syncState === 'syncing'" class="h-4 w-4 animate-spin text-primary" />
               <CloudCheck v-else-if="syncState === 'synced'" class="h-4 w-4 text-success" />

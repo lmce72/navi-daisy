@@ -125,7 +125,7 @@ function remove() {
 
 <template>
   <dialog class="modal" :class="{ 'modal-open': open }">
-    <div class="modal-box max-w-md rounded-2xl border border-base-content/10">
+    <div class="modal-box max-w-md rounded-2xl border border-base-content/15 bg-base-100/95 shadow-2xl backdrop-blur-xl">
       <div class="mb-4 flex items-center justify-between">
         <h3 class="text-lg font-bold">
           {{ editingCategory ? t.editCategory : t.addCategory }}

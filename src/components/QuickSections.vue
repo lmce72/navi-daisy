@@ -290,7 +290,7 @@ function openUrl(url: string) {
     <div
       v-if="settings.showPinned"
       class="card relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="surfaceClass"
+      :class="[surfaceClass, openCardSettings === 'pinned' ? 'z-30' : '']"
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between gap-2">
@@ -364,12 +364,12 @@ function openUrl(url: string) {
                 @click.stop
               >
                 <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示网站标签' : 'Show Site Labels' }}</span>
+                  <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show Site Name' }}</span>
                   <input v-model="settings.showPinnedLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
                 </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
                   <div class="flex items-center gap-1">
-                    <span>{{ settings.locale === 'zh' ? '每页条目' : 'Per Page' }}</span>
+                    <span>{{ settings.locale === 'zh' ? '每页条数' : 'Per Page' }}</span>
                     <button
                       v-if="isManualPageSize"
                       type="button"
@@ -503,7 +503,7 @@ function openUrl(url: string) {
     <div
       v-if="settings.showFrequent"
       class="card relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="surfaceClass"
+      :class="[surfaceClass, openCardSettings === 'frequent' ? 'z-30' : '']"
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between gap-2">
@@ -675,7 +675,7 @@ function openUrl(url: string) {
     <div
       v-if="settings.showRecent"
       class="card relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="surfaceClass"
+      :class="[surfaceClass, openCardSettings === 'recent' ? 'z-30' : '']"
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between gap-2">

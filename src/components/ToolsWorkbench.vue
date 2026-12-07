@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog class="modal" :class="{ 'modal-open': open }">
-    <div class="modal-box max-w-3xl rounded-2xl border border-base-content/10">
+    <div class="modal-box max-w-3xl rounded-2xl border border-base-content/15 bg-base-100/95 shadow-2xl backdrop-blur-xl">
       <div class="mb-4 flex items-center justify-between">
         <div class="flex items-center gap-2">
           <Wrench class="h-5 w-5 text-primary" />
