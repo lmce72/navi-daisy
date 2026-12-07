@@ -343,6 +343,7 @@ function hostOf(url: string): string {
       <div
         v-for="cat in sortedCategories"
         :key="cat.id"
+        :data-ctx-cat-id="cat.id"
         class="card group/catcard border border-base-content/10 shadow-sm transition-all hover:shadow-md"
         :class="surfaceClass"
       >
@@ -435,6 +436,7 @@ function hostOf(url: string): string {
             <li
               v-for="item in itemsForCategory(cat.id)"
               :key="item.id"
+              :data-ctx-site-id="item.id"
               :draggable="settings.sortMode === 'manual' && !selectionMode"
               class="group flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-base-content/10"
               :class="{
@@ -513,6 +515,7 @@ function hostOf(url: string): string {
       <div
         v-for="cat in sortedCategories"
         :key="cat.id"
+        :data-ctx-cat-id="cat.id"
         class="rounded-2xl border border-base-content/10 p-3 sm:p-4 shadow-sm transition-colors"
         :class="surfaceClass"
       >
@@ -582,6 +585,7 @@ function hostOf(url: string): string {
                 <article
                   v-for="item in itemsForCategory(cat.id)"
                   :key="item.id"
+                  :data-ctx-site-id="item.id"
                   :draggable="settings.sortMode === 'manual' && !selectionMode"
                   class="group relative flex flex-col justify-between rounded-xl border border-base-content/10 bg-base-200/60 p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-base-200/80 hover:shadow-md"
                   :class="{
@@ -710,6 +714,7 @@ function hostOf(url: string): string {
                 <div
                   v-for="item in itemsForCategory(cat.id)"
                   :key="item.id"
+                  :data-ctx-site-id="item.id"
                   :draggable="settings.sortMode === 'manual' && !selectionMode"
                   class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-20 hover:border-primary/30 hover:bg-base-content/10"
                   :class="{
@@ -857,6 +862,7 @@ function hostOf(url: string): string {
                     <tr
                       v-for="item in itemsForCategory(cat.id)"
                       :key="item.id"
+                      :data-ctx-site-id="item.id"
                       :draggable="settings.sortMode === 'manual' && inlineEditId !== item.id && !selectionMode"
                       class="hover:bg-base-content/10 transition-colors"
                       :class="{

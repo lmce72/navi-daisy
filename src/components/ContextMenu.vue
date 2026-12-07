@@ -1,0 +1,383 @@
+<script setup lang="ts">
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Cloud,
+  Copy,
+  ExternalLink,
+  FolderPlus,
+  Grid2x2,
+  LayoutGrid,
+  LayoutList,
+  Monitor,
+  Moon,
+  Pencil,
+  Pin,
+  Plus,
+  Puzzle,
+  RefreshCw,
+  Search,
+  Settings,
+  Sun,
+  Table2,
+  Trash2,
+  Wrench,
+} from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useNavigationStore } from '../composables/useNavigationStore'
+import type { NavCategory, NavItem, ViewMode } from '../types/navigation'
+
+const emit = defineEmits<{
+  (e: 'open-add-site', categoryId?: string): void
+  (e: 'open-edit-site', item: NavItem): void
+  (e: 'open-add-category'): void
+  (e: 'open-edit-category', category: NavCategory): void
+  (e: 'open-batch-import'): void
+  (e: 'open-tools'): void
+  (e: 'open-settings'): void
+  (e: 'open-install-ext'): void
+}>()
+
+const {
+  categories,
+  items,
+  settings,
+  activeProfile,
+  searchOpen,
+  isExtensionRuntime,
+  t,
+  recordVisit,
+  togglePin,
+  deleteItem,
+  toggleCategoryCollapse,
+  setAllCategoriesCollapsed,
+  setViewMode,
+  updateActiveProfile,
+  syncBidirectional,
+  pushToast,
+} = useNavigationStore()
+
+const isZh = computed(() => settings.value.locale === 'zh')
+
+const visible = ref(false)
+const posX = ref(0)
+const posY = ref(0)
+const menuRef = ref<HTMLElement | null>(null)
+const targetSiteId = ref<string | null>(null)
+const targetCatId = ref<string | null>(null)
+
+const targetSite = computed<NavItem | null>(() =>
+  targetSiteId.value ? items.value.find((i) => i.id === targetSiteId.value) ?? null : null,
+)
+const targetCategory = computed<NavCategory | null>(() =>
+  targetCatId.value ? categories.value.find((c) => c.id === targetCatId.value) ?? null : null,
+)
+
+const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
+  { id: 'tile', icon: LayoutGrid },
+  { id: 'icon', icon: Grid2x2 },
+  { id: 'list', icon: LayoutList },
+  { id: 'category', icon: Table2 },
+]
+
+const modeIcon = computed(() => {
+  if (activeProfile.value.colorMode === 'system') return Monitor
+  return activeProfile.value.colorMode === 'dark' ? Moon : Sun
+})
+
+const modeLabel = computed(() => {
+  if (activeProfile.value.colorMode === 'system') return t.value.drawer.modeSystem
+  return activeProfile.value.colorMode === 'dark' ? t.value.drawer.modeDark : t.value.drawer.modeLight
+})
+
+function closeMenu() {
+  visible.value = false
+}
+
+function isEditableTarget(el: HTMLElement | null): boolean {
+  if (!el) return false
+  return Boolean(
+    el.closest('input, textarea, select, [contenteditable="true"], .md-board, .modal-box'),
+  )
+}
+
+async function onContextMenu(e: MouseEvent) {
+  // Preserve native menu when holding Shift or right-clicking editable/modal areas
+  if (e.shiftKey) return
+  const el = e.target as HTMLElement | null
+  if (isEditableTarget(el)) return
+
+  e.preventDefault()
+
+  const siteEl = el?.closest<HTMLElement>('[data-ctx-site-id]')
+  const catEl = el?.closest<HTMLElement>('[data-ctx-cat-id]')
+  targetSiteId.value = siteEl?.dataset.ctxSiteId || null
+  targetCatId.value = !targetSiteId.value ? catEl?.dataset.ctxCatId || null : null
+
+  posX.value = e.clientX
+  posY.value = e.clientY
+  visible.value = true
+
+  await nextTick()
+  const menuEl = menuRef.value
+  if (!menuEl) return
+  const rect = menuEl.getBoundingClientRect()
+  const pad = 10
+  let x = e.clientX
+  let y = e.clientY
+  if (x + rect.width + pad > window.innerWidth) {
+    x = Math.max(pad, window.innerWidth - rect.width - pad)
+  }
+  if (y + rect.height + pad > window.innerHeight) {
+    y = Math.max(pad, window.innerHeight - rect.height - pad)
+  }
+  posX.value = x
+  posY.value = y
+}
+
+function onGlobalPointerDown(e: MouseEvent) {
+  if (!visible.value) return
+  if (menuRef.value && menuRef.value.contains(e.target as Node)) return
+  closeMenu()
+}
+
+function onGlobalKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && visible.value) {
+    e.stopImmediatePropagation()
+    closeMenu()
+  }
+}
+
+async function copySiteUrl(item: NavItem) {
+  closeMenu()
+  try {
+    await navigator.clipboard.writeText(item.url)
+    pushToast(isZh.value ? `已复制链接：${item.title}` : `Copied URL: ${item.title}`, 'success')
+  } catch {
+    pushToast(isZh.value ? '复制失败' : 'Copy failed', 'warning')
+  }
+}
+
+function cycleColorMode() {
+  const order = ['system', 'light', 'dark'] as const
+  const idx = order.indexOf(activeProfile.value.colorMode)
+  const next = order[(idx + 1) % order.length]!
+  updateActiveProfile({ colorMode: next })
+  closeMenu()
+}
+
+function triggerSync() {
+  closeMenu()
+  void syncBidirectional()
+}
+
+onMounted(() => {
+  window.addEventListener('contextmenu', onContextMenu)
+  window.addEventListener('mousedown', onGlobalPointerDown)
+  window.addEventListener('keydown', onGlobalKeydown, true)
+  window.addEventListener('scroll', closeMenu, { passive: true })
+  window.addEventListener('resize', closeMenu, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('contextmenu', onContextMenu)
+  window.removeEventListener('mousedown', onGlobalPointerDown)
+  window.removeEventListener('keydown', onGlobalKeydown, true)
+  window.removeEventListener('scroll', closeMenu)
+  window.removeEventListener('resize', closeMenu)
+})
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition
+      enter-active-class="transition duration-120 ease-out"
+      enter-from-class="opacity-0 scale-95"
+      enter-to-class="opacity-100 scale-100"
+      leave-active-class="transition duration-90 ease-in"
+      leave-from-class="opacity-100 scale-100"
+      leave-to-class="opacity-0 scale-95"
+    >
+      <div
+        v-if="visible"
+        ref="menuRef"
+        role="menu"
+        class="fixed z-50 w-56 origin-top-left rounded-2xl border border-base-content/15 bg-base-100/95 p-1.5 text-base-content shadow-2xl backdrop-blur-xl"
+        :style="{ left: `${posX}px`, top: `${posY}px` }"
+        @contextmenu.prevent
+      >
+        <!-- Mode 1: Site Item Context Menu -->
+        <template v-if="targetSite">
+          <div class="px-2.5 py-1.5 text-[11px] font-semibold opacity-60 truncate border-b border-base-content/10 mb-1">
+            {{ targetSite.title }}
+          </div>
+          <ul class="menu menu-sm p-0 gap-0.5">
+            <li>
+              <button type="button" @click="recordVisit(targetSite); closeMenu()">
+                <ExternalLink class="h-3.5 w-3.5 text-primary" />
+                <span>{{ isZh ? '新标签页打开' : 'Open in New Tab' }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="copySiteUrl(targetSite)">
+                <Copy class="h-3.5 w-3.5" />
+                <span>{{ isZh ? '复制网址' : 'Copy URL' }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="togglePin(targetSite.id); closeMenu()">
+                <Pin class="h-3.5 w-3.5" :class="{ 'text-primary': targetSite.pinned }" />
+                <span>{{ targetSite.pinned ? (isZh ? '取消置顶' : 'Unpin') : (isZh ? '固定置顶' : 'Pin') }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-edit-site', targetSite); closeMenu()">
+                <Pencil class="h-3.5 w-3.5" />
+                <span>{{ t.editSite }}</span>
+              </button>
+            </li>
+            <div class="divider my-0.5" />
+            <li>
+              <button
+                type="button"
+                class="text-error hover:bg-error/15"
+                @click="deleteItem(targetSite.id); closeMenu()"
+              >
+                <Trash2 class="h-3.5 w-3.5" />
+                <span>{{ isZh ? '删除站点' : 'Delete Site' }}</span>
+              </button>
+            </li>
+          </ul>
+        </template>
+
+        <!-- Mode 2: Category Context Menu -->
+        <template v-else-if="targetCategory">
+          <div class="px-2.5 py-1.5 text-[11px] font-semibold opacity-60 truncate border-b border-base-content/10 mb-1">
+            {{ targetCategory.name }}
+          </div>
+          <ul class="menu menu-sm p-0 gap-0.5">
+            <li>
+              <button type="button" @click="emit('open-add-site', targetCategory.id); closeMenu()">
+                <Plus class="h-3.5 w-3.5 text-primary" />
+                <span>{{ isZh ? '在此分类添加站点' : 'Add Site Here' }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-edit-category', targetCategory); closeMenu()">
+                <Pencil class="h-3.5 w-3.5" />
+                <span>{{ t.editCategory }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="toggleCategoryCollapse(targetCategory.id); closeMenu()">
+                <ChevronsUpDown v-if="targetCategory.collapsed" class="h-3.5 w-3.5" />
+                <ChevronsDownUp v-else class="h-3.5 w-3.5" />
+                <span>
+                  {{
+                    targetCategory.collapsed
+                      ? isZh ? '展开此分类' : 'Expand Category'
+                      : isZh ? '收起此分类' : 'Collapse Category'
+                  }}
+                </span>
+              </button>
+            </li>
+            <div class="divider my-0.5" />
+            <li>
+              <button type="button" @click="setAllCategoriesCollapsed(false); closeMenu()">
+                <ChevronsUpDown class="h-3.5 w-3.5 opacity-70" />
+                <span>{{ isZh ? '展开全部分类' : 'Expand All' }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="setAllCategoriesCollapsed(true); closeMenu()">
+                <ChevronsDownUp class="h-3.5 w-3.5 opacity-70" />
+                <span>{{ isZh ? '收起全部分类' : 'Collapse All' }}</span>
+              </button>
+            </li>
+          </ul>
+        </template>
+
+        <!-- Mode 3: Global Workspace Context Menu -->
+        <template v-else>
+          <!-- Quick View Switcher Strip -->
+          <div class="mb-1 flex items-center justify-between gap-1 rounded-xl bg-base-200/75 p-1">
+            <button
+              v-for="v in viewOptions"
+              :key="v.id"
+              type="button"
+              class="btn btn-xs flex-1 border-0"
+              :class="settings.viewMode === v.id ? 'btn-primary shadow-xs' : 'btn-ghost opacity-75 hover:opacity-100'"
+              :title="t.views[v.id]"
+              @click="setViewMode(v.id); closeMenu()"
+            >
+              <component :is="v.icon" class="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <ul class="menu menu-sm p-0 gap-0.5">
+            <li>
+              <button type="button" @click="searchOpen = true; closeMenu()">
+                <Search class="h-3.5 w-3.5 text-primary" />
+                <span class="flex-1">{{ t.searchAction }}</span>
+                <kbd class="kbd kbd-xs opacity-60">/</kbd>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-add-site'); closeMenu()">
+                <Plus class="h-3.5 w-3.5 text-primary" />
+                <span>{{ t.addSite }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-add-category'); closeMenu()">
+                <FolderPlus class="h-3.5 w-3.5" />
+                <span>{{ t.addCategory }}</span>
+              </button>
+            </li>
+            <div class="divider my-0.5" />
+            <li>
+              <button type="button" @click="triggerSync">
+                <RefreshCw class="h-3.5 w-3.5 text-primary" />
+                <span>{{ isZh ? '立即双向云同步' : 'Sync Now' }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-batch-import'); closeMenu()">
+                <Cloud class="h-3.5 w-3.5" />
+                <span>{{ t.batchImport }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="cycleColorMode">
+                <component :is="modeIcon" class="h-3.5 w-3.5" />
+                <span>{{ isZh ? `切换模式（${modeLabel}）` : `Mode (${modeLabel})` }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="emit('open-tools'); closeMenu()">
+                <Wrench class="h-3.5 w-3.5" />
+                <span>{{ t.tools.button }}</span>
+              </button>
+            </li>
+            <li v-if="!isExtensionRuntime">
+              <button type="button" @click="emit('open-install-ext'); closeMenu()">
+                <Puzzle class="h-3.5 w-3.5 text-primary" />
+                <span>{{ isZh ? '安装浏览器扩展' : 'Install Extension' }}</span>
+              </button>
+            </li>
+            <div class="divider my-0.5" />
+            <li>
+              <button type="button" @click="emit('open-settings'); closeMenu()">
+                <Settings class="h-3.5 w-3.5" />
+                <span>{{ t.settings }}</span>
+              </button>
+            </li>
+          </ul>
+          <div class="mt-1 px-2 pt-1 text-[10px] opacity-45 border-t border-base-content/10 text-center">
+            {{ isZh ? '按住 Shift + 右键打开浏览器原菜单' : 'Shift + Right-click for browser menu' }}
+          </div>
+        </template>
+      </div>
+    </Transition>
+  </Teleport>
+</template>

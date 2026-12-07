@@ -1,10 +1,27 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Clock, Flame, History, Pin, SlidersHorizontal } from 'lucide-vue-next'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flame,
+  History,
+  Pencil,
+  Pin,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavItem } from '../types/navigation'
 import { parseIconSpec } from '../utils/iconStyle'
 import SiteIcon from './SiteIcon.vue'
+
+const emit = defineEmits<{
+  (e: 'edit-site', item: NavItem): void
+}>()
 
 function iconBgStyle(icon?: string): Record<string, string> | undefined {
   const bg = parseIconSpec(icon).bg
@@ -12,6 +29,7 @@ function iconBgStyle(icon?: string): Record<string, string> | undefined {
 }
 
 const {
+  items,
   settings,
   surfaceClass,
   pinnedItems,
@@ -22,7 +40,34 @@ const {
   historyFrequentDomains,
   t,
   recordVisit,
+  togglePin,
 } = useNavigationStore()
+
+const editingPinned = ref(false)
+const pinSearchQuery = ref('')
+
+const pinSearchCandidates = computed<NavItem[]>(() => {
+  const q = pinSearchQuery.value.trim().toLowerCase()
+  const unpinned = items.value.filter((i) => !i.pinned)
+  if (!q) return unpinned.slice(0, 6)
+  return unpinned
+    .filter(
+      (i) =>
+        i.title.toLowerCase().includes(q) ||
+        i.url.toLowerCase().includes(q) ||
+        (i.tags || []).some((tg) => tg.toLowerCase().includes(q)),
+    )
+    .slice(0, 8)
+})
+
+function togglePinnedEditor() {
+  editingPinned.value = !editingPinned.value
+  if (!editingPinned.value) pinSearchQuery.value = ''
+}
+
+function pinCandidate(item: NavItem) {
+  togglePin(item.id)
+}
 
 const frequentBodyRef = ref<HTMLElement | null>(null)
 const recentBodyRef = ref<HTMLElement | null>(null)
@@ -216,51 +261,126 @@ function openUrl(url: string) {
             {{ t.sections.pinned }}
             <span class="badge badge-ghost badge-xs">{{ pinnedItems.length }}</span>
           </h2>
-          <div v-if="pinnedTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
+          <div class="flex items-center gap-1 text-sm font-medium tabular-nums">
+            <template v-if="pinnedTotalPages > 1">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                :disabled="pinnedPage <= 1"
+                @click="pinnedPage--"
+              >
+                <ChevronLeft class="h-4 w-4" />
+              </button>
+              <span class="px-1 opacity-85">{{ pinnedPage }}/{{ pinnedTotalPages }}</span>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                :disabled="pinnedPage >= pinnedTotalPages"
+                @click="pinnedPage++"
+              >
+                <ChevronRight class="h-4 w-4" />
+              </button>
+            </template>
             <button
               type="button"
               class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
-              :disabled="pinnedPage <= 1"
-              @click="pinnedPage--"
+              :class="editingPinned ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+              :title="settings.locale === 'zh' ? '编辑固定置顶' : 'Edit Pinned'"
+              @click="togglePinnedEditor"
             >
-              <ChevronLeft class="h-4 w-4" />
-            </button>
-            <span class="px-1 opacity-85">{{ pinnedPage }}/{{ pinnedTotalPages }}</span>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
-              :disabled="pinnedPage >= pinnedTotalPages"
-              @click="pinnedPage++"
-            >
-              <ChevronRight class="h-4 w-4" />
+              <Check v-if="editingPinned" class="h-3.5 w-3.5" />
+              <Pencil v-else class="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
+        <!-- Inline Search-to-Pin Box (visible in edit mode) -->
+        <div
+          v-if="editingPinned"
+          class="mb-2.5 space-y-1.5 rounded-xl border border-base-content/15 bg-base-100/90 p-2 text-xs shadow-sm"
+        >
+          <div class="flex items-center gap-1.5 rounded-lg border border-base-content/15 bg-base-200/60 px-2 py-1">
+            <Search class="h-3.5 w-3.5 shrink-0 opacity-55" />
+            <input
+              v-model="pinSearchQuery"
+              type="text"
+              class="w-full bg-transparent text-xs outline-none"
+              :placeholder="settings.locale === 'zh' ? '搜索站内站点添加到置顶…' : 'Search sites to pin…'"
+            />
+            <button
+              v-if="pinSearchQuery"
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-4 w-4 min-h-0 opacity-60 hover:opacity-100"
+              @click="pinSearchQuery = ''"
+            >
+              <X class="h-3 w-3" />
+            </button>
+          </div>
+          <div v-if="pinSearchCandidates.length > 0" class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+            <button
+              v-for="cand in pinSearchCandidates"
+              :key="cand.id"
+              type="button"
+              class="btn btn-ghost btn-xs h-6 min-h-0 max-w-full gap-1 rounded-full border border-base-content/10 bg-base-200/70 px-2 font-normal hover:border-primary/45 hover:bg-primary/15"
+              @click="pinCandidate(cand)"
+            >
+              <SiteIcon :icon="cand.icon" :url="cand.url" img-class="h-3 w-3 rounded object-contain shrink-0" tone="solid" />
+              <span class="max-w-28 truncate text-[11px]">{{ cand.title }}</span>
+              <Plus class="h-3 w-3 shrink-0 text-primary" />
+            </button>
+          </div>
+          <div v-else class="px-1 py-0.5 text-[11px] opacity-55">
+            {{ settings.locale === 'zh' ? '暂无可添加的未置顶站点' : 'No unpinned sites match' }}
+          </div>
+        </div>
+
         <div v-if="pagedPinned.length > 0" class="quick-items-grid">
-          <button
+          <div
             v-for="item in pagedPinned"
             :key="item.id"
-            type="button"
-            class="btn btn-xs h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 font-normal hover:border-primary/40 hover:bg-primary/10"
-            @click="openItem(item)"
+            :data-ctx-site-id="item.id"
+            class="group flex items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 min-h-8 transition-colors hover:border-primary/40 hover:bg-primary/10"
           >
-            <span
-              v-if="item.icon && iconBgStyle(item.icon)"
-              class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
-              :style="iconBgStyle(item.icon)"
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+              @click="editingPinned ? emit('edit-site', item) : openItem(item)"
             >
-              <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="solid" />
-            </span>
-            <SiteIcon
-              v-else
-              :icon="item.icon"
-              :url="item.url"
-              img-class="h-4 w-4 shrink-0 rounded object-contain"
-              tone="solid"
-            />
-            <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
-          </button>
+              <span
+                v-if="item.icon && iconBgStyle(item.icon)"
+                class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
+                :style="iconBgStyle(item.icon)"
+              >
+                <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="solid" />
+              </span>
+              <SiteIcon
+                v-else
+                :icon="item.icon"
+                :url="item.url"
+                img-class="h-4 w-4 shrink-0 rounded object-contain"
+                tone="solid"
+              />
+              <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
+            </button>
+            <template v-if="editingPinned">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-5 w-5 min-h-0 opacity-70 hover:opacity-100"
+                :title="t.editSite"
+                @click.stop="emit('edit-site', item)"
+              >
+                <Pencil class="h-2.5 w-2.5" />
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-5 w-5 min-h-0 text-error opacity-75 hover:opacity-100"
+                :title="settings.locale === 'zh' ? '取消置顶' : 'Unpin'"
+                @click.stop="togglePin(item.id)"
+              >
+                <X class="h-3 w-3" />
+              </button>
+            </template>
+          </div>
         </div>
         <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
       </div>
@@ -395,6 +515,7 @@ function openUrl(url: string) {
           <button
             v-for="item in pagedFrequentItems"
             :key="item.id"
+            :data-ctx-site-id="item.id"
             type="button"
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-accent/40 hover:bg-accent/10"
             :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"
@@ -549,6 +670,7 @@ function openUrl(url: string) {
           <button
             v-for="item in pagedRecentItems"
             :key="item.id"
+            :data-ctx-site-id="item.id"
             type="button"
             class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-secondary/40 hover:bg-secondary/10"
             :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"

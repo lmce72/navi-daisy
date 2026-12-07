@@ -5,6 +5,7 @@ import AmbientBackground from './components/AmbientBackground.vue'
 import BatchImportModal from './components/BatchImportModal.vue'
 import CategoryModal from './components/CategoryModal.vue'
 import ClockCalendarBar from './components/ClockCalendarBar.vue'
+import ContextMenu from './components/ContextMenu.vue'
 import InstallExtensionModal from './components/InstallExtensionModal.vue'
 import NavigationViews from './components/NavigationViews.vue'
 import QuickSections from './components/QuickSections.vue'
@@ -117,7 +118,7 @@ function openEditCategory(cat: NavCategory) {
         <ClockCalendarBar
           v-if="settings.showClockCalendar || settings.showBoardCard || settings.showBrowserShortcuts"
         />
-        <QuickSections />
+        <QuickSections @edit-site="openEditSite" />
         <NavigationViews
           @add-site="openAddSite"
           @edit-site="openEditSite"
@@ -204,6 +205,18 @@ function openEditCategory(cat: NavCategory) {
         </button>
       </div>
     </Transition>
+
+    <!-- Custom Context-Aware Right-Click Menu -->
+    <ContextMenu
+      @open-add-site="openAddSite"
+      @open-edit-site="openEditSite"
+      @open-add-category="openAddCategory"
+      @open-edit-category="openEditCategory"
+      @open-batch-import="batchModalOpen = true"
+      @open-tools="toolsOpen = true"
+      @open-settings="settingsOpen = true"
+      @open-install-ext="installExtModalOpen = true"
+    />
 
     <!-- Theme-adaptive Undo Toast -->
     <UndoToast />
