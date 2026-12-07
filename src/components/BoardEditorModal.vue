@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  AArrowUp,
   Bold,
   CheckSquare,
   Code,
@@ -265,6 +266,14 @@ function onKeydown(e: KeyboardEvent) {
       <div class="mt-3 flex flex-wrap items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/45 px-2 py-1.5">
         <button type="button" class="btn btn-ghost btn-xs btn-circle" title="Heading" @click="insertAtCursor('## ', '', '标题')">
           <Heading2 class="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs btn-circle"
+          :title="settings.locale === 'zh' ? '放大选中文字字号' : 'Enlarge Text Size'"
+          @click="insertAtCursor('<span style=&quot;font-size: 1.4em&quot;>', '</span>', '放大文字')"
+        >
+          <AArrowUp class="h-3.5 w-3.5" />
         </button>
         <button type="button" class="btn btn-ghost btn-xs btn-circle" title="Bold" @click="insertAtCursor('**', '**', '加粗文本')">
           <Bold class="h-3.5 w-3.5" />

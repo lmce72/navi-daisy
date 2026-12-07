@@ -1,10 +1,12 @@
 /**
- * Lightweight, XSS-safe Markdown renderer with support for:
- * - Headings (#, ##, ###), paragraphs, line breaks
+ * Lightweight, XSS-safe Markdown + Safe-HTML renderer with support for:
+ * - Headings (#, ##, ###), paragraphs, preserved blank lines, line breaks
  * - Bold, italic, strikethrough, inline code, fenced code blocks
  * - Blockquotes, horizontal rules, ordered/unordered lists, task checkboxes
  * - Links [label](url), images ![alt](url or data:image/...)
  * - Inline icons: icon[lucide:rocket] or icon[mdi:star|#f59e0b]
+ * - Whitelisted safe HTML tags (e.g. <span style="font-size:1.5em">, <big>, <small>,
+ *   <font>, <mark>, <u>, <sub>, <sup>, <br>, <center>, <div>, <details>, <summary>)
  */
 
 function escapeHtml(raw: string): string {
@@ -23,6 +25,149 @@ function isSafeUrl(url: string, allowDataImage = false): boolean {
     return true
   }
   return false
+}
+
+const SAFE_HTML_TAGS = new Set([
+  'span',
+  'big',
+  'small',
+  'font',
+  'mark',
+  'u',
+  's',
+  'del',
+  'ins',
+  'sub',
+  'sup',
+  'b',
+  'strong',
+  'i',
+  'em',
+  'kbd',
+  'code',
+  'br',
+  'hr',
+  'a',
+  'img',
+  'abbr',
+  'div',
+  'p',
+  'center',
+  'details',
+  'summary',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'blockquote',
+  'ul',
+  'ol',
+  'li',
+])
+
+const VOID_HTML_TAGS = new Set(['br', 'hr', 'img'])
+
+const SAFE_CSS_PROPS = new Set([
+  'font-size',
+  'font-weight',
+  'font-style',
+  'color',
+  'background',
+  'background-color',
+  'text-decoration',
+  'text-align',
+  'letter-spacing',
+  'line-height',
+  'padding',
+  'padding-left',
+  'padding-right',
+  'padding-top',
+  'padding-bottom',
+  'margin',
+  'margin-left',
+  'margin-right',
+  'margin-top',
+  'margin-bottom',
+  'border',
+  'border-radius',
+  'opacity',
+  'display',
+  'gap',
+  'align-items',
+  'justify-content',
+  'width',
+  'max-width',
+  'height',
+  'max-height',
+])
+
+function sanitizeCssStyle(rawStyle: string): string {
+  const safeDecls: string[] = []
+  for (const part of rawStyle.split(';')) {
+    const colon = part.indexOf(':')
+    if (colon <= 0) continue
+    const prop = part.slice(0, colon).trim().toLowerCase()
+    const val = part.slice(colon + 1).trim()
+    if (!SAFE_CSS_PROPS.has(prop) || !val) continue
+    if (/url\s*\(|expression\s*\(|javascript:|@import|behavior\s*:/i.test(val)) continue
+    safeDecls.push(`${prop}: ${val}`)
+  }
+  return safeDecls.join('; ')
+}
+
+function sanitizeSafeHtmlTag(rawTag: string): string | null {
+  const match = rawTag.match(/^<\s*(\/?)\s*([a-z][a-z0-9]*)([\s\S]*?)(\/?)\s*>$/i)
+  if (!match) return null
+  const isClosing = match[1] === '/'
+  const tagName = match[2]!.toLowerCase()
+  const attrStr = match[3] || ''
+  const isSelfClosing = match[4] === '/' || VOID_HTML_TAGS.has(tagName)
+
+  if (!SAFE_HTML_TAGS.has(tagName)) return null
+  if (isClosing) {
+    return VOID_HTML_TAGS.has(tagName) ? '' : `</${tagName}>`
+  }
+
+  const safeAttrs: string[] = []
+  const attrRegex = /([a-z][a-z0-9-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gi
+  let m: RegExpExecArray | null
+  while ((m = attrRegex.exec(attrStr)) !== null) {
+    const name = m[1]!.toLowerCase()
+    const value = (m[2] ?? m[3] ?? m[4] ?? '').trim()
+    if (name.startsWith('on')) continue
+
+    if (name === 'style') {
+      const cleaned = sanitizeCssStyle(value)
+      if (cleaned) safeAttrs.push(`style="${escapeHtml(cleaned)}"`)
+    } else if (name === 'href' && tagName === 'a') {
+      if (isSafeUrl(value, false)) {
+        safeAttrs.push(`href="${escapeHtml(value)}"`, 'target="_blank"', 'rel="noopener noreferrer"')
+      }
+    } else if (name === 'src' && tagName === 'img') {
+      if (isSafeUrl(value, true)) {
+        safeAttrs.push(`src="${escapeHtml(value)}"`, 'loading="lazy"')
+      }
+    } else if (
+      name === 'color' ||
+      name === 'size' ||
+      name === 'align' ||
+      name === 'title' ||
+      name === 'alt' ||
+      name === 'width' ||
+      name === 'height'
+    ) {
+      if (value && !/[<>]/.test(value)) {
+        safeAttrs.push(`${name}="${escapeHtml(value)}"`)
+      }
+    } else if (name === 'open' && tagName === 'details') {
+      safeAttrs.push('open')
+    }
+  }
+
+  const attrsOut = safeAttrs.length > 0 ? ` ${safeAttrs.join(' ')}` : ''
+  return isSelfClosing ? `<${tagName}${attrsOut} />` : `<${tagName}${attrsOut}>`
 }
 
 function iconSpecToImg(spec: string): string {
@@ -64,33 +209,44 @@ function renderInline(raw: string): string {
     return `\u0000CODE${idx}\u0000`
   })
 
-  // 2. Escape remaining HTML
+  // 2. Extract whitelisted safe HTML tags before escaping remaining HTML
+  const htmlPlaceholders: string[] = []
+  text = text.replace(/<\/?[a-z][a-z0-9]*(?:\s+[^<>]*)?\/?>/gi, (tag) => {
+    const sanitized = sanitizeSafeHtmlTag(tag)
+    if (sanitized === null) return tag // unsafe tag will be HTML-escaped in step 3
+    const idx = htmlPlaceholders.length
+    htmlPlaceholders.push(sanitized)
+    return `\u0000HTML${idx}\u0000`
+  })
+
+  // 3. Escape remaining HTML (blocks <script>, <iframe>, etc.)
   text = escapeHtml(text)
 
-  // 3. Inline icons: icon[lucide:rocket] or icon[lucide:star|#f59e0b]
+  // 4. Inline icons: icon[lucide:rocket] or icon[lucide:star|#f59e0b]
   text = text.replace(/icon\[([^\]]+)\]/g, (_, spec: string) => iconSpecToImg(spec))
 
-  // 4. Images: ![alt](url)
+  // 5. Images: ![alt](url)
   text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt: string, url: string) => {
     const cleanUrl = url.replace(/&amp;/g, '&')
     if (!isSafeUrl(cleanUrl, true)) return escapeHtml(alt)
     return `<img src="${cleanUrl}" alt="${alt}" class="md-img" loading="lazy" />`
   })
 
-  // 5. Links: [label](url)
+  // 6. Links: [label](url)
   text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => {
     const cleanUrl = url.replace(/&amp;/g, '&')
     if (!isSafeUrl(cleanUrl, false)) return label
     return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="md-link">${label}</a>`
   })
 
-  // 6. Bold, italic, strikethrough
+  // 7. Bold, italic, strikethrough
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   text = text.replace(/__([^_]+)__/g, '<strong>$1</strong>')
   text = text.replace(/~~([^~]+)~~/g, '<del class="opacity-65">$1</del>')
   text = text.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>')
 
-  // 7. Restore code spans
+  // 8. Restore whitelisted HTML tags and code spans
+  text = text.replace(/\u0000HTML(\d+)\u0000/g, (_, idx: string) => htmlPlaceholders[Number(idx)] ?? '')
   text = text.replace(/\u0000CODE(\d+)\u0000/g, (_, idx: string) => codePlaceholders[Number(idx)] ?? '')
 
   return text
@@ -120,8 +276,11 @@ export function renderMarkdown(source: string): string {
       continue
     }
 
-    // Blank line
+    // Blank line: preserve explicit empty lines as real vertical line breaks!
     if (!line.trim()) {
+      if (out.length > 0) {
+        out.push('<div class="md-blank-line" aria-hidden="true"></div>')
+      }
       i += 1
       continue
     }

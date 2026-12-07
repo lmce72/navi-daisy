@@ -410,6 +410,24 @@
 .md-board .md-p:first-child {
   margin-top: 0;
 }
+.md-board .md-blank-line {
+  height: 0.95em;
+}
+.md-board big {
+  font-size: 1.35em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.md-board small {
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+.md-board mark {
+  background: color-mix(in oklab, var(--color-primary) 24%, transparent);
+  color: inherit;
+  padding: 0.05em 0.3em;
+  border-radius: 0.3em;
+}
 .md-board .md-ul {
   list-style: disc;
   padding-left: 1.15rem;
