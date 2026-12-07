@@ -333,7 +333,8 @@ export default {
           html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
           ''
 
-        const resolvedTitle = decodeEntities(ogTitle || tagTitle) || prettyFallback
+        // Prioritize actual HTML <title> tag first, falling back to og:title then hostname
+        const resolvedTitle = decodeEntities(tagTitle || ogTitle) || prettyFallback
         const resolvedDesc = decodeEntities(metaDesc).slice(0, 140)
         return jsonResponse({ title: resolvedTitle, description: resolvedDesc, hostname: host })
       } catch {
