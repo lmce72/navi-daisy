@@ -411,9 +411,8 @@ function remove() {
           />
         </label>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 items-start">
-          <!-- Visual Icon Preview + Background Color + Icon Color + Auto B/W -->
-          <div class="space-y-2 rounded-xl border border-base-content/15 bg-base-200/45 px-3 py-2">
+        <!-- Visual Icon Preview + Background Color + Icon Color + Auto B/W -->
+        <div class="space-y-2 rounded-xl border border-base-content/15 bg-base-200/45 px-3 py-2.5">
             <button
               type="button"
               class="flex w-full items-center gap-2.5 text-left"
@@ -488,10 +487,10 @@ function remove() {
             </div>
 
             <!-- Per-Icon Favicon Background Removal (Remove White / Remove Black / Invert) -->
-            <div class="flex flex-wrap items-center gap-1 border-t border-base-content/10 pt-1.5 text-[10px]">
+            <div class="flex flex-wrap items-center gap-1.5 border-t border-base-content/10 pt-2 text-xs">
               <button
                 type="button"
-                class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[10px]"
+                class="btn btn-xs h-6 min-h-0 rounded-full px-2.5 text-xs"
                 :class="iconBlend === 'multiply' ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
                 @click="toggleIconBlend('multiply')"
               >
@@ -499,7 +498,7 @@ function remove() {
               </button>
               <button
                 type="button"
-                class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[10px]"
+                class="btn btn-xs h-6 min-h-0 rounded-full px-2.5 text-xs"
                 :class="iconBlend === 'screen' ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
                 @click="toggleIconBlend('screen')"
               >
@@ -507,47 +506,22 @@ function remove() {
               </button>
               <button
                 type="button"
-                class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[10px]"
+                class="btn btn-xs h-6 min-h-0 rounded-full px-2.5 text-xs"
                 :class="iconInvert ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
                 @click="toggleIconInvert"
               >
                 {{ settings.locale === 'zh' ? '深色反白' : 'Invert' }}
               </button>
             </div>
-          </div>
-
-          <!-- Interactive Tag Chips Input -->
-          <div class="space-y-1.5">
-            <div class="join w-full">
-              <input
-                v-model="tagInput"
-                type="text"
-                class="input input-bordered input-sm join-item flex-1"
-                :placeholder="settings.locale === 'zh' ? '输入标签回车添加…' : 'Add tag + Enter…'"
-                @keydown.enter.prevent="addTagValue(tagInput)"
-                @keydown.,.prevent="addTagValue(tagInput)"
-              />
-              <button
-                type="button"
-                class="btn btn-sm btn-ghost border border-base-content/15 join-item"
-                @click="addTagValue(tagInput)"
-              >
-                <Plus class="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
         </div>
 
-        <!-- Selected Tags + Existing Library Tag Suggestions -->
-        <div
-          v-if="form.tags.length > 0 || allTags.length > 0"
-          class="space-y-2 rounded-xl bg-base-200/45 p-2.5"
-        >
+        <!-- Unified Tag Area: Selected Tags + Existing Tags + Inline Input on the Right -->
+        <div class="space-y-2 rounded-xl border border-base-content/15 bg-base-200/45 p-2.5">
           <div v-if="form.tags.length > 0" class="flex flex-wrap items-center gap-1.5">
             <span
               v-for="tg in form.tags"
               :key="tg"
-              class="badge badge-primary badge-sm gap-1 pr-1"
+              class="badge badge-primary h-7 gap-1.5 px-2.5 text-xs font-medium"
             >
               <span>#{{ tg }}</span>
               <button
@@ -555,25 +529,42 @@ function remove() {
                 class="hover:opacity-75"
                 @click="removeTag(tg)"
               >
-                <X class="h-3 w-3" />
+                <X class="h-3.5 w-3.5" />
               </button>
             </span>
           </div>
 
-          <div v-if="allTags.length > 0" class="flex flex-wrap items-center gap-1">
-            <span class="mr-1 inline-flex items-center gap-1 text-[11px] opacity-60">
-              <Tag class="h-3 w-3" />
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="mr-0.5 inline-flex items-center text-xs opacity-65">
+              <Tag class="h-4 w-4" />
             </span>
             <button
               v-for="entry in allTags.slice(0, 12)"
               :key="entry.tag"
               type="button"
-              class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[11px]"
+              class="btn btn-xs h-7 min-h-0 rounded-full px-2.5 text-xs font-medium"
               :class="form.tags.includes(entry.tag) ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
               @click="toggleSuggestedTag(entry.tag)"
             >
               #{{ entry.tag }}
             </button>
+            <div class="join min-w-36 flex-1">
+              <input
+                v-model="tagInput"
+                type="text"
+                class="input input-bordered input-xs h-7 min-h-0 join-item w-full text-xs"
+                :placeholder="settings.locale === 'zh' ? '输入标签回车添加…' : 'Add tag + Enter…'"
+                @keydown.enter.prevent="addTagValue(tagInput)"
+                @keydown.,.prevent="addTagValue(tagInput)"
+              />
+              <button
+                type="button"
+                class="btn btn-xs h-7 min-h-0 btn-ghost border border-base-content/15 join-item px-2"
+                @click="addTagValue(tagInput)"
+              >
+                <Plus class="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 

@@ -184,6 +184,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pureSearchMode: false,
   mobileListMode: 'compact',
   showPinned: true,
+  showPinnedLabels: true,
   showRecent: true,
   showFrequent: true,
   frequentLimit: 0,

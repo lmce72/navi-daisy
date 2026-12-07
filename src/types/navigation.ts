@@ -104,6 +104,7 @@ export interface AppSettings {
   pureSearchMode: boolean
   mobileListMode: MobileListMode
   showPinned: boolean
+  showPinnedLabels: boolean
   showRecent: boolean
   showFrequent: boolean
   frequentLimit: number

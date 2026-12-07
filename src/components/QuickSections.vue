@@ -69,18 +69,24 @@ function pinCandidate(item: NavItem) {
   togglePin(item.id)
 }
 
+const pinnedBodyRef = ref<HTMLElement | null>(null)
 const frequentBodyRef = ref<HTMLElement | null>(null)
 const recentBodyRef = ref<HTMLElement | null>(null)
+const autoPinnedPageSize = ref(6)
 const autoFrequentPageSize = ref(6)
 const autoRecentPageSize = ref(6)
 
-function computeThreeRowCapacity(el: HTMLElement | null, withVisits: boolean): number {
+function computeThreeRowCapacity(
+  el: HTMLElement | null,
+  withVisits: boolean,
+  showLabels = Boolean(settings.value.showSiteUrl),
+): number {
   if (!el || typeof window === 'undefined') return 6
   const width = el.clientWidth
   if (width <= 0) return 6
 
   const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  if (settings.value.showSiteUrl) {
+  if (showLabels) {
     // Matches .quick-items-grid: minmax(9.5rem, 1fr), gap 0.45rem
     const minCell = 9.5 * rootPx
     const gap = 0.45 * rootPx
@@ -90,7 +96,7 @@ function computeThreeRowCapacity(el: HTMLElement | null, withVisits: boolean): n
 
   // Icon-only or icon + visit count mode (flex-wrap, gap-1.5 = 0.375rem)
   const gap = 0.375 * rootPx
-  const firstBtn = el.querySelector('button') as HTMLElement | null
+  const firstBtn = el.querySelector('button, [data-ctx-site-id]') as HTMLElement | null
   let itemWidth = firstBtn && firstBtn.offsetWidth > 0 ? firstBtn.offsetWidth : 0
   if (itemWidth <= 0) {
     itemWidth = withVisits ? 3.8 * rootPx : 2.15 * rootPx
@@ -100,6 +106,11 @@ function computeThreeRowCapacity(el: HTMLElement | null, withVisits: boolean): n
 }
 
 function recalcAutoCapacities() {
+  autoPinnedPageSize.value = computeThreeRowCapacity(
+    pinnedBodyRef.value,
+    false,
+    settings.value.showPinnedLabels !== false,
+  )
   autoFrequentPageSize.value = computeThreeRowCapacity(
     frequentBodyRef.value,
     Boolean(settings.value.showClickCounts),
@@ -115,6 +126,7 @@ onMounted(() => {
     resizeObserver = new ResizeObserver(() => {
       recalcAutoCapacities()
     })
+    if (pinnedBodyRef.value) resizeObserver.observe(pinnedBodyRef.value)
     if (frequentBodyRef.value) resizeObserver.observe(frequentBodyRef.value)
     if (recentBodyRef.value) resizeObserver.observe(recentBodyRef.value)
   }
@@ -128,6 +140,7 @@ onBeforeUnmount(() => {
 
 watch(
   () => [
+    settings.value.showPinnedLabels,
     settings.value.showSiteUrl,
     settings.value.showClickCounts,
     settings.value.uiScale,
@@ -140,6 +153,7 @@ watch(
     nextTick(() => {
       if (resizeObserver) {
         resizeObserver.disconnect()
+        if (pinnedBodyRef.value) resizeObserver.observe(pinnedBodyRef.value)
         if (frequentBodyRef.value) resizeObserver.observe(frequentBodyRef.value)
         if (recentBodyRef.value) resizeObserver.observe(recentBodyRef.value)
       }
@@ -150,7 +164,9 @@ watch(
 
 const isManualPageSize = computed(() => Number(settings.value.quickCardPageSize) > 0)
 const pinnedPageSize = computed(() =>
-  isManualPageSize.value ? Math.max(1, Number(settings.value.quickCardPageSize)) : 6,
+  isManualPageSize.value
+    ? Math.max(1, Number(settings.value.quickCardPageSize))
+    : autoPinnedPageSize.value,
 )
 const frequentPageSize = computed(() =>
   isManualPageSize.value
@@ -166,7 +182,29 @@ const recentPageSize = computed(() =>
 const pinnedPage = ref(1)
 const frequentPage = ref(1)
 const recentPage = ref(1)
-const openCardSettings = ref<'frequent' | 'recent' | null>(null)
+const openCardSettings = ref<'pinned' | 'frequent' | 'recent' | null>(null)
+
+function commitPageInput(target: 'pinned' | 'frequent' | 'recent', e: Event) {
+  const input = e.target as HTMLInputElement
+  const raw = Number.parseInt(input.value.trim(), 10)
+  const max =
+    target === 'pinned'
+      ? pinnedTotalPages.value
+      : target === 'frequent'
+        ? frequentTotalPages.value
+        : recentTotalPages.value
+  const current =
+    target === 'pinned'
+      ? pinnedPage.value
+      : target === 'frequent'
+        ? frequentPage.value
+        : recentPage.value
+  const next = Number.isFinite(raw) ? Math.min(max, Math.max(1, raw)) : current
+  if (target === 'pinned') pinnedPage.value = next
+  else if (target === 'frequent') frequentPage.value = next
+  else recentPage.value = next
+  input.value = String(next)
+}
 
 function adjustPageSize(delta: number, currentEffective: number) {
   const next = Math.min(60, Math.max(1, currentEffective + delta))
@@ -251,7 +289,7 @@ function openUrl(url: string) {
     <!-- 1. Pinned -->
     <div
       v-if="settings.showPinned"
-      class="card border border-base-content/10 shadow-sm"
+      class="card relative overflow-visible border border-base-content/10 shadow-sm"
       :class="surfaceClass"
     >
       <div class="card-body p-4">
@@ -271,7 +309,19 @@ function openUrl(url: string) {
               >
                 <ChevronLeft class="h-4 w-4" />
               </button>
-              <span class="px-1 opacity-85">{{ pinnedPage }}/{{ pinnedTotalPages }}</span>
+              <span class="inline-flex items-center px-0.5 opacity-90">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  :value="pinnedPage"
+                  class="w-7 rounded-md bg-transparent px-0.5 text-center text-sm font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
+                  :aria-label="settings.locale === 'zh' ? '跳转页码' : 'Jump to page'"
+                  @focus="($event.target as HTMLInputElement).select()"
+                  @keydown.enter="commitPageInput('pinned', $event); ($event.target as HTMLInputElement).blur()"
+                  @blur="commitPageInput('pinned', $event)"
+                />
+                <span class="opacity-65">/{{ pinnedTotalPages }}</span>
+              </span>
               <button
                 type="button"
                 class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
@@ -291,6 +341,56 @@ function openUrl(url: string) {
               <Check v-if="editingPinned" class="h-3.5 w-3.5" />
               <Pencil v-else class="h-3.5 w-3.5" />
             </button>
+
+            <!-- Inline Quick Customize Popover for Pinned -->
+            <div class="relative">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                :class="openCardSettings === 'pinned' ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+                :title="settings.locale === 'zh' ? '自定义视图' : 'Customize View'"
+                @click.stop="openCardSettings = openCardSettings === 'pinned' ? null : 'pinned'"
+              >
+                <SlidersHorizontal class="h-3.5 w-3.5" />
+              </button>
+              <div
+                v-if="openCardSettings === 'pinned'"
+                class="fixed inset-0 z-20"
+                @click="openCardSettings = null"
+              />
+              <div
+                v-if="openCardSettings === 'pinned'"
+                class="absolute right-0 top-full z-30 mt-1.5 w-52 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
+                @click.stop
+              >
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示网站标签' : 'Show Site Labels' }}</span>
+                  <input v-model="settings.showPinnedLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                  <div class="flex items-center gap-1">
+                    <span>{{ settings.locale === 'zh' ? '每页条目' : 'Per Page' }}</span>
+                    <button
+                      v-if="isManualPageSize"
+                      type="button"
+                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                      :title="settings.locale === 'zh' ? '恢复自动计算 3 行容量' : 'Reset to auto 3-row capacity'"
+                      @click="resetAutoPageSize"
+                    >
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </button>
+                    <span v-else class="badge badge-ghost badge-xs opacity-70">
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-1 tabular-nums">
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-1, pinnedPageSize)">-</button>
+                    <span class="w-6 text-center font-medium">{{ pinnedPageSize }}</span>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(1, pinnedPageSize)">+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -334,12 +434,20 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <div v-if="pagedPinned.length > 0" class="quick-items-grid">
+        <div
+          v-if="pagedPinned.length > 0"
+          ref="pinnedBodyRef"
+          :class="settings.showPinnedLabels !== false ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+        >
           <div
             v-for="item in pagedPinned"
             :key="item.id"
             :data-ctx-site-id="item.id"
-            class="group flex items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/60 px-2.5 py-1.5 min-h-8 transition-colors hover:border-primary/40 hover:bg-primary/10"
+            class="group flex items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/60 min-h-8 transition-colors hover:border-primary/40 hover:bg-primary/10"
+            :class="[
+              settings.showPinnedLabels !== false ? 'px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-bottom',
+            ]"
+            :data-tip="settings.showPinnedLabels === false ? item.title : undefined"
           >
             <button
               type="button"
@@ -360,7 +468,12 @@ function openUrl(url: string) {
                 img-class="h-4 w-4 shrink-0 rounded object-contain"
                 tone="solid"
               />
-              <span class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
+              <span
+                v-if="settings.showPinnedLabels !== false"
+                class="min-w-0 flex-1 truncate text-left text-xs font-medium"
+              >
+                {{ item.title }}
+              </span>
             </button>
             <template v-if="editingPinned">
               <button
@@ -418,7 +531,19 @@ function openUrl(url: string) {
               >
                 <ChevronLeft class="h-4 w-4" />
               </button>
-              <span class="px-1 opacity-85">{{ frequentPage }}/{{ frequentTotalPages }}</span>
+              <span class="inline-flex items-center px-0.5 opacity-90">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  :value="frequentPage"
+                  class="w-7 rounded-md bg-transparent px-0.5 text-center text-sm font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
+                  :aria-label="settings.locale === 'zh' ? '跳转页码' : 'Jump to page'"
+                  @focus="($event.target as HTMLInputElement).select()"
+                  @keydown.enter="commitPageInput('frequent', $event); ($event.target as HTMLInputElement).blur()"
+                  @blur="commitPageInput('frequent', $event)"
+                />
+                <span class="opacity-65">/{{ frequentTotalPages }}</span>
+              </span>
               <button
                 type="button"
                 class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
@@ -578,7 +703,19 @@ function openUrl(url: string) {
               >
                 <ChevronLeft class="h-4 w-4" />
               </button>
-              <span class="px-1 opacity-85">{{ recentPage }}/{{ recentTotalPages }}</span>
+              <span class="inline-flex items-center px-0.5 opacity-90">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  :value="recentPage"
+                  class="w-7 rounded-md bg-transparent px-0.5 text-center text-sm font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
+                  :aria-label="settings.locale === 'zh' ? '跳转页码' : 'Jump to page'"
+                  @focus="($event.target as HTMLInputElement).select()"
+                  @keydown.enter="commitPageInput('recent', $event); ($event.target as HTMLInputElement).blur()"
+                  @blur="commitPageInput('recent', $event)"
+                />
+                <span class="opacity-65">/{{ recentTotalPages }}</span>
+              </span>
               <button
                 type="button"
                 class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
