@@ -15,9 +15,92 @@ interface CloudFontMeta {
 }
 
 const CONFIG_KEY = 'navi-daisy:config'
+const HISTORY_INDEX_KEY = 'navi-daisy:history:index'
+const HISTORY_PREFIX = 'navi-daisy:history:'
+const MAX_HISTORY_SNAPSHOTS = 20
 const FONTS_INDEX_KEY = 'navi-daisy:fonts:index'
 const FONT_PREFIX = 'navi-daisy:font:'
 const FAVICON_PREFIX = 'navi-daisy:favicon:'
+
+interface CloudSnapshotMeta {
+  id: string
+  savedAt: string
+  reason: 'auto' | 'pre-restore'
+  itemCount: number
+  categoryCount: number
+  activeProfileName: string
+  hasWallpaper: boolean
+  bytes: number
+}
+
+async function readHistoryIndex(kv: KVNamespace): Promise<CloudSnapshotMeta[]> {
+  const raw = await kv.get(HISTORY_INDEX_KEY)
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? (parsed as CloudSnapshotMeta[]) : []
+  } catch {
+    return []
+  }
+}
+
+async function archiveCurrentConfig(
+  kv: KVNamespace,
+  reason: 'auto' | 'pre-restore' = 'auto',
+): Promise<void> {
+  try {
+    const existingRaw = await kv.get(CONFIG_KEY)
+    if (!existingRaw) return
+    const parsed = JSON.parse(existingRaw) as {
+      categories?: unknown[]
+      items?: unknown[]
+      profiles?: Array<{ id?: string; name?: string; bgType?: string; bgImage?: string }>
+      settings?: { activeProfileId?: string }
+    }
+    const activeId = parsed.settings?.activeProfileId
+    const activeProf =
+      (parsed.profiles || []).find((p) => p.id === activeId) || (parsed.profiles || [])[0]
+    const hasWallpaper = Boolean(activeProf?.bgType === 'image' && activeProf?.bgImage)
+    const activeProfileName = activeProf?.name || 'Default'
+    const itemCount = Array.isArray(parsed.items) ? parsed.items.length : 0
+    const categoryCount = Array.isArray(parsed.categories) ? parsed.categories.length : 0
+
+    const list = await readHistoryIndex(kv)
+    const latest = list[0]
+    // Throttle redundant auto-snapshots within 90s unless wallpaper/profile/counts changed
+    if (
+      reason === 'auto' &&
+      latest &&
+      Date.now() - Date.parse(latest.savedAt) < 90_000 &&
+      latest.hasWallpaper === hasWallpaper &&
+      latest.itemCount === itemCount &&
+      latest.activeProfileName === activeProfileName
+    ) {
+      return
+    }
+
+    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+    const meta: CloudSnapshotMeta = {
+      id,
+      savedAt: new Date().toISOString(),
+      reason,
+      itemCount,
+      categoryCount,
+      activeProfileName,
+      hasWallpaper,
+      bytes: existingRaw.length,
+    }
+    await kv.put(`${HISTORY_PREFIX}${id}`, existingRaw)
+    list.unshift(meta)
+    const dropped = list.splice(MAX_HISTORY_SNAPSHOTS)
+    await kv.put(HISTORY_INDEX_KEY, JSON.stringify(list))
+    for (const old of dropped) {
+      await kv.delete(`${HISTORY_PREFIX}${old.id}`).catch(() => {})
+    }
+  } catch {
+    // never block sync if archival fails
+  }
+}
 
 const UNIFIED_FALLBACK_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>'
@@ -301,12 +384,63 @@ export default {
           return jsonResponse({ error: 'Malformed JSON' }, 400)
         }
 
+        await archiveCurrentConfig(env.NAVI_KV, 'auto')
         await env.NAVI_KV.put(CONFIG_KEY, raw)
         console.log(JSON.stringify({ event: 'sync_put', bytes: raw.length }))
         return jsonResponse({ ok: true, updatedAt: new Date().toISOString() })
       }
 
       return jsonResponse({ error: 'Method not allowed' }, 405)
+    }
+
+    // =========================================================================
+    // Cloud Version History API: GET /api/sync/history & POST /api/sync/restore
+    // =========================================================================
+    if (url.pathname === '/api/sync/history') {
+      if (!env.NAVI_KV) {
+        return jsonResponse({ error: 'NAVI_KV binding not configured' }, 500)
+      }
+      if (!isAuthorized(request, env)) {
+        return jsonResponse({ error: 'Unauthorized: invalid sync secret' }, 401)
+      }
+      if (request.method === 'GET') {
+        const snapshots = await readHistoryIndex(env.NAVI_KV)
+        return jsonResponse({ snapshots })
+      }
+      return jsonResponse({ error: 'Method not allowed' }, 405)
+    }
+
+    if (url.pathname === '/api/sync/restore') {
+      if (!env.NAVI_KV) {
+        return jsonResponse({ error: 'NAVI_KV binding not configured' }, 500)
+      }
+      if (!isAuthorized(request, env)) {
+        return jsonResponse({ error: 'Unauthorized: invalid sync secret' }, 401)
+      }
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed' }, 405)
+      }
+      try {
+        const body = (await request.json()) as { id?: string }
+        const id = String(body.id || '').trim()
+        if (!id || id.includes('/')) {
+          return jsonResponse({ error: 'Invalid snapshot id' }, 400)
+        }
+        const snapRaw = await env.NAVI_KV.get(`${HISTORY_PREFIX}${id}`)
+        if (!snapRaw) {
+          return jsonResponse({ error: 'Snapshot not found' }, 404)
+        }
+        // Archive current state before restoring so every restore is reversible
+        await archiveCurrentConfig(env.NAVI_KV, 'pre-restore')
+        const parsed = JSON.parse(snapRaw) as Record<string, unknown>
+        parsed.exportedAt = new Date().toISOString()
+        const restoredText = JSON.stringify(parsed, null, 2)
+        await env.NAVI_KV.put(CONFIG_KEY, restoredText)
+        console.log(JSON.stringify({ event: 'sync_restore', id, bytes: restoredText.length }))
+        return jsonResponse({ ok: true, restoredId: id, updatedAt: parsed.exportedAt })
+      } catch {
+        return jsonResponse({ error: 'Failed to restore snapshot' }, 400)
+      }
     }
 
     // =========================================================================

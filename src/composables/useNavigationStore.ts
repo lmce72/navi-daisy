@@ -55,7 +55,15 @@ function loadJSON<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
     if (!raw) return deepClone(fallback)
-    return JSON.parse(raw) as T
+    const parsed = JSON.parse(raw) as unknown
+    if (parsed === null || parsed === undefined) return deepClone(fallback)
+    if (Array.isArray(fallback)) {
+      if (!Array.isArray(parsed)) return deepClone(fallback)
+      if (fallback.length > 0 && parsed.length === 0) return deepClone(fallback)
+    } else if (typeof fallback === 'object') {
+      if (typeof parsed !== 'object' || Array.isArray(parsed)) return deepClone(fallback)
+    }
+    return parsed as T
   } catch {
     return deepClone(fallback)
   }
@@ -84,6 +92,19 @@ const settings = ref<AppSettings>({
 })
 
 const cloudFonts = ref<CloudFontMeta[]>([])
+
+export interface CloudSnapshotMeta {
+  id: string
+  savedAt: string
+  reason: 'auto' | 'pre-restore'
+  itemCount: number
+  categoryCount: number
+  activeProfileName: string
+  hasWallpaper: boolean
+  bytes: number
+}
+
+const cloudHistory = ref<CloudSnapshotMeta[]>([])
 
 const DEFAULT_CLOUD_ORIGIN = 'https://navi-daisy.rss-cf-proxy.workers.dev'
 
@@ -1272,7 +1293,7 @@ async function syncBidirectionalInternal(silent = false): Promise<boolean> {
       searchEngines.value = Array.from(engMap.values())
     }
 
-    // 4. Merge Atmosphere Profiles (union by id, preserving bgImage if one side has it)
+    // 4. Merge Atmosphere Profiles (union by id; never let an unedited default mesh overwrite a custom image wallpaper!)
     const remoteProfiles = Array.isArray(remote.profiles) ? remote.profiles : []
     if (remoteProfiles.length > 0) {
       const profMap = new Map<string, AtmosphereProfile>()
@@ -1281,10 +1302,17 @@ async function syncBidirectionalInternal(silent = false): Promise<boolean> {
       for (const p of first) profMap.set(p.id, deepClone(p))
       for (const p of second) {
         const prev = profMap.get(p.id)
-        profMap.set(p.id, {
-          ...deepClone(p),
-          bgImage: p.bgImage || prev?.bgImage || '',
-        })
+        const secondIsDefaultMesh = p.bgType === 'mesh' && !p.bgImage
+        const prevHasWallpaper = Boolean(prev && prev.bgType === 'image' && prev.bgImage)
+        if (!remoteIsNewer && secondIsDefaultMesh && prevHasWallpaper && prev) {
+          // Local untouched default profile must not clobber remote custom wallpaper & opacity
+          profMap.set(p.id, deepClone(prev))
+        } else {
+          profMap.set(p.id, {
+            ...deepClone(p),
+            bgImage: p.bgImage || prev?.bgImage || '',
+          })
+        }
       }
       profiles.value = Array.from(profMap.values())
     }
@@ -1877,7 +1905,65 @@ export function useNavigationStore() {
   }
 
   async function syncBidirectional(): Promise<boolean> {
-    return syncBidirectionalInternal(false)
+    const ok = await syncBidirectionalInternal(false)
+    if (ok) void fetchCloudHistory()
+    return ok
+  }
+
+  function resolveSyncHistoryBase(): string {
+    const ep = resolveSyncEndpoint(cloudSync.value.endpoint)
+    if (!ep) return `${DEFAULT_CLOUD_ORIGIN}/api/sync`
+    return ep.replace(/\/+$/, '')
+  }
+
+  async function fetchCloudHistory(): Promise<CloudSnapshotMeta[]> {
+    if (cloudSync.value.provider !== 'rest') {
+      cloudHistory.value = []
+      return []
+    }
+    try {
+      const res = await fetch(`${resolveSyncHistoryBase()}/history`, {
+        method: 'GET',
+        headers: buildSyncHeaders(),
+      })
+      if (!res.ok) return cloudHistory.value
+      const data = (await res.json()) as { snapshots?: CloudSnapshotMeta[] }
+      cloudHistory.value = Array.isArray(data.snapshots) ? data.snapshots : []
+      return cloudHistory.value
+    } catch {
+      return cloudHistory.value
+    }
+  }
+
+  async function restoreCloudSnapshot(id: string): Promise<boolean> {
+    if (!id || cloudSync.value.provider !== 'rest') return false
+    markSyncState('syncing')
+    try {
+      const res = await fetch(`${resolveSyncHistoryBase()}/restore`, {
+        method: 'POST',
+        headers: buildSyncHeaders(),
+        body: JSON.stringify({ id }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const pulled = await pullFromCloudInternal(true)
+      await fetchCloudHistory()
+      if (pulled) {
+        pushToast(
+          settings.value.locale === 'zh'
+            ? '已成功还原到所选历史版本（原版本已自动备份）'
+            : 'Restored selected history snapshot (previous state backed up)',
+          'success',
+        )
+      }
+      return pulled
+    } catch {
+      markSyncState('error')
+      pushToast(
+        settings.value.locale === 'zh' ? '历史版本还原失败' : 'Failed to restore snapshot',
+        'error',
+      )
+      return false
+    }
   }
 
   function resolveFontsApiBase(): string {
@@ -2249,6 +2335,7 @@ export function useNavigationStore() {
     surfaceClass,
     cloudSync,
     syncState,
+    cloudHistory,
     cloudFonts,
     localCacheStats,
     aiConfig,
@@ -2292,6 +2379,8 @@ export function useNavigationStore() {
     pushToCloud,
     pullFromCloud,
     syncBidirectional,
+    fetchCloudHistory,
+    restoreCloudSnapshot,
     refreshLocalCacheStats,
     warmLocalCache,
     purgeLocalCache,

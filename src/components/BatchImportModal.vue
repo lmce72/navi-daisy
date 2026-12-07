@@ -9,7 +9,11 @@ import {
   FileJson,
   FileSpreadsheet,
   FileUp,
+  History,
+  Image as ImageIcon,
   Play,
+  RefreshCw,
+  RotateCcw,
   Upload,
   X,
 } from 'lucide-vue-next'
@@ -29,6 +33,7 @@ const {
   sortedCategories,
   settings,
   cloudSync,
+  cloudHistory,
   localCacheStats,
   t,
   batchAddItems,
@@ -37,6 +42,8 @@ const {
   pushToCloud,
   pullFromCloud,
   syncBidirectional,
+  fetchCloudHistory,
+  restoreCloudSnapshot,
   refreshLocalCacheStats,
   warmLocalCache,
   purgeLocalCache,
@@ -44,6 +51,25 @@ const {
 } = useNavigationStore()
 
 const cachingLocal = ref(false)
+const loadingHistory = ref(false)
+const restoringId = ref('')
+
+async function handleRefreshHistory() {
+  loadingHistory.value = true
+  await fetchCloudHistory()
+  loadingHistory.value = false
+}
+
+async function handleRestoreSnapshot(id: string, savedAt: string) {
+  const isZh = settings.value.locale === 'zh'
+  const msg = isZh
+    ? `确定要还原到 ${new Date(savedAt).toLocaleString()} 的云端快照吗？当前云端状态会自动备份一份历史版本。`
+    : `Restore cloud snapshot from ${new Date(savedAt).toLocaleString()}? Your current state will be archived automatically.`
+  if (!window.confirm(msg)) return
+  restoringId.value = id
+  await restoreCloudSnapshot(id)
+  restoringId.value = ''
+}
 
 function formatCacheBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -66,8 +92,12 @@ async function handlePurgeLocalCache() {
 watch(
   () => props.open,
   (isOpen) => {
-    if (isOpen) void refreshLocalCacheStats()
+    if (isOpen) {
+      void refreshLocalCacheStats()
+      void handleRefreshHistory()
+    }
   },
+  { immediate: true },
 )
 
 const activeTab = ref<'cloud' | 'batch' | 'js' | 'json'>('cloud')
@@ -612,6 +642,74 @@ async function handleBidirectionalSync() {
               <CloudDownload class="h-3.5 w-3.5" />
               {{ t.sync.pull }}
             </button>
+          </div>
+        </div>
+
+        <!-- Cloud Version History & 1-Click Restore -->
+        <div
+          v-if="cloudSync.provider === 'rest'"
+          class="space-y-2 rounded-2xl border border-base-content/10 bg-base-200/45 p-3 text-xs"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 font-semibold">
+              <History class="h-3.5 w-3.5 text-primary" />
+              {{ settings.locale === 'zh' ? '云端历史版本还原（最多保留 20 份）' : 'Cloud Version History (Last 20)' }}
+            </span>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :disabled="loadingHistory"
+              :title="settings.locale === 'zh' ? '刷新历史版本' : 'Refresh history'"
+              @click="handleRefreshHistory"
+            >
+              <RefreshCw class="h-3 w-3" :class="{ 'animate-spin': loadingHistory }" />
+            </button>
+          </div>
+
+          <div v-if="cloudHistory.length > 0" class="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
+            <div
+              v-for="snap in cloudHistory"
+              :key="snap.id"
+              class="flex items-center justify-between gap-2 rounded-xl border border-base-content/10 bg-base-100/75 px-2.5 py-1.5"
+            >
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-medium tabular-nums">
+                    {{ new Date(snap.savedAt).toLocaleString() }}
+                  </span>
+                  <span
+                    v-if="snap.hasWallpaper"
+                    class="badge badge-primary badge-soft badge-xs gap-0.5"
+                  >
+                    <ImageIcon class="h-2.5 w-2.5" />
+                    {{ settings.locale === 'zh' ? '含壁纸' : 'Wallpaper' }}
+                  </span>
+                  <span v-if="snap.reason === 'pre-restore'" class="badge badge-ghost badge-xs">
+                    {{ settings.locale === 'zh' ? '还原前备份' : 'Pre-restore' }}
+                  </span>
+                </div>
+                <div class="mt-0.5 truncate text-[11px] opacity-65">
+                  {{ snap.activeProfileName }} · {{ snap.itemCount }} {{ settings.locale === 'zh' ? '个站点' : 'sites' }} · {{ formatCacheBytes(snap.bytes) }}
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn btn-outline btn-xs shrink-0 gap-1 rounded-full"
+                :disabled="Boolean(restoringId)"
+                @click="handleRestoreSnapshot(snap.id, snap.savedAt)"
+              >
+                <span v-if="restoringId === snap.id" class="loading loading-spinner loading-xs" />
+                <RotateCcw v-else class="h-3 w-3" />
+                <span>{{ settings.locale === 'zh' ? '还原' : 'Restore' }}</span>
+              </button>
+            </div>
+          </div>
+          <div v-else class="py-2 text-center text-[11px] opacity-60">
+            {{
+              settings.locale === 'zh'
+                ? '每次推送云端同步前会自动归档旧版本，方便随时一键回滚。'
+                : 'Previous cloud configs are archived automatically before each sync.'
+            }}
           </div>
         </div>
 
