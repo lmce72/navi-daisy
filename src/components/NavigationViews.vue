@@ -202,101 +202,106 @@ function hostOf(url: string): string {
 
 <template>
   <section class="space-y-4">
-    <!-- Toolbar: Sticky below TopNavbar when scrolling (Sort controls + Batch Edit + Expand/Collapse) -->
+    <!-- Sticky Floating Toolbar: Sort controls + Batch Edit + Tag Filter Bar -->
     <div
-      class="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-base-content/12 bg-base-100/72 px-2.5 py-1.5 shadow-sm backdrop-blur-xl transition-all"
+      class="sticky top-14 z-20 space-y-2 rounded-2xl border border-base-content/12 bg-base-100/72 px-2.5 py-2 shadow-sm backdrop-blur-xl transition-all"
     >
-      <div class="flex flex-wrap items-center gap-1.5">
-        <div
-          class="tooltip tooltip-bottom inline-flex items-center justify-center px-1 opacity-70"
-          :data-tip="t.sort.label"
-        >
-          <ArrowUpDown class="h-3.5 w-3.5" />
-        </div>
-        <div class="join rounded-xl bg-base-200/70 p-0.5">
-          <button
-            v-for="opt in sortOptions"
-            :key="opt.id"
-            type="button"
-            class="btn btn-xs join-item border-0 gap-1"
-            :class="
-              settings.sortMode === opt.id
-                ? 'btn-neutral shadow-xs'
-                : 'btn-ghost opacity-75 hover:opacity-100'
-            "
-            @click="setSortMode(opt.id)"
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div
+            class="tooltip tooltip-bottom inline-flex items-center justify-center px-1 opacity-70"
+            :data-tip="t.sort.label"
           >
-            <component :is="opt.icon" class="h-3 w-3" />
-            <span>{{ t.sort[opt.id] }}</span>
-          </button>
+            <ArrowUpDown class="h-3.5 w-3.5" />
+          </div>
+          <div class="join rounded-xl bg-base-200/70 p-0.5">
+            <button
+              v-for="opt in sortOptions"
+              :key="opt.id"
+              type="button"
+              class="btn btn-xs join-item border-0 gap-1"
+              :class="
+                settings.sortMode === opt.id
+                  ? 'btn-neutral shadow-xs'
+                  : 'btn-ghost opacity-75 hover:opacity-100'
+              "
+              @click="setSortMode(opt.id)"
+            >
+              <component :is="opt.icon" class="h-3 w-3" />
+              <span>{{ t.sort[opt.id] }}</span>
+            </button>
+          </div>
+          <span
+            v-if="settings.sortMode === 'manual'"
+            class="hidden md:inline-flex items-center gap-1 text-xs opacity-70 ml-1"
+          >
+            <GripVertical class="h-3.5 w-3.5" />
+            {{ t.sort.dragHint }}
+          </span>
         </div>
-        <span
-          v-if="settings.sortMode === 'manual'"
-          class="hidden md:inline-flex items-center gap-1 text-xs opacity-70 ml-1"
-        >
-          <GripVertical class="h-3.5 w-3.5" />
-          {{ t.sort.dragHint }}
-        </span>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            class="btn btn-xs gap-1"
+            :class="selectionMode ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+            @click="toggleSelectionMode"
+          >
+            <CheckSquare class="h-3.5 w-3.5" />
+            <span>{{ selectionMode ? t.batchSelect.done : t.batchSelect.toggle }}</span>
+          </button>
+
+          <template v-if="settings.viewMode !== 'category'">
+            <div class="tooltip tooltip-bottom" :data-tip="settings.locale === 'zh' ? '展开全部' : 'Expand All'">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs bg-base-200/70 gap-1"
+                @click="setAllCategoriesCollapsed(false)"
+              >
+                <ChevronsUpDown class="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div class="tooltip tooltip-bottom" :data-tip="settings.locale === 'zh' ? '收起全部' : 'Collapse All'">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs bg-base-200/70 gap-1"
+                @click="setAllCategoriesCollapsed(true)"
+              >
+                <ChevronsDownUp class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </template>
+        </div>
       </div>
 
-      <div class="flex items-center gap-1.5">
+      <!-- Tag Filter Bar (sticks together with sort toolbar when scrolling) -->
+      <div
+        v-if="allTags.length > 0"
+        class="flex flex-wrap items-center gap-1.5 border-t border-base-content/10 pt-1.5"
+      >
+        <span class="inline-flex items-center gap-1 px-1 text-xs opacity-65">
+          <Tag class="h-3.5 w-3.5" />
+        </span>
         <button
           type="button"
-          class="btn btn-xs gap-1"
-          :class="selectionMode ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-          @click="toggleSelectionMode"
+          class="btn btn-xs rounded-full"
+          :class="!activeTagFilter ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+          @click="activeTagFilter = ''"
         >
-          <CheckSquare class="h-3.5 w-3.5" />
-          <span>{{ selectionMode ? t.batchSelect.done : t.batchSelect.toggle }}</span>
+          {{ settings.locale === 'zh' ? '全部' : 'All' }}
         </button>
-
-        <template v-if="settings.viewMode !== 'category'">
-          <div class="tooltip tooltip-bottom" :data-tip="settings.locale === 'zh' ? '展开全部' : 'Expand All'">
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs bg-base-200/70 gap-1"
-              @click="setAllCategoriesCollapsed(false)"
-            >
-              <ChevronsUpDown class="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div class="tooltip tooltip-bottom" :data-tip="settings.locale === 'zh' ? '收起全部' : 'Collapse All'">
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs bg-base-200/70 gap-1"
-              @click="setAllCategoriesCollapsed(true)"
-            >
-              <ChevronsDownUp class="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </template>
+        <button
+          v-for="entry in allTags"
+          :key="entry.tag"
+          type="button"
+          class="btn btn-xs rounded-full gap-1"
+          :class="activeTagFilter === entry.tag ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+          @click="activeTagFilter = activeTagFilter === entry.tag ? '' : entry.tag"
+        >
+          <span>#{{ entry.tag }}</span>
+          <span class="opacity-65 text-[10px]">{{ entry.count }}</span>
+        </button>
       </div>
-    </div>
-
-    <!-- Tag Filter Bar (shown when library has tags) -->
-    <div v-if="allTags.length > 0" class="flex flex-wrap items-center gap-1.5">
-      <span class="inline-flex items-center gap-1 text-xs opacity-65">
-        <Tag class="h-3.5 w-3.5" />
-      </span>
-      <button
-        type="button"
-        class="btn btn-xs rounded-full"
-        :class="!activeTagFilter ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-        @click="activeTagFilter = ''"
-      >
-        {{ settings.locale === 'zh' ? '全部' : 'All' }}
-      </button>
-      <button
-        v-for="entry in allTags"
-        :key="entry.tag"
-        type="button"
-        class="btn btn-xs rounded-full gap-1"
-        :class="activeTagFilter === entry.tag ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-        @click="activeTagFilter = activeTagFilter === entry.tag ? '' : entry.tag"
-      >
-        <span>#{{ entry.tag }}</span>
-        <span class="opacity-65 text-[10px]">{{ entry.count }}</span>
-      </button>
     </div>
 
     <!-- Batch Selection Action Bar -->
