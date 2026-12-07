@@ -70,7 +70,7 @@ watch(
   },
 )
 
-const activeTab = ref<'batch' | 'js' | 'json' | 'cloud'>('batch')
+const activeTab = ref<'cloud' | 'batch' | 'js' | 'json'>('cloud')
 const targetCategoryId = ref('')
 const rawText = ref('')
 const includeDesc = ref(true)
@@ -326,8 +326,18 @@ async function handleBidirectionalSync() {
         </button>
       </div>
 
-      <!-- DaisyUI Tabs -->
+      <!-- DaisyUI Tabs (Cloud Sync first as default home tab) -->
       <div role="tablist" class="tabs tabs-box mb-4 flex-wrap">
+        <button
+          type="button"
+          role="tab"
+          class="tab gap-1.5 text-xs sm:text-sm"
+          :class="{ 'tab-active': activeTab === 'cloud' }"
+          @click="activeTab = 'cloud'"
+        >
+          <Cloud class="h-4 w-4" />
+          {{ t.sync.tabCloud }}
+        </button>
         <button
           type="button"
           role="tab"
@@ -357,16 +367,6 @@ async function handleBidirectionalSync() {
         >
           <FileJson class="h-4 w-4" />
           {{ t.importExport.tabJson }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab gap-1.5 text-xs sm:text-sm"
-          :class="{ 'tab-active': activeTab === 'cloud' }"
-          @click="activeTab = 'cloud'"
-        >
-          <Cloud class="h-4 w-4" />
-          {{ t.sync.tabCloud }}
         </button>
       </div>
 

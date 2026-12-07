@@ -181,60 +181,164 @@ if (typeof window !== 'undefined') {
   })
 }
 
-// Browser history domain aggregation (active when loaded as Chrome/Brave/Edge extension)
+// Browser history domain aggregation (direct chrome.history in extension, live bridge or cloud-synced fallback on web)
 const historyDomains = ref<HistoryDomainEntry[]>([])
 const hasBrowserHistory = ref(false)
+const syncState = ref<'idle' | 'syncing' | 'synced' | 'error'>('idle')
+let syncStateResetTimer: number | null = null
+
+function markSyncState(state: 'idle' | 'syncing' | 'synced' | 'error') {
+  syncState.value = state
+  if (syncStateResetTimer !== null) {
+    window.clearTimeout(syncStateResetTimer)
+    syncStateResetTimer = null
+  }
+  if (state === 'synced') {
+    syncStateResetTimer = window.setTimeout(() => {
+      if (syncState.value === 'synced') syncState.value = 'idle'
+    }, 3500)
+  }
+}
+
+function aggregateHistoryEntries(
+  rawItems: Array<{
+    url?: string
+    title?: string
+    visitCount?: number
+    lastVisitTime?: number
+  }>,
+) {
+  const map = new Map<string, HistoryDomainEntry>()
+  for (const entry of rawItems) {
+    if (!entry.url || !/^https?:\/\//i.test(entry.url)) continue
+    try {
+      const parsed = new URL(entry.url)
+      const domain = parsed.hostname.replace(/^www\./, '')
+      if (!domain || domain === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/.test(domain)) continue
+      const existing = map.get(domain)
+      const visits = entry.visitCount ?? 1
+      const lastVisit = entry.lastVisitTime ?? 0
+      if (!existing) {
+        map.set(domain, {
+          domain,
+          title: domain,
+          url: `${parsed.protocol}//${parsed.hostname}`,
+          icon: faviconForUrl(`${parsed.protocol}//${parsed.hostname}`),
+          visits,
+          lastVisitedAt: lastVisit,
+        })
+      } else {
+        existing.visits += visits
+        if (lastVisit > existing.lastVisitedAt) {
+          existing.lastVisitedAt = lastVisit
+        }
+      }
+    } catch {
+      // ignore invalid URLs
+    }
+  }
+  const aggregated = Array.from(map.values())
+  if (aggregated.length > 0) {
+    historyDomains.value = aggregated
+    hasBrowserHistory.value = true
+  }
+}
+
+function topSyncedHistoryDomains(): HistoryDomainEntry[] {
+  if (historyDomains.value.length === 0) return []
+  const byFreq = [...historyDomains.value].sort((a, b) => b.visits - a.visits).slice(0, 48)
+  const byRecent = [...historyDomains.value]
+    .sort((a, b) => b.lastVisitedAt - a.lastVisitedAt)
+    .slice(0, 48)
+  const merged = new Map<string, HistoryDomainEntry>()
+  for (const e of [...byFreq, ...byRecent]) {
+    merged.set(e.domain, e)
+  }
+  return Array.from(merged.values()).slice(0, 64)
+}
+
+function mergeIncomingHistoryDomains(incoming?: HistoryDomainEntry[]) {
+  if (!Array.isArray(incoming) || incoming.length === 0) return
+  if (historyDomains.value.length === 0) {
+    historyDomains.value = incoming.map((e) => ({
+      ...e,
+      icon: e.icon || faviconForUrl(e.url),
+    }))
+    hasBrowserHistory.value = historyDomains.value.length > 0
+    return
+  }
+  const map = new Map<string, HistoryDomainEntry>()
+  for (const e of historyDomains.value) map.set(e.domain, { ...e })
+  for (const e of incoming) {
+    const prev = map.get(e.domain)
+    if (!prev) {
+      map.set(e.domain, { ...e, icon: e.icon || faviconForUrl(e.url) })
+    } else {
+      prev.visits = Math.max(prev.visits, e.visits)
+      prev.lastVisitedAt = Math.max(prev.lastVisitedAt, e.lastVisitedAt)
+    }
+  }
+  historyDomains.value = Array.from(map.values())
+  hasBrowserHistory.value = historyDomains.value.length > 0
+}
 
 async function loadBrowserHistoryDomains() {
   try {
     const chromeApi = (window as unknown as { chrome?: { history?: { search: Function } } }).chrome
-    if (!chromeApi?.history?.search) return
-    const thirtyDaysAgo = Date.now() - 1000 * 60 * 60 * 24 * 30
-    const rawItems: Array<{
-      url?: string
-      title?: string
-      visitCount?: number
-      lastVisitTime?: number
-    }> = await new Promise((resolve) => {
-      chromeApi.history!.search(
-        { text: '', startTime: thirtyDaysAgo, maxResults: 800 },
-        (results: Array<unknown>) => resolve((results as typeof rawItems) || []),
-      )
-    })
-
-    const map = new Map<string, HistoryDomainEntry>()
-    for (const entry of rawItems) {
-      if (!entry.url || !/^https?:\/\//i.test(entry.url)) continue
-      try {
-        const parsed = new URL(entry.url)
-        const domain = parsed.hostname.replace(/^www\./, '')
-        if (!domain || domain === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/.test(domain)) continue
-        const existing = map.get(domain)
-        const visits = entry.visitCount ?? 1
-        const lastVisit = entry.lastVisitTime ?? 0
-        if (!existing) {
-          map.set(domain, {
-            domain,
-            title: domain,
-            url: `${parsed.protocol}//${parsed.hostname}`,
-            icon: faviconForUrl(`${parsed.protocol}//${parsed.hostname}`),
-            visits,
-            lastVisitedAt: lastVisit,
-          })
-        } else {
-          existing.visits += visits
-          if (lastVisit > existing.lastVisitedAt) {
-            existing.lastVisitedAt = lastVisit
-          }
-        }
-      } catch {
-        // ignore invalid URLs
-      }
+    if (chromeApi?.history?.search) {
+      const thirtyDaysAgo = Date.now() - 1000 * 60 * 60 * 24 * 30
+      const rawItems: Array<{
+        url?: string
+        title?: string
+        visitCount?: number
+        lastVisitTime?: number
+      }> = await new Promise((resolve) => {
+        chromeApi.history!.search(
+          { text: '', startTime: thirtyDaysAgo, maxResults: 800 },
+          (results: Array<unknown>) => resolve((results as typeof rawItems) || []),
+        )
+      })
+      aggregateHistoryEntries(rawItems)
+      return
     }
-    historyDomains.value = Array.from(map.values())
-    hasBrowserHistory.value = historyDomains.value.length > 0
+
+    // Web mode: request live browser history from the AstroScope Navi extension bridge if installed
+    if (isHttpOrigin()) {
+      const requestId = `hist-${Date.now()}`
+      const onMessage = (event: MessageEvent) => {
+        if (event.source !== window) return
+        const data = event.data as {
+          type?: string
+          requestId?: string
+          items?: Array<{ url?: string; title?: string; visitCount?: number; lastVisitTime?: number }>
+        }
+        if (data?.type !== 'ASTROSCOPE_HISTORY_RESPONSE') return
+        if (data.requestId && data.requestId !== requestId) return
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          aggregateHistoryEntries(data.items)
+        }
+        window.removeEventListener('message', onMessage)
+      }
+      window.addEventListener('message', onMessage)
+      window.postMessage(
+        { type: 'ASTROSCOPE_REQUEST_HISTORY', requestId, days: 30, maxResults: 800 },
+        window.location.origin,
+      )
+      // Retry once shortly after load in case content script attached slightly later
+      window.setTimeout(() => {
+        if (!hasBrowserHistory.value) {
+          window.postMessage(
+            { type: 'ASTROSCOPE_REQUEST_HISTORY', requestId, days: 30, maxResults: 800 },
+            window.location.origin,
+          )
+        }
+      }, 650)
+      window.setTimeout(() => {
+        window.removeEventListener('message', onMessage)
+      }, 4000)
+    }
   } catch {
-    hasBrowserHistory.value = false
+    // ignore
   }
 }
 
@@ -822,7 +926,9 @@ function buildSyncHeaders(): HeadersInit {
 async function pushToCloudInternal(silent = false): Promise<boolean> {
   const url = resolveSyncEndpoint(cloudSync.value.endpoint)
   if (!url) return false
+  markSyncState('syncing')
   try {
+    const syncedHistory = topSyncedHistoryDomains()
     const payload: NavigationConfigExport = {
       version: 2,
       exportedAt: new Date().toISOString(),
@@ -831,6 +937,7 @@ async function pushToCloudInternal(silent = false): Promise<boolean> {
       searchEngines: deepClone(searchEngines.value),
       profiles: deepClone(profiles.value),
       settings: deepClone(settings.value),
+      ...(syncedHistory.length > 0 ? { historyDomains: syncedHistory } : {}),
     }
     const res = await fetch(url, {
       method: 'PUT',
@@ -839,9 +946,11 @@ async function pushToCloudInternal(silent = false): Promise<boolean> {
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     cloudSync.value.lastSyncedAt = new Date().toISOString()
+    markSyncState('synced')
     if (!silent) pushToast(t.value.toast.syncPushed, 'success')
     return true
   } catch {
+    markSyncState('error')
     if (!silent) pushToast(t.value.toast.syncFailed, 'error')
     return false
   }
@@ -875,12 +984,16 @@ function normalizeIncomingItems(list: NavItem[]): NavItem[] {
 async function pullFromCloudInternal(silent = false): Promise<boolean> {
   const url = resolveSyncEndpoint(cloudSync.value.endpoint)
   if (!url) return false
+  markSyncState('syncing')
   try {
     const res = await fetch(url, {
       method: 'GET',
       headers: buildSyncHeaders(),
     })
-    if (res.status === 404 && silent) return false
+    if (res.status === 404 && silent) {
+      markSyncState('idle')
+      return false
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const data = (await res.json()) as Partial<NavigationConfigExport>
     isHydratingFromCloud = true
@@ -900,6 +1013,9 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
     if (data.settings) {
       mergeIncomingSettings(data.settings)
     }
+    if (Array.isArray(data.historyDomains) && data.historyDomains.length > 0) {
+      mergeIncomingHistoryDomains(data.historyDomains)
+    }
     applyTypography()
     applyRootSizing()
     safeSaveLocalStorage(STORAGE_KEYS.categories, categories.value)
@@ -912,6 +1028,7 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
       void warmLocalCacheInternal(true)
     }
     cloudSync.value.lastSyncedAt = new Date().toISOString()
+    markSyncState('synced')
     window.setTimeout(() => {
       isHydratingFromCloud = false
     }, 200)
@@ -919,6 +1036,7 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
     return true
   } catch {
     isHydratingFromCloud = false
+    markSyncState('error')
     if (!silent) pushToast(t.value.toast.syncFailed, 'error')
     return false
   }
@@ -1087,6 +1205,7 @@ function markLocalModified() {
 async function syncBidirectionalInternal(silent = false): Promise<boolean> {
   const url = resolveSyncEndpoint(cloudSync.value.endpoint)
   if (!url) return false
+  markSyncState('syncing')
   try {
     const res = await fetch(url, {
       method: 'GET',
@@ -1203,6 +1322,10 @@ async function syncBidirectionalInternal(silent = false): Promise<boolean> {
       }
     }
 
+    if (Array.isArray(remote.historyDomains) && remote.historyDomains.length > 0) {
+      mergeIncomingHistoryDomains(remote.historyDomains)
+    }
+
     applyTypography()
     applyRootSizing()
     safeSaveLocalStorage(STORAGE_KEYS.categories, categories.value)
@@ -1238,6 +1361,7 @@ async function syncBidirectionalInternal(silent = false): Promise<boolean> {
     return true
   } catch {
     isHydratingFromCloud = false
+    markSyncState('error')
     if (!silent) pushToast(t.value.toast.syncFailed, 'error')
     return false
   }
@@ -2124,6 +2248,7 @@ export function useNavigationStore() {
     settings,
     surfaceClass,
     cloudSync,
+    syncState,
     cloudFonts,
     localCacheStats,
     aiConfig,

@@ -202,10 +202,17 @@ function hostOf(url: string): string {
 
 <template>
   <section class="space-y-4">
-    <!-- Toolbar: Sort controls + Expand/Collapse all -->
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <!-- Toolbar: Sticky below TopNavbar when scrolling (Sort controls + Batch Edit + Expand/Collapse) -->
+    <div
+      class="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-base-content/12 bg-base-100/72 px-2.5 py-1.5 shadow-sm backdrop-blur-xl transition-all"
+    >
       <div class="flex flex-wrap items-center gap-1.5">
-        <span class="wallpaper-adaptive-text text-xs font-medium">{{ t.sort.label }}:</span>
+        <div
+          class="tooltip tooltip-bottom inline-flex items-center justify-center px-1 opacity-70"
+          :data-tip="t.sort.label"
+        >
+          <ArrowUpDown class="h-3.5 w-3.5" />
+        </div>
         <div class="join rounded-xl bg-base-200/70 p-0.5">
           <button
             v-for="opt in sortOptions"
@@ -225,7 +232,7 @@ function hostOf(url: string): string {
         </div>
         <span
           v-if="settings.sortMode === 'manual'"
-          class="wallpaper-adaptive-text hidden md:inline-flex items-center gap-1 text-xs opacity-80 ml-1"
+          class="hidden md:inline-flex items-center gap-1 text-xs opacity-70 ml-1"
         >
           <GripVertical class="h-3.5 w-3.5" />
           {{ t.sort.dragHint }}

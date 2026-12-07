@@ -2,6 +2,8 @@
 import {
   ChevronDown,
   Cloud,
+  CloudCheck,
+  CloudOff,
   FolderPlus,
   Grid2x2,
   Languages,
@@ -13,6 +15,7 @@ import {
   Orbit,
   Plus,
   Puzzle,
+  RefreshCw,
   Search,
   Settings,
   Sun,
@@ -42,6 +45,8 @@ const {
   searchOpen,
   isExtensionRuntime,
   effectiveAccentFg,
+  cloudSync,
+  syncState,
   t,
   setViewMode,
   selectProfile,
@@ -52,6 +57,16 @@ const {
 const modeIcon = computed(() => {
   if (activeProfile.value.colorMode === 'system') return Monitor
   return activeProfile.value.colorMode === 'dark' ? Moon : Sun
+})
+
+const syncStatusTooltip = computed(() => {
+  const isZh = settings.value.locale === 'zh'
+  if (syncState.value === 'syncing') return isZh ? '正在自动云同步…' : 'Syncing with cloud…'
+  if (syncState.value === 'synced') return isZh ? '云端同步已完成' : 'Cloud sync complete'
+  if (syncState.value === 'error') return isZh ? '云端同步失败（点击查看）' : 'Cloud sync failed'
+  return cloudSync.value.autoSync
+    ? `${t.value.batchImport} (${isZh ? '自动同步已开启' : 'Auto-sync ON'})`
+    : t.value.batchImport
 })
 
 function cycleColorMode() {
@@ -131,8 +146,8 @@ onBeforeUnmount(() => {
 <template>
   <header class="sticky top-0 z-30 border-b border-transparent bg-transparent transition-all duration-300">
     <div class="navbar min-h-14 px-2.5 sm:px-6 gap-1.5 sm:gap-2">
-      <!-- Left: Clickable AstroScope Navi Header Pill -->
-      <div class="navbar-start min-w-0 flex-1 md:flex-none w-auto">
+      <!-- Left: Brand Pill + Standalone Circular Radar Search Button -->
+      <div class="navbar-start min-w-0 flex-1 md:flex-none w-auto flex items-center gap-2">
         <div class="relative max-w-full">
           <button
             type="button"
@@ -208,6 +223,38 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </div>
+
+        <!-- Standalone Circular Radar Search Button (~/radar-search SVG + accent gradient) -->
+        <div
+          v-if="!settings.pureSearchMode"
+          class="shrink-0"
+          :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
+          :data-tip="`${t.searchAction} (/)`"
+        >
+          <button
+            type="button"
+            class="radar-search-btn flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+            :class="{ 'ring-2 ring-primary/50 ring-offset-2 ring-offset-transparent': searchOpen }"
+            :aria-label="t.searchAction"
+            @click="searchOpen = !searchOpen"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5">
+              <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m21 21-4.34-4.34" />
+                <g transform="translate(1.4 1.4) scale(.8)">
+                  <path d="M19.07 4.93A10 10 0 0 0 6.99 3.34" />
+                  <path d="M4 6h.01" />
+                  <path d="M2.29 9.62A10 10 0 1 0 21.31 8.35" />
+                  <path d="M16.24 7.76A6 6 0 1 0 8.23 16.67" />
+                  <path d="M12 18h.01" />
+                  <path d="M17.99 11.66A6 6 0 0 1 15.77 16.67" />
+                  <circle cx="12" cy="12" r="2" />
+                  <path d="m13.41 10.59 5.66-5.66" />
+                </g>
+              </g>
+            </svg>
+          </button>
+        </div>
       </div>
 
       <!-- Center: Centered Search Trigger Anchor (renders unified floating search panel) -->
@@ -222,7 +269,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Right: Search Button + View Switcher + Actions Pill -->
+      <!-- Right: View Switcher + Actions Pill -->
       <div class="navbar-end shrink-0 w-auto">
         <div
           class="flex items-center gap-0.5 sm:gap-1 rounded-full border px-1.5 py-1 backdrop-blur-xl transition-all"
@@ -232,23 +279,6 @@ onBeforeUnmount(() => {
               : 'border-base-content/12 bg-base-100/65 shadow-sm'
           "
         >
-        <!-- Search Toggle Button -->
-        <div
-          v-if="!settings.pureSearchMode"
-          :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
-          :data-tip="`${t.searchAction} (/)`"
-        >
-          <button
-            type="button"
-            class="btn btn-sm btn-circle"
-            :class="searchOpen ? 'btn-primary' : 'btn-ghost hover:bg-base-content/10'"
-            :aria-label="t.searchAction"
-            @click="searchOpen = !searchOpen"
-          >
-            <Search class="h-4 w-4" />
-          </button>
-        </div>
-
         <!-- Desktop Actions (md and up) -->
         <div class="hidden md:flex items-center gap-1">
           <!-- View Switcher (Vue-controlled toggle) -->
@@ -340,15 +370,22 @@ onBeforeUnmount(() => {
           </div>
           <div
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
-            :data-tip="t.batchImport"
+            :data-tip="syncStatusTooltip"
           >
             <button
               type="button"
-              class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
-              :aria-label="t.batchImport"
+              class="btn btn-ghost btn-sm btn-circle relative hover:bg-base-content/10"
+              :aria-label="syncStatusTooltip"
               @click="emit('open-batch-import')"
             >
-              <Cloud class="h-4 w-4" />
+              <RefreshCw v-if="syncState === 'syncing'" class="h-4 w-4 animate-spin text-primary" />
+              <CloudCheck v-else-if="syncState === 'synced'" class="h-4 w-4 text-success" />
+              <CloudOff v-else-if="syncState === 'error'" class="h-4 w-4 text-error" />
+              <Cloud v-else class="h-4 w-4" />
+              <span
+                v-if="cloudSync.autoSync && syncState === 'idle'"
+                class="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-success ring-1 ring-base-100"
+              />
             </button>
           </div>
           <div

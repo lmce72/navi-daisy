@@ -141,6 +141,7 @@ export interface NavigationConfigExport {
   searchEngines: SearchEngine[]
   profiles: AtmosphereProfile[]
   settings: Partial<AppSettings>
+  historyDomains?: HistoryDomainEntry[]
 }
 
 export interface ToastNotice {

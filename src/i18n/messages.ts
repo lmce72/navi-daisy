@@ -211,8 +211,8 @@ const zh = {
     cancelRow: '取消',
   },
   batchSelect: {
-    toggle: '批量选择',
-    done: '退出选择',
+    toggle: '批量编辑',
+    done: '退出编辑',
     selected: '已选',
     selectCategory: '全选本类',
     clear: '清空',
@@ -495,7 +495,7 @@ const en: typeof zh = {
     cancelRow: 'Cancel',
   },
   batchSelect: {
-    toggle: 'Select',
+    toggle: 'Batch Edit',
     done: 'Done',
     selected: 'Selected',
     selectCategory: 'Select All',

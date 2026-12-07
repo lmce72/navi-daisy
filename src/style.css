@@ -77,6 +77,8 @@
   html {
     scroll-behavior: smooth;
     overflow-x: clip;
+    user-select: none;
+    -webkit-user-select: none;
     background-color: var(--color-base-100);
     color: var(--color-base-content);
     font-family: var(--font-latin, 'Inter'), var(--font-cjk, 'PingFang SC'), system-ui, -apple-system, sans-serif;
@@ -84,15 +86,63 @@
 
   body {
     overflow-x: clip;
+    user-select: none;
+    -webkit-user-select: none;
     background-color: transparent;
     color: var(--color-base-content);
     font-family: inherit;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable="true"],
+  .select-text,
+  .md-board,
+  pre,
+  code {
+    user-select: text;
+    -webkit-user-select: text;
   }
 
   /* Left-aligned table headers */
   .table th {
     text-align: left;
   }
+}
+
+/* Radar Search standalone circular gradient button (Light/Dark accent adaptive) */
+.radar-search-btn {
+  color: var(--accent-fg);
+  border: 1px solid color-mix(in oklab, var(--accent-fg) 24%, transparent);
+  transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease;
+}
+
+:root[data-mode="light"] .radar-search-btn {
+  background: linear-gradient(
+    135deg,
+    hsl(var(--accent-h), min(92%, calc(var(--accent-s) + 8%)), min(64%, calc(var(--accent-l) + 14%))),
+    hsl(calc(var(--accent-h) + 26), var(--accent-s), var(--accent-l))
+  );
+  box-shadow: 0 4px 14px -3px hsla(var(--accent-h), var(--accent-s), var(--accent-l), 0.5);
+}
+
+:root[data-mode="dark"] .radar-search-btn {
+  background: linear-gradient(
+    135deg,
+    hsl(var(--accent-h), min(90%, calc(var(--accent-s) + 6%)), min(78%, calc(var(--accent-l) + 6%))),
+    hsl(calc(var(--accent-h) - 26), var(--accent-s), max(38%, calc(var(--accent-l) - 14%)))
+  );
+  box-shadow: 0 4px 16px -3px hsla(var(--accent-h), var(--accent-s), var(--accent-l), 0.52);
+}
+
+.radar-search-btn:hover {
+  transform: scale(1.06);
+  filter: brightness(1.08);
+}
+
+.radar-search-btn:active {
+  transform: scale(0.95);
 }
 
 /* Smooth category expand/collapse animation */
