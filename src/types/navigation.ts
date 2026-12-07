@@ -105,6 +105,7 @@ export interface AppSettings {
   mobileListMode: MobileListMode
   showPinned: boolean
   showPinnedLabels: boolean
+  showQuickCardBadges: boolean
   showRecent: boolean
   showFrequent: boolean
   frequentLimit: number

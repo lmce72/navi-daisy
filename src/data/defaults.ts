@@ -185,6 +185,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mobileListMode: 'compact',
   showPinned: true,
   showPinnedLabels: true,
+  showQuickCardBadges: true,
   showRecent: true,
   showFrequent: true,
   frequentLimit: 0,

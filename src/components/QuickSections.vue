@@ -294,10 +294,12 @@ function openUrl(url: string) {
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="flex items-center gap-1.5 text-sm font-semibold">
-            <Pin class="h-3.5 w-3.5 text-primary" />
-            {{ t.sections.pinned }}
-            <span class="badge badge-ghost badge-xs">{{ pinnedItems.length }}</span>
+          <h2 class="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
+            <Pin class="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span>{{ t.sections.pinned }}</span>
+            <span v-if="settings.showQuickCardBadges !== false" class="badge badge-ghost badge-xs">
+              {{ pinnedItems.length }}
+            </span>
           </h2>
           <div class="flex items-center gap-1 text-sm font-medium tabular-nums">
             <template v-if="pinnedTotalPages > 1">
@@ -366,6 +368,10 @@ function openUrl(url: string) {
                 <label class="flex cursor-pointer items-center justify-between gap-2">
                   <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show Site Name' }}</span>
                   <input v-model="settings.showPinnedLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show Count Badge' }}</span>
+                  <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
                 </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
                   <div class="flex items-center gap-1">
@@ -507,18 +513,20 @@ function openUrl(url: string) {
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="flex items-center gap-1.5 text-sm font-semibold">
-            <Flame class="h-3.5 w-3.5 text-accent" />
-            {{ t.sections.frequent }}
-            <span
-              v-if="hasBrowserHistory"
-              class="badge badge-accent badge-soft badge-xs gap-1"
-              :title="t.sections.fromHistory"
-            >
-              <History class="h-3 w-3" />
-              {{ activeFrequentCount }}
-            </span>
-            <span v-else class="badge badge-ghost badge-xs">{{ activeFrequentCount }}</span>
+          <h2 class="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
+            <Flame class="h-3.5 w-3.5 shrink-0 text-accent" />
+            <span>{{ t.sections.frequent }}</span>
+            <template v-if="settings.showQuickCardBadges !== false">
+              <span
+                v-if="hasBrowserHistory"
+                class="badge badge-accent badge-soft badge-xs gap-1"
+                :title="t.sections.fromHistory"
+              >
+                <History class="h-3 w-3" />
+                {{ activeFrequentCount }}
+              </span>
+              <span v-else class="badge badge-ghost badge-xs">{{ activeFrequentCount }}</span>
+            </template>
           </h2>
 
           <div class="flex items-center gap-1">
@@ -581,6 +589,10 @@ function openUrl(url: string) {
                 <label class="flex cursor-pointer items-center justify-between gap-2">
                   <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
                   <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show count badge' }}</span>
+                  <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
                 </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
                   <div class="flex items-center gap-1">
@@ -679,18 +691,20 @@ function openUrl(url: string) {
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="flex items-center gap-1.5 text-sm font-semibold">
-            <Clock class="h-3.5 w-3.5 text-secondary" />
-            {{ t.sections.recent }}
-            <span
-              v-if="hasBrowserHistory"
-              class="badge badge-secondary badge-soft badge-xs gap-1"
-              :title="t.sections.fromHistory"
-            >
-              <History class="h-3 w-3" />
-              {{ activeRecentCount }}
-            </span>
-            <span v-else class="badge badge-ghost badge-xs">{{ activeRecentCount }}</span>
+          <h2 class="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
+            <Clock class="h-3.5 w-3.5 shrink-0 text-secondary" />
+            <span>{{ t.sections.recent }}</span>
+            <template v-if="settings.showQuickCardBadges !== false">
+              <span
+                v-if="hasBrowserHistory"
+                class="badge badge-secondary badge-soft badge-xs gap-1"
+                :title="t.sections.fromHistory"
+              >
+                <History class="h-3 w-3" />
+                {{ activeRecentCount }}
+              </span>
+              <span v-else class="badge badge-ghost badge-xs">{{ activeRecentCount }}</span>
+            </template>
           </h2>
 
           <div class="flex items-center gap-1">
@@ -749,6 +763,10 @@ function openUrl(url: string) {
                 <label class="flex cursor-pointer items-center justify-between gap-2">
                   <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
                   <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show count badge' }}</span>
+                  <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
                 </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
                   <div class="flex items-center gap-1">
