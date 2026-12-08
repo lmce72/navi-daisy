@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Contrast, Loader2, Plus, RotateCcw, Sparkles, Tag, Wand2, X } from 'lucide-vue-next'
+import { ChevronDown, Contrast, Globe, Loader2, Pin, Plus, RotateCcw, Sparkles, Tag, Wand2, X } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
@@ -10,13 +10,22 @@ import {
   contrastBwForHex,
   parseIconSpec,
 } from '../utils/iconStyle'
+import AppIcon from './AppIcon.vue'
 import IconPicker from './IconPicker.vue'
 import SiteIcon from './SiteIcon.vue'
+
+export interface SiteDraftPreset {
+  title?: string
+  url?: string
+  pinned?: boolean
+  categoryId?: string
+}
 
 const props = defineProps<{
   open: boolean
   editingItem: NavItem | null
   defaultCategoryId?: string
+  initialDraft?: SiteDraftPreset | null
 }>()
 
 const emit = defineEmits<{
@@ -29,12 +38,19 @@ const {
   effectivePrimaryHex,
   settings,
   allTags,
+  resolvedDefaultCategoryId,
+  setDefaultCategory,
   t,
   addItem,
   updateItem,
   deleteItem,
   aiParseSiteDraft,
 } = useNavigationStore()
+
+const categoryMenuOpen = ref(false)
+const selectedCategory = computed(
+  () => sortedCategories.value.find((c) => c.id === form.categoryId) ?? sortedCategories.value[0],
+)
 
 const showIconPicker = ref(false)
 const iconColor = ref<string>('')
@@ -208,10 +224,11 @@ const form = reactive({
 })
 
 watch(
-  () => [props.open, props.editingItem, props.defaultCategoryId] as const,
-  ([isOpen, item, defaultCat]) => {
+  () => [props.open, props.editingItem, props.defaultCategoryId, props.initialDraft] as const,
+  ([isOpen, item, defaultCat, draft]) => {
     if (!isOpen) return
     tagInput.value = ''
+    categoryMenuOpen.value = false
     if (item) {
       form.title = item.title
       form.url = item.url
@@ -226,13 +243,18 @@ watch(
       iconBlend.value = parsed.blend
       iconInvert.value = parsed.invert
     } else {
-      form.title = ''
-      form.url = ''
-      form.categoryId = defaultCat || sortedCategories.value[0]?.id || ''
+      form.title = draft?.title || ''
+      form.url = draft?.url || ''
+      form.categoryId =
+        draft?.categoryId ||
+        defaultCat ||
+        resolvedDefaultCategoryId.value ||
+        sortedCategories.value[0]?.id ||
+        ''
       form.description = ''
       form.icon = ''
       form.tags = []
-      form.pinned = false
+      form.pinned = Boolean(draft?.pinned)
       iconBg.value = ''
       iconColor.value = ''
       iconBlend.value = ''
@@ -302,11 +324,12 @@ function remove() {
             :class="iconBg ? '' : 'bg-base-200'"
             :style="iconBg ? { backgroundColor: iconBg } : undefined"
           >
-            <img
+            <SiteIcon
               v-if="previewIcon"
-              :src="previewIcon"
-              alt=""
-              class="h-5 w-5 rounded object-contain"
+              :icon="previewIcon"
+              :url="form.url"
+              img-class="h-5 w-5 rounded object-contain"
+              tone="solid"
             />
             <Globe v-else class="h-4 w-4 opacity-60" />
           </div>
@@ -391,14 +414,90 @@ function remove() {
             />
           </label>
 
-          <label class="floating-label mui-field">
-            <span>{{ t.form.category }}</span>
-            <select v-model="form.categoryId" class="select select-bordered w-full" required>
-              <option v-for="cat in sortedCategories" :key="cat.id" :value="cat.id">
-                {{ cat.name }}
-              </option>
-            </select>
-          </label>
+          <!-- Category Dropdown with 1-Click Pin Default Button -->
+          <div class="relative">
+            <span class="pointer-events-none absolute -top-2 left-3 z-10 bg-base-100 px-1 text-[11px] opacity-70">
+              {{ t.form.category }}
+            </span>
+            <button
+              type="button"
+              class="input input-bordered flex w-full cursor-pointer items-center justify-between gap-2 text-left text-sm"
+              @click="categoryMenuOpen = !categoryMenuOpen"
+            >
+              <span class="flex min-w-0 items-center gap-2">
+                <AppIcon
+                  v-if="selectedCategory"
+                  :name="selectedCategory.icon"
+                  size-class="h-4 w-4 shrink-0 text-primary"
+                />
+                <span class="truncate">{{ selectedCategory?.name || 'Inbox' }}</span>
+                <span
+                  v-if="selectedCategory && selectedCategory.id === resolvedDefaultCategoryId"
+                  class="badge badge-primary badge-soft badge-xs shrink-0"
+                >
+                  {{ settings.locale === 'zh' ? '默认' : 'Default' }}
+                </span>
+              </span>
+              <ChevronDown
+                class="h-4 w-4 shrink-0 opacity-60 transition-transform"
+                :class="{ 'rotate-180': categoryMenuOpen }"
+              />
+            </button>
+
+            <div
+              v-if="categoryMenuOpen"
+              class="fixed inset-0 z-30"
+              @click="categoryMenuOpen = false"
+            />
+
+            <div
+              v-if="categoryMenuOpen"
+              class="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-base-content/15 bg-base-100 p-1.5 shadow-2xl space-y-0.5"
+            >
+              <div
+                v-for="cat in sortedCategories"
+                :key="cat.id"
+                class="flex items-center justify-between gap-1 rounded-xl px-2 py-1.5 text-sm transition-colors hover:bg-base-200/80"
+                :class="{ 'bg-primary/12 text-primary font-medium': form.categoryId === cat.id }"
+              >
+                <button
+                  type="button"
+                  class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  @click="form.categoryId = cat.id; categoryMenuOpen = false"
+                >
+                  <AppIcon :name="cat.icon" size-class="h-4 w-4 shrink-0 text-primary" />
+                  <span class="truncate">{{ cat.name }}</span>
+                  <span
+                    v-if="cat.id === resolvedDefaultCategoryId"
+                    class="badge badge-primary badge-soft badge-xs shrink-0"
+                  >
+                    {{ settings.locale === 'zh' ? '默认' : 'Default' }}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 shrink-0"
+                  :class="
+                    cat.id === resolvedDefaultCategoryId
+                      ? 'bg-primary/15 text-primary'
+                      : 'opacity-55 hover:opacity-100 hover:text-primary'
+                  "
+                  :title="
+                    cat.id === resolvedDefaultCategoryId
+                      ? settings.locale === 'zh'
+                        ? '当前默认分类'
+                        : 'Current default category'
+                      : settings.locale === 'zh'
+                        ? '设为默认分类'
+                        : 'Pin as default category'
+                  "
+                  @click.stop="setDefaultCategory(cat.id); form.categoryId = cat.id"
+                >
+                  <Pin class="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <label class="floating-label mui-field block">
@@ -571,9 +670,12 @@ function remove() {
         <IconPicker
           v-if="showIconPicker"
           :site-url="form.url"
+          :initial-query="form.title"
+          :initial-description="form.description"
           :tint-color="iconColor"
           @update:tint-color="applyColorToIcon($event)"
           @select="selectPickedIcon($event)"
+          @close="showIconPicker = false"
         />
 
         <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-base-200/60 px-3 py-2.5">

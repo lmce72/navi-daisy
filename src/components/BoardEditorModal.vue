@@ -11,8 +11,11 @@ import {
   Italic,
   Link2,
   PenLine,
+  Play,
+  Plus,
   Quote,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from 'lucide-vue-next'
@@ -30,8 +33,19 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
-const { settings, t, pushToast } = useNavigationStore()
+const {
+  settings,
+  boardDocs,
+  activeBoardDoc,
+  selectBoardDoc,
+  createBoardDoc,
+  updateBoardDoc,
+  deleteBoardDoc,
+  t,
+  pushToast,
+} = useNavigationStore()
 
+const editingDocId = ref('')
 const draftTitle = ref('')
 const draftIcon = ref('lucide:layout-dashboard')
 const draftMarkdown = ref('')
@@ -42,13 +56,55 @@ const iconColor = ref('#3b82f6')
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
+function loadDocIntoDraft(docId?: string) {
+  const target =
+    (docId ? boardDocs.value.find((d) => d.id === docId) : undefined) ?? activeBoardDoc.value
+  if (!target) return
+  editingDocId.value = target.id
+  draftTitle.value = target.title || ''
+  draftIcon.value = target.icon || 'lucide:layout-dashboard'
+  draftMarkdown.value = target.markdown || ''
+}
+
+function flushCurrentDraft() {
+  if (!editingDocId.value) return
+  updateBoardDoc(editingDocId.value, {
+    title: draftTitle.value.trim(),
+    icon: draftIcon.value || 'lucide:layout-dashboard',
+    markdown: draftMarkdown.value,
+  })
+}
+
+function switchDoc(docId: string) {
+  if (docId === editingDocId.value) return
+  flushCurrentDraft()
+  selectBoardDoc(docId)
+  loadDocIntoDraft(docId)
+}
+
+function addDoc() {
+  flushCurrentDraft()
+  const created = createBoardDoc()
+  loadDocIntoDraft(created.id)
+  nextTick(() => {
+    textareaRef.value?.focus()
+  })
+}
+
+function removeDoc(docId: string) {
+  if (boardDocs.value.length <= 1) return
+  if (docId === editingDocId.value) {
+    flushCurrentDraft()
+  }
+  deleteBoardDoc(docId)
+  loadDocIntoDraft(activeBoardDoc.value?.id)
+}
+
 watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
-      draftTitle.value = settings.value.boardTitle || ''
-      draftIcon.value = settings.value.boardIcon || 'lucide:layout-dashboard'
-      draftMarkdown.value = settings.value.boardMarkdown || ''
+      loadDocIntoDraft(activeBoardDoc.value?.id)
       showHeaderIconPicker.value = false
       showInlineIconPicker.value = false
       nextTick(() => {
@@ -178,9 +234,7 @@ async function onPaste(e: ClipboardEvent) {
 }
 
 function saveAndClose() {
-  settings.value.boardTitle = draftTitle.value.trim()
-  settings.value.boardIcon = draftIcon.value || 'lucide:layout-dashboard'
-  settings.value.boardMarkdown = draftMarkdown.value
+  flushCurrentDraft()
   emit('close')
 }
 
@@ -199,6 +253,75 @@ function onKeydown(e: KeyboardEvent) {
     <div
       class="modal-box flex max-h-[88vh] w-full max-w-4xl flex-col rounded-3xl border border-base-content/15 bg-base-100 p-5 shadow-2xl"
     >
+      <!-- Multi-Document Tabs Bar + Auto-Rotate Settings -->
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-base-content/10 bg-base-200/45 px-2.5 py-1.5">
+        <div class="flex flex-1 flex-wrap items-center gap-1 min-w-0">
+          <div
+            v-for="(doc, idx) in boardDocs"
+            :key="doc.id"
+            class="group flex items-center gap-1 rounded-xl border px-2 py-1 text-xs transition-colors"
+            :class="
+              editingDocId === doc.id
+                ? 'border-primary/50 bg-primary/15 text-primary font-semibold'
+                : 'border-transparent bg-base-100/75 hover:border-base-content/15'
+            "
+          >
+            <button
+              type="button"
+              class="flex max-w-32 items-center gap-1.5 truncate"
+              @click="switchDoc(doc.id)"
+            >
+              <AppIcon :name="doc.icon || 'lucide:layout-dashboard'" size-class="h-3.5 w-3.5 shrink-0" />
+              <span class="truncate">{{ doc.title || `${t.sections.boardCard} ${idx + 1}` }}</span>
+            </button>
+            <button
+              v-if="boardDocs.length > 1"
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-4 w-4 min-h-0 opacity-50 hover:text-error hover:opacity-100"
+              :title="t.form.delete"
+              @click.stop="removeDoc(doc.id)"
+            >
+              <Trash2 class="h-2.5 w-2.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs gap-1 rounded-xl text-primary hover:bg-primary/15"
+            @click="addDoc"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            <span>{{ settings.locale === 'zh' ? '新建文档' : 'New Doc' }}</span>
+          </button>
+        </div>
+
+        <!-- Auto-rotate toggle & interval -->
+        <div
+          v-if="boardDocs.length > 1"
+          class="flex shrink-0 items-center gap-1.5 text-[11px]"
+        >
+          <label class="flex cursor-pointer items-center gap-1">
+            <Play class="h-3 w-3 text-primary" />
+            <span class="opacity-75">{{ settings.locale === 'zh' ? '自动切换' : 'Auto' }}</span>
+            <input
+              v-model="settings.boardAutoRotate"
+              type="checkbox"
+              class="toggle toggle-primary toggle-xs"
+            />
+          </label>
+          <select
+            v-if="settings.boardAutoRotate"
+            v-model.number="settings.boardRotateInterval"
+            class="select select-bordered select-xs h-6 min-h-0 w-16 text-[11px]"
+          >
+            <option :value="4">4s</option>
+            <option :value="8">8s</option>
+            <option :value="15">15s</option>
+            <option :value="30">30s</option>
+          </select>
+        </div>
+      </div>
+
       <!-- Header: Icon Picker + Title Input + Close -->
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-base-content/10">
         <div class="flex min-w-0 flex-1 items-center gap-2">
@@ -253,14 +376,15 @@ function onKeydown(e: KeyboardEvent) {
         </button>
       </div>
 
-      <!-- Optional Header Icon Picker -->
-      <div v-if="showHeaderIconPicker" class="mt-3 rounded-2xl border border-base-content/10 bg-base-200/40 p-3">
-        <IconPicker
-          :tint-color="iconColor"
-          @update:tint-color="iconColor = $event"
-          @select="draftIcon = $event; showHeaderIconPicker = false"
-        />
-      </div>
+      <!-- Optional Header Icon Picker (Standalone Window) -->
+      <IconPicker
+        v-if="showHeaderIconPicker"
+        :initial-query="draftTitle"
+        :tint-color="iconColor"
+        @update:tint-color="iconColor = $event"
+        @select="draftIcon = $event; showHeaderIconPicker = false"
+        @close="showHeaderIconPicker = false"
+      />
 
       <!-- Markdown Formatting Toolbar -->
       <div class="mt-3 flex flex-wrap items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/45 px-2 py-1.5">
@@ -328,14 +452,14 @@ function onKeydown(e: KeyboardEvent) {
         />
       </div>
 
-      <!-- Optional Inline Icon Picker (inserts icon[prefix:name] at cursor) -->
-      <div v-if="showInlineIconPicker" class="mt-2 rounded-2xl border border-base-content/10 bg-base-200/40 p-3">
-        <IconPicker
-          :tint-color="iconColor"
-          @update:tint-color="iconColor = $event"
-          @select="onSelectInlineIcon"
-        />
-      </div>
+      <!-- Optional Inline Icon Picker (Standalone Window) -->
+      <IconPicker
+        v-if="showInlineIconPicker"
+        :tint-color="iconColor"
+        @update:tint-color="iconColor = $event"
+        @select="onSelectInlineIcon"
+        @close="showInlineIconPicker = false"
+      />
 
       <!-- Editor & Live Preview Area -->
       <div

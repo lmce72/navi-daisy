@@ -6,12 +6,13 @@ import BatchImportModal from './components/BatchImportModal.vue'
 import CategoryModal from './components/CategoryModal.vue'
 import ClockCalendarBar from './components/ClockCalendarBar.vue'
 import ContextMenu from './components/ContextMenu.vue'
+import DiyInspector from './components/DiyInspector.vue'
 import InstallExtensionModal from './components/InstallExtensionModal.vue'
 import NavigationViews from './components/NavigationViews.vue'
 import QuickSections from './components/QuickSections.vue'
 import SearchHub from './components/SearchHub.vue'
 import SettingsDrawer from './components/SettingsDrawer.vue'
-import SiteModal from './components/SiteModal.vue'
+import SiteModal, { type SiteDraftPreset } from './components/SiteModal.vue'
 import StartupOverlay from './components/StartupOverlay.vue'
 import ToolsWorkbench from './components/ToolsWorkbench.vue'
 import TopNavbar from './components/TopNavbar.vue'
@@ -19,7 +20,7 @@ import UndoToast from './components/UndoToast.vue'
 import { useNavigationStore } from './composables/useNavigationStore'
 import type { NavCategory, NavItem } from './types/navigation'
 
-const { settings, surfaceClass, showStartupModal, searchOpen, searchQuery } = useNavigationStore()
+const { settings, surfaceClass, showStartupModal, searchOpen, searchQuery, diyMode, toggleDiyMode } = useNavigationStore()
 
 const showBackToTop = ref(false)
 
@@ -43,6 +44,8 @@ function onGlobalEsc(e: KeyboardEvent) {
   else if (searchOpen.value) {
     searchOpen.value = false
     searchQuery.value = ''
+  } else if (diyMode.value) {
+    toggleDiyMode(false)
   }
 }
 
@@ -60,6 +63,7 @@ onBeforeUnmount(() => {
 const siteModalOpen = ref(false)
 const editingItem = ref<NavItem | null>(null)
 const defaultCategoryId = ref<string | undefined>(undefined)
+const siteInitialDraft = ref<SiteDraftPreset | null>(null)
 
 const categoryModalOpen = ref(false)
 const editingCategory = ref<NavCategory | null>(null)
@@ -72,12 +76,21 @@ const installExtModalOpen = ref(false)
 function openAddSite(categoryId?: string) {
   editingItem.value = null
   defaultCategoryId.value = categoryId
+  siteInitialDraft.value = null
+  siteModalOpen.value = true
+}
+
+function openAddSiteWithDraft(draft: SiteDraftPreset) {
+  editingItem.value = null
+  defaultCategoryId.value = draft.categoryId
+  siteInitialDraft.value = draft
   siteModalOpen.value = true
 }
 
 function openEditSite(item: NavItem) {
   editingItem.value = item
   defaultCategoryId.value = item.categoryId
+  siteInitialDraft.value = null
   siteModalOpen.value = true
 }
 
@@ -118,7 +131,10 @@ function openEditCategory(cat: NavCategory) {
         <ClockCalendarBar
           v-if="settings.showClockCalendar || settings.showBoardCard || settings.showBrowserShortcuts"
         />
-        <QuickSections @edit-site="openEditSite" />
+        <QuickSections
+          @edit-site="openEditSite"
+          @add-pinned-site="openAddSiteWithDraft"
+        />
         <NavigationViews
           @add-site="openAddSite"
           @edit-site="openEditSite"
@@ -138,6 +154,7 @@ function openEditCategory(cat: NavCategory) {
       :open="siteModalOpen"
       :editing-item="editingItem"
       :default-category-id="defaultCategoryId"
+      :initial-draft="siteInitialDraft"
       @close="siteModalOpen = false"
     />
 
@@ -217,6 +234,9 @@ function openEditCategory(cat: NavCategory) {
       @open-settings="settingsOpen = true"
       @open-install-ext="installExtModalOpen = true"
     />
+
+    <!-- Page-Wide DIY Mode Inspector -->
+    <DiyInspector />
 
     <!-- Theme-adaptive Undo Toast -->
     <UndoToast />

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  BookmarkPlus,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -11,16 +12,20 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  SquarePen,
   X,
 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
+import { INBOX_CATEGORY_ID } from '../data/defaults'
 import type { NavItem } from '../types/navigation'
 import { parseIconSpec } from '../utils/iconStyle'
 import SiteIcon from './SiteIcon.vue'
+import type { SiteDraftPreset } from './SiteModal.vue'
 
 const emit = defineEmits<{
   (e: 'edit-site', item: NavItem): void
+  (e: 'add-pinned-site', draft: SiteDraftPreset): void
 }>()
 
 function iconBgStyle(icon?: string): Record<string, string> | undefined {
@@ -41,6 +46,10 @@ const {
   t,
   recordVisit,
   togglePin,
+  isUrlCollected,
+  collectUrlToInbox,
+  getDiyStyleFor,
+  getDiyHoverClassFor,
 } = useNavigationStore()
 
 const editingPinned = ref(false)
@@ -67,6 +76,54 @@ function togglePinnedEditor() {
 
 function pinCandidate(item: NavItem) {
   togglePin(item.id)
+}
+
+const pinInputLooksLikeUrl = computed(() => {
+  const raw = pinSearchQuery.value.trim()
+  if (!raw || /\s/.test(raw)) return false
+  return /^https?:\/\/.+/i.test(raw) || /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(raw)
+})
+
+function quickAddPinnedFromInput() {
+  const raw = pinSearchQuery.value.trim()
+  if (!raw) return
+  if (pinInputLooksLikeUrl.value) {
+    collectUrlToInbox({ url: raw, pinned: true })
+    pinSearchQuery.value = ''
+    return
+  }
+  // If user pressed Enter with a single matching candidate, pin it; otherwise open modal prefilled
+  if (pinSearchCandidates.value.length === 1) {
+    pinCandidate(pinSearchCandidates.value[0]!)
+    pinSearchQuery.value = ''
+    return
+  }
+  openPinnedModalFromInput()
+}
+
+function openPinnedModalFromInput() {
+  const raw = pinSearchQuery.value.trim()
+  const draft: SiteDraftPreset = {
+    pinned: true,
+    categoryId: INBOX_CATEGORY_ID,
+  }
+  if (raw) {
+    if (pinInputLooksLikeUrl.value) {
+      draft.url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+    } else {
+      draft.title = raw
+    }
+  }
+  emit('add-pinned-site', draft)
+}
+
+function collectHistoryEntry(entry: { domain: string; title: string; url: string; icon: string }) {
+  collectUrlToInbox({
+    url: entry.url,
+    title: entry.title || entry.domain,
+    icon: entry.icon,
+    pinned: false,
+  })
 }
 
 const pinnedBodyRef = ref<HTMLElement | null>(null)
@@ -313,8 +370,13 @@ function openUrl(url: string) {
     <!-- 1. Pinned -->
     <div
       v-if="settings.showPinned"
+      data-diy-id="quick-pinned"
+      data-diy-group="quick-cards"
+      :data-diy-label="settings.locale === 'zh' ? '固定置顶卡片' : 'Pinned Card'"
+      :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
       class="card relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="[surfaceClass, openCardSettings === 'pinned' ? 'z-30' : '']"
+      :class="[surfaceClass, openCardSettings === 'pinned' ? 'z-30' : '', getDiyHoverClassFor('quick-pinned', 'quick-cards')]"
+      :style="getDiyStyleFor('quick-pinned', 'quick-cards')"
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between gap-2">
@@ -445,26 +507,49 @@ function openUrl(url: string) {
           </div>
         </div>
 
-        <!-- Inline Search-to-Pin Box (visible in edit mode) -->
+        <!-- Inline Search-to-Pin & Quick-Add Box (visible in edit mode) -->
         <div
           v-if="editingPinned"
           class="mb-2.5 space-y-1.5 rounded-xl border border-base-content/15 bg-base-100/90 p-2 text-xs shadow-sm"
         >
-          <div class="flex items-center gap-1.5 rounded-lg border border-base-content/15 bg-base-200/60 px-2 py-1">
+          <div class="flex items-center gap-1 rounded-lg border border-base-content/15 bg-base-200/60 px-2 py-1">
             <Search class="h-3.5 w-3.5 shrink-0 opacity-55" />
             <input
               v-model="pinSearchQuery"
               type="text"
-              class="w-full bg-transparent text-xs outline-none"
-              :placeholder="settings.locale === 'zh' ? '搜索站内站点添加到置顶…' : 'Search sites to pin…'"
+              class="w-full min-w-0 bg-transparent text-xs outline-none"
+              :placeholder="
+                settings.locale === 'zh'
+                  ? '搜站点置顶，或输入网址回车速加至 Inbox…'
+                  : 'Search to pin, or paste URL + Enter to quick-add…'
+              "
+              @keydown.enter.prevent="quickAddPinnedFromInput"
             />
             <button
               v-if="pinSearchQuery"
               type="button"
-              class="btn btn-ghost btn-xs btn-circle h-4 w-4 min-h-0 opacity-60 hover:opacity-100"
+              class="btn btn-ghost btn-xs btn-circle h-5 w-5 min-h-0 opacity-60 hover:opacity-100"
               @click="pinSearchQuery = ''"
             >
               <X class="h-3 w-3" />
+            </button>
+            <button
+              v-if="pinInputLooksLikeUrl"
+              type="button"
+              class="btn btn-primary btn-xs h-5 min-h-0 gap-0.5 rounded-md px-1.5 text-[11px]"
+              :title="settings.locale === 'zh' ? '一键添加到 Inbox 并置顶' : 'Quick add to Inbox & pin'"
+              @click="quickAddPinnedFromInput"
+            >
+              <Plus class="h-3 w-3" />
+              <span>{{ settings.locale === 'zh' ? '速加' : 'Add' }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-5 w-5 min-h-0 text-primary opacity-80 hover:bg-primary/15 hover:opacity-100"
+              :title="settings.locale === 'zh' ? '弹出窗口编辑并添加置顶网站' : 'Open full editor to add pinned site'"
+              @click="openPinnedModalFromInput"
+            >
+              <SquarePen class="h-3.5 w-3.5" />
             </button>
           </div>
           <div v-if="pinSearchCandidates.length > 0" class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
@@ -480,8 +565,18 @@ function openUrl(url: string) {
               <Plus class="h-3 w-3 shrink-0 text-primary" />
             </button>
           </div>
-          <div v-else class="px-1 py-0.5 text-[11px] opacity-55">
-            {{ settings.locale === 'zh' ? '暂无可添加的未置顶站点' : 'No unpinned sites match' }}
+          <div v-else class="flex items-center justify-between gap-2 px-1 py-0.5 text-[11px] opacity-65">
+            <span>
+              {{
+                pinInputLooksLikeUrl
+                  ? settings.locale === 'zh'
+                    ? '按回车或点击「速加」立即加入 Inbox 并置顶'
+                    : 'Press Enter or Add to save to Inbox & pin'
+                  : settings.locale === 'zh'
+                    ? '未找到未置顶站点，可点右侧弹窗图标新建'
+                    : 'No unpinned match — click editor icon to create'
+              }}
+            </span>
           </div>
         </div>
 
@@ -554,8 +649,13 @@ function openUrl(url: string) {
     <!-- 2. Most Frequent -->
     <div
       v-if="settings.showFrequent"
+      data-diy-id="quick-frequent"
+      data-diy-group="quick-cards"
+      :data-diy-label="settings.locale === 'zh' ? '最常访问卡片' : 'Most Frequent Card'"
+      :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
       class="card relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="[surfaceClass, openCardSettings === 'frequent' ? 'z-30' : '']"
+      :class="[surfaceClass, openCardSettings === 'frequent' ? 'z-30' : '', getDiyHoverClassFor('quick-frequent', 'quick-cards')]"
+      :style="getDiyStyleFor('quick-frequent', 'quick-cards')"
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between gap-2">
@@ -693,24 +793,54 @@ function openUrl(url: string) {
             :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
             :style="cardItemsGridStyle(!settings.showSiteUrl)"
           >
-          <button
+          <div
             v-for="entry in pagedHistoryFrequent"
             :key="entry.domain"
-            type="button"
-            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-accent/40 hover:bg-accent/10"
-            :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"
+            class="group relative flex items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/60 min-h-8 transition-colors hover:border-accent/40 hover:bg-accent/10"
+            :class="settings.showSiteUrl ? 'w-full min-w-0 px-2.5 py-1.5' : 'px-2 py-1.5 justify-center tooltip tooltip-top'"
             :data-tip="!settings.showSiteUrl ? `${entry.domain} (${entry.visits})` : undefined"
-            @click="openUrl(entry.url)"
           >
-            <SiteIcon
-              :icon="entry.icon"
-              :url="entry.url"
-              img-class="h-4 w-4 shrink-0 rounded object-contain"
-              tone="solid"
-            />
-            <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
-            <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ entry.visits }}</span>
-          </button>
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+              :class="{ 'justify-center': !settings.showSiteUrl }"
+              @click="openUrl(entry.url)"
+            >
+              <SiteIcon
+                :icon="entry.icon"
+                :url="entry.url"
+                img-class="h-4 w-4 shrink-0 rounded object-contain"
+                tone="solid"
+              />
+              <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
+              <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ entry.visits }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle shrink-0 transition-opacity"
+              :class="[
+                settings.showSiteUrl
+                  ? 'h-5 w-5 min-h-0'
+                  : 'absolute -top-1.5 -right-1.5 z-10 h-4 w-4 min-h-0 border border-base-content/15 bg-base-100/95 shadow-xs',
+                isUrlCollected(entry.url)
+                  ? 'text-success opacity-75'
+                  : 'text-primary opacity-0 group-hover:opacity-100 focus:opacity-100',
+              ]"
+              :title="
+                isUrlCollected(entry.url)
+                  ? settings.locale === 'zh'
+                    ? '已收录至导航页'
+                    : 'Already in bookmarks'
+                  : settings.locale === 'zh'
+                    ? '一键收录至 Inbox'
+                    : 'Save to Inbox'
+              "
+              @click.stop="collectHistoryEntry(entry)"
+            >
+              <Check v-if="isUrlCollected(entry.url)" class="h-3 w-3" />
+              <BookmarkPlus v-else class="h-3 w-3" />
+            </button>
+          </div>
         </div>
 
         <div
@@ -755,8 +885,13 @@ function openUrl(url: string) {
     <!-- 3. Recently Visited -->
     <div
       v-if="settings.showRecent"
+      data-diy-id="quick-recent"
+      data-diy-group="quick-cards"
+      :data-diy-label="settings.locale === 'zh' ? '最近访问卡片' : 'Recently Visited Card'"
+      :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
       class="card relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="[surfaceClass, openCardSettings === 'recent' ? 'z-30' : '']"
+      :class="[surfaceClass, openCardSettings === 'recent' ? 'z-30' : '', getDiyHoverClassFor('quick-recent', 'quick-cards')]"
+      :style="getDiyStyleFor('quick-recent', 'quick-cards')"
     >
       <div class="card-body p-4">
         <div class="mb-2 flex items-center justify-between gap-2">
@@ -890,23 +1025,53 @@ function openUrl(url: string) {
             :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
             :style="cardItemsGridStyle(!settings.showSiteUrl)"
           >
-          <button
+          <div
             v-for="entry in pagedHistoryRecent"
             :key="entry.domain"
-            type="button"
-            class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-secondary/40 hover:bg-secondary/10"
-            :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"
+            class="group relative flex items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/60 min-h-8 transition-colors hover:border-secondary/40 hover:bg-secondary/10"
+            :class="settings.showSiteUrl ? 'w-full min-w-0 px-2.5 py-1.5' : 'px-2 py-1.5 justify-center tooltip tooltip-top'"
             :data-tip="!settings.showSiteUrl ? entry.domain : undefined"
-            @click="openUrl(entry.url)"
           >
-            <SiteIcon
-              :icon="entry.icon"
-              :url="entry.url"
-              img-class="h-4 w-4 shrink-0 rounded object-contain"
-              tone="solid"
-            />
-            <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
-          </button>
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+              :class="{ 'justify-center': !settings.showSiteUrl }"
+              @click="openUrl(entry.url)"
+            >
+              <SiteIcon
+                :icon="entry.icon"
+                :url="entry.url"
+                img-class="h-4 w-4 shrink-0 rounded object-contain"
+                tone="solid"
+              />
+              <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle shrink-0 transition-opacity"
+              :class="[
+                settings.showSiteUrl
+                  ? 'h-5 w-5 min-h-0'
+                  : 'absolute -top-1.5 -right-1.5 z-10 h-4 w-4 min-h-0 border border-base-content/15 bg-base-100/95 shadow-xs',
+                isUrlCollected(entry.url)
+                  ? 'text-success opacity-75'
+                  : 'text-primary opacity-0 group-hover:opacity-100 focus:opacity-100',
+              ]"
+              :title="
+                isUrlCollected(entry.url)
+                  ? settings.locale === 'zh'
+                    ? '已收录至导航页'
+                    : 'Already in bookmarks'
+                  : settings.locale === 'zh'
+                    ? '一键收录至 Inbox'
+                    : 'Save to Inbox'
+              "
+              @click.stop="collectHistoryEntry(entry)"
+            >
+              <Check v-if="isUrlCollected(entry.url)" class="h-3 w-3" />
+              <BookmarkPlus v-else class="h-3 w-3" />
+            </button>
+          </div>
         </div>
 
         <div

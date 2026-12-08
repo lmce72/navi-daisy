@@ -241,15 +241,17 @@ function remove() {
 
         <IconPicker
           v-if="showIconPicker"
+          :initial-query="form.name"
           :tint-color="iconColor"
           @update:tint-color="applyColorToIcon($event)"
           @select="selectBaseIcon($event)"
+          @close="showIconPicker = false"
         />
 
         <div class="modal-action mt-5 flex items-center justify-between">
           <div>
             <button
-              v-if="editingCategory"
+              v-if="editingCategory && editingCategory.id !== 'cat-inbox'"
               type="button"
               class="btn btn-error btn-soft btn-sm"
               @click="remove"

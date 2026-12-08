@@ -5,10 +5,12 @@ import {
   Cloud,
   Copy,
   ExternalLink,
+  Folder,
   FolderPlus,
   Grid2x2,
   LayoutGrid,
   LayoutList,
+  Lock,
   Monitor,
   Moon,
   Pencil,
@@ -18,6 +20,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  SquareMousePointer,
   Sun,
   Table2,
   Trash2,
@@ -25,7 +28,8 @@ import {
 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
-import type { NavCategory, NavItem, ViewMode } from '../types/navigation'
+import type { CategoryViewMode, NavCategory, NavItem, ViewMode } from '../types/navigation'
+import { getViewComboBlockedReason, isViewComboAllowed } from '../utils/viewModes'
 
 const emit = defineEmits<{
   (e: 'open-add-site', categoryId?: string): void
@@ -51,7 +55,12 @@ const {
   deleteItem,
   toggleCategoryCollapse,
   setAllCategoriesCollapsed,
+  setCategoryViewMode,
   setViewMode,
+  isCurrentViewDefault,
+  saveCurrentViewAsDefault,
+  diyMode,
+  toggleDiyMode,
   updateActiveProfile,
   syncBidirectional,
   pushToast,
@@ -73,11 +82,16 @@ const targetCategory = computed<NavCategory | null>(() =>
   targetCatId.value ? categories.value.find((c) => c.id === targetCatId.value) ?? null : null,
 )
 
+const categoryViewOptions: Array<{ id: CategoryViewMode; icon: typeof Folder }> = [
+  { id: 'icon', icon: Folder },
+  { id: 'tile', icon: Table2 },
+  { id: 'list', icon: LayoutList },
+]
+
 const viewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
   { id: 'tile', icon: LayoutGrid },
   { id: 'icon', icon: Grid2x2 },
   { id: 'list', icon: LayoutList },
-  { id: 'category', icon: Table2 },
 ]
 
 const modeIcon = computed(() => {
@@ -211,7 +225,7 @@ onBeforeUnmount(() => {
           <div class="px-2.5 py-1.5 text-[11px] font-semibold opacity-60 truncate border-b border-base-content/10 mb-1">
             {{ targetSite.title }}
           </div>
-          <ul class="menu menu-sm p-0 gap-0.5">
+          <ul class="menu menu-sm w-full p-0 gap-0.5">
             <li>
               <button type="button" @click="recordVisit(targetSite); closeMenu()">
                 <ExternalLink class="h-3.5 w-3.5 text-primary" />
@@ -236,7 +250,7 @@ onBeforeUnmount(() => {
                 <span>{{ t.editSite }}</span>
               </button>
             </li>
-            <div class="divider my-0.5" />
+            <li role="separator" class="my-1 mx-1 h-px bg-base-content/12 pointer-events-none" />
             <li>
               <button
                 type="button"
@@ -255,7 +269,7 @@ onBeforeUnmount(() => {
           <div class="px-2.5 py-1.5 text-[11px] font-semibold opacity-60 truncate border-b border-base-content/10 mb-1">
             {{ targetCategory.name }}
           </div>
-          <ul class="menu menu-sm p-0 gap-0.5">
+          <ul class="menu menu-sm w-full p-0 gap-0.5">
             <li>
               <button type="button" @click="emit('open-add-site', targetCategory.id); closeMenu()">
                 <Plus class="h-3.5 w-3.5 text-primary" />
@@ -281,7 +295,7 @@ onBeforeUnmount(() => {
                 </span>
               </button>
             </li>
-            <div class="divider my-0.5" />
+            <li role="separator" class="my-1 mx-1 h-px bg-base-content/12 pointer-events-none" />
             <li>
               <button type="button" @click="setAllCategoriesCollapsed(false); closeMenu()">
                 <ChevronsUpDown class="h-3.5 w-3.5 opacity-70" />
@@ -299,22 +313,83 @@ onBeforeUnmount(() => {
 
         <!-- Mode 3: Global Workspace Context Menu -->
         <template v-else>
-          <!-- Quick View Switcher Strip -->
-          <div class="mb-1 flex items-center justify-between gap-1 rounded-xl bg-base-200/75 p-1">
-            <button
-              v-for="v in viewOptions"
-              :key="v.id"
-              type="button"
-              class="btn btn-xs flex-1 border-0"
-              :class="settings.viewMode === v.id ? 'btn-primary shadow-xs' : 'btn-ghost opacity-75 hover:opacity-100'"
-              :title="t.views[v.id]"
-              @click="setViewMode(v.id); closeMenu()"
-            >
-              <component :is="v.icon" class="h-3.5 w-3.5" />
-            </button>
+          <!-- Quick View Switcher Strip (Category + Site with compatibility guard) -->
+          <div class="mb-1.5 space-y-1 rounded-xl bg-base-200/75 p-1.5">
+            <div class="flex items-center gap-1">
+              <span class="w-9 shrink-0 px-1 text-[10px] font-semibold opacity-65">
+                {{ isZh ? '分类' : 'Cat' }}
+              </span>
+              <button
+                v-for="cv in categoryViewOptions"
+                :key="cv.id"
+                type="button"
+                :disabled="!isViewComboAllowed(cv.id, settings.viewMode)"
+                class="btn btn-xs flex-1 border-0"
+                :class="
+                  settings.categoryViewMode === cv.id
+                    ? 'btn-primary shadow-xs'
+                    : !isViewComboAllowed(cv.id, settings.viewMode)
+                      ? 'btn-ghost opacity-30 cursor-not-allowed'
+                      : 'btn-ghost opacity-75 hover:opacity-100'
+                "
+                :title="getViewComboBlockedReason(cv.id, settings.viewMode, settings.locale, 'category') || t.views.categoryModes[cv.id]"
+                @click="setCategoryViewMode(cv.id) && closeMenu()"
+              >
+                <component :is="!isViewComboAllowed(cv.id, settings.viewMode) ? Lock : cv.icon" class="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div class="flex items-center gap-1">
+              <span class="w-9 shrink-0 px-1 text-[10px] font-semibold opacity-65">
+                {{ isZh ? '网址' : 'Site' }}
+              </span>
+              <button
+                v-for="v in viewOptions"
+                :key="v.id"
+                type="button"
+                :disabled="!isViewComboAllowed(settings.categoryViewMode, v.id)"
+                class="btn btn-xs flex-1 border-0"
+                :class="
+                  settings.viewMode === v.id
+                    ? 'btn-primary shadow-xs'
+                    : !isViewComboAllowed(settings.categoryViewMode, v.id)
+                      ? 'btn-ghost opacity-30 cursor-not-allowed'
+                      : 'btn-ghost opacity-75 hover:opacity-100'
+                "
+                :title="getViewComboBlockedReason(settings.categoryViewMode, v.id, settings.locale, 'site') || t.views[v.id]"
+                @click="setViewMode(v.id) && closeMenu()"
+              >
+                <component :is="!isViewComboAllowed(settings.categoryViewMode, v.id) ? Lock : v.icon" class="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
-          <ul class="menu menu-sm p-0 gap-0.5">
+          <ul class="menu menu-sm w-full p-0 gap-0.5">
+            <li>
+              <button
+                type="button"
+                :class="{ 'text-primary font-medium': isCurrentViewDefault }"
+                @click="saveCurrentViewAsDefault(); closeMenu()"
+              >
+                <Pin class="h-3.5 w-3.5 text-primary" />
+                <span class="flex-1">
+                  {{
+                    isCurrentViewDefault
+                      ? isZh
+                        ? '当前已是默认视图'
+                        : 'Current Default View'
+                      : isZh
+                        ? '将当前视图设为默认'
+                        : 'Set Current View as Default'
+                  }}
+                </span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-diy-toggle="true" @click="toggleDiyMode(); closeMenu()">
+                <SquareMousePointer class="h-3.5 w-3.5 text-primary" />
+                <span>{{ diyMode ? t.diy.exit : t.diy.button }}</span>
+              </button>
+            </li>
             <li>
               <button type="button" @click="searchOpen = true; closeMenu()">
                 <Search class="h-3.5 w-3.5 text-primary" />
@@ -334,7 +409,7 @@ onBeforeUnmount(() => {
                 <span>{{ t.addCategory }}</span>
               </button>
             </li>
-            <div class="divider my-0.5" />
+            <li role="separator" class="my-1 mx-1 h-px bg-base-content/12 pointer-events-none" />
             <li>
               <button type="button" @click="triggerSync">
                 <RefreshCw class="h-3.5 w-3.5 text-primary" />
@@ -365,7 +440,7 @@ onBeforeUnmount(() => {
                 <span>{{ isZh ? '安装浏览器扩展' : 'Install Extension' }}</span>
               </button>
             </li>
-            <div class="divider my-0.5" />
+            <li role="separator" class="my-1 mx-1 h-px bg-base-content/12 pointer-events-none" />
             <li>
               <button type="button" @click="emit('open-settings'); closeMenu()">
                 <Settings class="h-3.5 w-3.5" />

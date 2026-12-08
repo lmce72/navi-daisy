@@ -3,11 +3,13 @@ import {
   BookOpen,
   Briefcase,
   Cloud,
+  FileText,
   Film,
   FlaskConical,
   Folder,
   Gamepad2,
   Globe,
+  Inbox,
   LayoutDashboard,
   Leaf,
   MessageSquare,
@@ -25,8 +27,13 @@ import {
   Wrench,
   Zap,
 } from 'lucide-vue-next'
-import { type Component, computed } from 'vue'
+import { type Component, computed, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
+import {
+  buildInlineSvgDataUri,
+  fetchIconifyBatch,
+  parseIconifyUrl,
+} from '../utils/iconifyCache'
 import { contrastBwForHex, isMulticolorIconPrefix, parseIconSpec, resolveDisplayIconUrl } from '../utils/iconStyle'
 
 const props = defineProps<{
@@ -63,6 +70,10 @@ const ICON_MAP: Record<string, Component> = {
   orbit: Orbit,
   'layout-dashboard': LayoutDashboard,
   'lucide:layout-dashboard': LayoutDashboard,
+  inbox: Inbox,
+  'lucide:inbox': Inbox,
+  'file-text': FileText,
+  'lucide:file-text': FileText,
   // Legacy emoji fallback mapping so existing cloud/local configs render as crisp Lucide icons
   '✨': Sparkles,
   '🌌': Moon,
@@ -96,21 +107,59 @@ const effectiveFg = computed(() => {
   return props.colorHex || effectiveGlassPrimaryHex.value
 })
 
-const resolvedUrl = computed(() => {
+const iconifyRev = ref(0)
+
+const iconifyTarget = computed<{ iconId: string; tint: string } | null>(() => {
   const n = spec.value.base
-  if (n.startsWith('http://') || n.startsWith('https://') || n.startsWith('data:')) {
-    return resolveDisplayIconUrl(props.name, effectiveFg.value)
+  if (!n) return null
+  if (n.startsWith('http://') || n.startsWith('https://')) {
+    const resolved = resolveDisplayIconUrl(props.name, effectiveFg.value)
+    const parsed = parseIconifyUrl(resolved)
+    if (parsed) {
+      return {
+        iconId: parsed.iconId,
+        tint: parsed.color || (!isMulticolorIconPrefix(parsed.prefix) ? effectiveFg.value : ''),
+      }
+    }
+    return null
   }
   if (!ICON_MAP[n] && !ICON_MAP[n.toLowerCase()] && n.includes(':')) {
     const colonIdx = n.indexOf(':')
     const prefix = n.slice(0, colonIdx)
     const icon = n.slice(colonIdx + 1)
     if (prefix && icon && /^[a-z0-9_.-]+$/i.test(prefix) && /^[a-z0-9_.-]+$/i.test(icon)) {
-      const autoColor =
-        spec.value.fg || (!isMulticolorIconPrefix(prefix) ? effectiveFg.value : '')
-      const colorParam = autoColor ? `?color=${encodeURIComponent(autoColor)}` : ''
-      return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(icon)}.svg${colorParam}`
+      return {
+        iconId: `${prefix}:${icon}`,
+        tint: spec.value.fg || (!isMulticolorIconPrefix(prefix) ? effectiveFg.value : ''),
+      }
     }
+  }
+  return null
+})
+
+watch(
+  iconifyTarget,
+  async (target) => {
+    if (!target) return
+    if (buildInlineSvgDataUri(target.iconId, target.tint)) return
+    await fetchIconifyBatch([target.iconId])
+    iconifyRev.value += 1
+  },
+  { immediate: true },
+)
+
+const resolvedUrl = computed(() => {
+  void iconifyRev.value
+  const target = iconifyTarget.value
+  if (target) {
+    const cached = buildInlineSvgDataUri(target.iconId, target.tint)
+    if (cached) return cached
+    // While batch JSON loads, return empty so component renders crisp Lucide fallback instead of firing rate-limited .svg requests
+    return ''
+  }
+  const n = spec.value.base
+  if (n.startsWith('http://') || n.startsWith('https://') || n.startsWith('data:')) {
+    return resolveDisplayIconUrl(props.name, effectiveFg.value)
   }
   return ''
 })

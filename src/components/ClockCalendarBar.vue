@@ -10,18 +10,34 @@ import {
   Download,
   History,
   KeyRound,
+  Pause,
   PenLine,
+  Play,
+  Plus,
   Puzzle,
   Settings,
 } from 'lucide-vue-next'
-import { type Component, computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { type Component, computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { BrowserShortcutId } from '../types/navigation'
 import { renderMarkdown, toggleMarkdownTask } from '../utils/markdown'
 import AppIcon from './AppIcon.vue'
 import BoardEditorModal from './BoardEditorModal.vue'
 
-const { settings, surfaceClass, t, pushToast } = useNavigationStore()
+const {
+  settings,
+  surfaceClass,
+  t,
+  pushToast,
+  boardDocs,
+  activeBoardDoc,
+  selectBoardDoc,
+  stepBoardDoc,
+  createBoardDoc,
+  updateBoardDoc,
+  getDiyStyleFor,
+  getDiyHoverClassFor,
+} = useNavigationStore()
 
 const now = ref(new Date())
 const calendarOpen = ref(false)
@@ -208,7 +224,53 @@ async function openBrowserShortcut(url: string) {
 }
 
 const boardEditorOpen = ref(false)
-const boardRenderedHtml = computed(() => renderMarkdown(settings.value.boardMarkdown || ''))
+const boardHovered = ref(false)
+const boardRenderedHtml = computed(() => renderMarkdown(activeBoardDoc.value?.markdown || ''))
+const activeBoardIndex = computed(() => {
+  const idx = boardDocs.value.findIndex((d) => d.id === activeBoardDoc.value?.id)
+  return idx >= 0 ? idx : 0
+})
+
+let rotateTimer: number | null = null
+
+function syncBoardRotateTimer() {
+  if (rotateTimer !== null) {
+    window.clearInterval(rotateTimer)
+    rotateTimer = null
+  }
+  if (!settings.value.boardAutoRotate || boardDocs.value.length <= 1) return
+  const intervalMs = Math.max(3, Number(settings.value.boardRotateInterval) || 8) * 1000
+  rotateTimer = window.setInterval(() => {
+    if (!boardHovered.value && !boardEditorOpen.value && !document.hidden) {
+      stepBoardDoc(1)
+    }
+  }, intervalMs)
+}
+
+watch(
+  [
+    () => settings.value.boardAutoRotate,
+    () => settings.value.boardRotateInterval,
+    () => boardDocs.value.length,
+  ],
+  () => {
+    syncBoardRotateTimer()
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (rotateTimer !== null) window.clearInterval(rotateTimer)
+})
+
+function toggleBoardAutoRotate() {
+  settings.value.boardAutoRotate = !settings.value.boardAutoRotate
+}
+
+function addNewBoardDocAndEdit() {
+  createBoardDoc()
+  boardEditorOpen.value = true
+}
 
 function onBoardCardClick(e: MouseEvent) {
   const target = e.target as HTMLElement | null
@@ -216,14 +278,16 @@ function onBoardCardClick(e: MouseEvent) {
     boardEditorOpen.value = true
     return
   }
-  // Allow clicking links directly without opening editor
-  if (target.closest('a')) return
+  // Allow clicking links or header controls directly without opening editor
+  if (target.closest('a') || target.closest('button')) return
   // Allow toggling task checkboxes directly on the board card
   const checkbox = target.closest('input[data-md-task]') as HTMLInputElement | null
   if (checkbox) {
     const idx = Number(checkbox.dataset.mdTask)
-    if (!Number.isNaN(idx)) {
-      settings.value.boardMarkdown = toggleMarkdownTask(settings.value.boardMarkdown || '', idx)
+    if (!Number.isNaN(idx) && activeBoardDoc.value) {
+      updateBoardDoc(activeBoardDoc.value.id, {
+        markdown: toggleMarkdownTask(activeBoardDoc.value.markdown || '', idx),
+      })
     }
     return
   }
@@ -253,8 +317,13 @@ const topRowCols = computed(() => {
     <!-- Card 1 (Left): Clock, Date & Floating Right-Aligned Calendar Popover -->
     <div
       v-if="settings.showClockCalendar"
+      data-diy-id="widget-clock"
+      data-diy-group="widgets"
+      :data-diy-label="settings.locale === 'zh' ? '时钟与日历卡片' : 'Clock & Calendar Card'"
+      :data-diy-group-label="settings.locale === 'zh' ? '顶部小组件卡片' : 'Top Widget Cards'"
       class="card relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="surfaceClass"
+      :class="[surfaceClass, getDiyHoverClassFor('widget-clock', 'widgets')]"
+      :style="getDiyStyleFor('widget-clock', 'widgets')"
     >
       <div class="card-body p-4">
         <div class="flex items-center justify-between gap-3">
@@ -341,42 +410,132 @@ const topRowCols = computed(() => {
       </div>
     </div>
 
-    <!-- Card 2 (Middle): Markdown Board Card -->
+    <!-- Card 2 (Middle): Multi-Doc Markdown Board Card with Auto-Rotate -->
     <div
       v-if="settings.showBoardCard"
+      data-diy-id="widget-board"
+      data-diy-group="widgets"
+      :data-diy-label="settings.locale === 'zh' ? '个人看板卡片' : 'Personal Board Card'"
+      :data-diy-group-label="settings.locale === 'zh' ? '顶部小组件卡片' : 'Top Widget Cards'"
       class="card group cursor-pointer border border-base-content/10 shadow-sm transition-colors hover:border-primary/40"
-      :class="surfaceClass"
+      :class="[surfaceClass, getDiyHoverClassFor('widget-board', 'widgets')]"
+      :style="getDiyStyleFor('widget-board', 'widgets')"
+      @mouseenter="boardHovered = true"
+      @mouseleave="boardHovered = false"
       @click="onBoardCardClick"
     >
       <div class="card-body p-4">
-        <div class="mb-2 flex items-center justify-between gap-2">
+        <div class="mb-2 flex items-center justify-between gap-1.5">
           <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
             <AppIcon
-              :name="settings.boardIcon || 'lucide:layout-dashboard'"
+              :name="activeBoardDoc?.icon || 'lucide:layout-dashboard'"
               size-class="h-3.5 w-3.5 text-primary shrink-0"
             />
-            <span class="truncate">{{ settings.boardTitle || t.sections.boardCard }}</span>
+            <span class="truncate">{{ activeBoardDoc?.title || t.sections.boardCard }}</span>
           </h2>
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle opacity-65 transition-opacity group-hover:opacity-100"
-            :title="t.sections.boardEdit"
-            @click.stop="boardEditorOpen = true"
-          >
-            <PenLine class="h-3.5 w-3.5" />
-          </button>
+
+          <div class="flex shrink-0 items-center gap-0.5">
+            <template v-if="boardDocs.length > 1">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :title="settings.locale === 'zh' ? '上一个文档' : 'Previous document'"
+                @click.stop="stepBoardDoc(-1)"
+              >
+                <ChevronLeft class="h-3.5 w-3.5" />
+              </button>
+              <span class="px-0.5 text-[11px] font-medium tabular-nums opacity-70">
+                {{ activeBoardIndex + 1 }}/{{ boardDocs.length }}
+              </span>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :title="settings.locale === 'zh' ? '下一个文档' : 'Next document'"
+                @click.stop="stepBoardDoc(1)"
+              >
+                <ChevronRight class="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :class="settings.boardAutoRotate ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+                :title="
+                  settings.boardAutoRotate
+                    ? settings.locale === 'zh'
+                      ? `自动切换已开启（每 ${settings.boardRotateInterval || 8} 秒，悬停暂停）`
+                      : `Auto-rotate ON (${settings.boardRotateInterval || 8}s, pauses on hover)`
+                    : settings.locale === 'zh'
+                      ? '开启卡片自动轮播切换'
+                      : 'Enable auto-rotate'
+                "
+                @click.stop="toggleBoardAutoRotate"
+              >
+                <Pause v-if="settings.boardAutoRotate" class="h-3 w-3" />
+                <Play v-else class="h-3 w-3" />
+              </button>
+            </template>
+
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-65 transition-opacity group-hover:opacity-100"
+              :title="settings.locale === 'zh' ? '新建看板文档' : 'New board document'"
+              @click.stop="addNewBoardDocAndEdit"
+            >
+              <Plus class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-65 transition-opacity group-hover:opacity-100"
+              :title="t.sections.boardEdit"
+              @click.stop="boardEditorOpen = true"
+            >
+              <PenLine class="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div
-          v-if="boardRenderedHtml"
-          class="md-board max-h-32 overflow-y-auto pr-1"
-          v-html="boardRenderedHtml"
-        />
-        <div
-          v-else
-          class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-content/15 px-3 py-2 text-center text-xs opacity-60 transition-colors group-hover:border-primary/40 group-hover:opacity-85"
+        <Transition
+          mode="out-in"
+          enter-active-class="transition-all duration-200 ease-out"
+          enter-from-class="opacity-0 translate-y-1"
+          enter-to-class="opacity-100 translate-y-0"
+          leave-active-class="transition-all duration-150 ease-in"
+          leave-from-class="opacity-100 translate-y-0"
+          leave-to-class="opacity-0 -translate-y-1"
         >
-          {{ t.sections.boardPlaceholder }}
+          <div :key="activeBoardDoc?.id || 'default'">
+            <div
+              v-if="boardRenderedHtml"
+              class="md-board max-h-32 overflow-y-auto pr-1"
+              v-html="boardRenderedHtml"
+            />
+            <div
+              v-else
+              class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-content/15 px-3 py-2 text-center text-xs opacity-60 transition-colors group-hover:border-primary/40 group-hover:opacity-85"
+            >
+              {{ t.sections.boardPlaceholder }}
+            </div>
+          </div>
+        </Transition>
+
+        <!-- Compact document switcher dots when multiple docs exist -->
+        <div
+          v-if="boardDocs.length > 1"
+          class="mt-2 flex items-center justify-center gap-1.5"
+        >
+          <button
+            v-for="doc in boardDocs"
+            :key="doc.id"
+            type="button"
+            class="h-1.5 rounded-full transition-all"
+            :class="
+              doc.id === activeBoardDoc?.id
+                ? 'w-5 bg-primary'
+                : 'w-1.5 bg-base-content/25 hover:bg-base-content/50'
+            "
+            :title="doc.title || t.sections.boardCard"
+            @click.stop="selectBoardDoc(doc.id)"
+          />
         </div>
       </div>
     </div>
@@ -384,8 +543,13 @@ const topRowCols = computed(() => {
     <!-- Card 3 (Right): Browser Quick Shortcuts -->
     <div
       v-if="settings.showBrowserShortcuts"
+      data-diy-id="widget-browser"
+      data-diy-group="widgets"
+      :data-diy-label="settings.locale === 'zh' ? '浏览器快捷卡片' : 'Browser Shortcuts Card'"
+      :data-diy-group-label="settings.locale === 'zh' ? '顶部小组件卡片' : 'Top Widget Cards'"
       class="card border border-base-content/10 shadow-sm"
-      :class="surfaceClass"
+      :class="[surfaceClass, getDiyHoverClassFor('widget-browser', 'widgets')]"
+      :style="getDiyStyleFor('widget-browser', 'widgets')"
     >
       <div class="card-body p-4">
         <div class="mb-2.5 flex items-center justify-between gap-2">

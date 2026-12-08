@@ -1,4 +1,5 @@
 import { idbGet, idbGetBlob, idbPutBlob, idbSet } from './localCache'
+import { buildInlineSvgDataUri, fetchIconifyBatch, parseIconifyUrl } from './iconifyCache'
 import { parseIconSpec, resolveDisplayIconUrl } from './iconStyle'
 
 const DEFAULT_WORKER_ORIGIN = 'https://navi-daisy.rss-cf-proxy.workers.dev'
@@ -91,7 +92,17 @@ export function peekSmartFaviconSync(
     return { kind: 'img', src: base }
   }
   if (/^https?:\/\/api\.(?:iconify\.design|simplesvg\.com|unisvg\.com)\//i.test(base)) {
-    return { kind: 'img', src: resolveDisplayIconUrl(rawIcon, fallbackAccentHex) }
+    const resolved = resolveDisplayIconUrl(rawIcon, fallbackAccentHex)
+    const parsedIconify = parseIconifyUrl(resolved)
+    if (parsedIconify) {
+      const cachedDataUri = buildInlineSvgDataUri(parsedIconify.iconId, parsedIconify.color || fallbackAccentHex)
+      if (cachedDataUri) {
+        return { kind: 'img', src: cachedDataUri }
+      }
+      // Return null so async resolver fetches via batch JSON API instead of hitting rate-limited .svg endpoint
+      return null
+    }
+    return { kind: 'img', src: resolved }
   }
 
   const domain = extractFaviconDomain(rawIcon, siteUrl)
@@ -118,6 +129,20 @@ export async function resolveSmartFavicon(
 ): Promise<ResolvedFavicon> {
   const syncHit = peekSmartFaviconSync(rawIcon, siteUrl, fallbackAccentHex)
   if (syncHit) return syncHit
+
+  const base = parseIconSpec(rawIcon).base.trim()
+  if (/^https?:\/\/api\.(?:iconify\.design|simplesvg\.com|unisvg\.com)\//i.test(base)) {
+    const resolved = resolveDisplayIconUrl(rawIcon, fallbackAccentHex)
+    const parsedIconify = parseIconifyUrl(resolved)
+    if (parsedIconify) {
+      await fetchIconifyBatch([parsedIconify.iconId])
+      const dataUri = buildInlineSvgDataUri(parsedIconify.iconId, parsedIconify.color || fallbackAccentHex)
+      if (dataUri) {
+        return { kind: 'img', src: dataUri }
+      }
+    }
+    return { kind: 'img', src: resolved }
+  }
 
   const domain = extractFaviconDomain(rawIcon, siteUrl)
   if (!domain) {

@@ -179,8 +179,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   siteTitle: 'AstroScope Navi',
   activeProfileId: 'profile-border-auto',
   locale: 'zh',
+  categoryViewMode: 'list',
   viewMode: 'tile',
+  defaultCategoryViewMode: 'list',
+  defaultViewMode: 'tile',
   sortMode: 'manual',
+  defaultCategoryId: 'cat-inbox',
+  diyStyles: {},
   pureSearchMode: false,
   mobileListMode: 'compact',
   showPinned: true,
@@ -197,6 +202,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   boardTitle: '',
   boardIcon: 'lucide:layout-dashboard',
   boardMarkdown: '',
+  boardDocs: [],
+  activeBoardDocId: '',
+  boardAutoRotate: false,
+  boardRotateInterval: 8,
   showBrowserShortcuts: true,
   browserScheme: 'auto',
   browserShortcuts: {
@@ -316,7 +325,19 @@ export const AI_JUMP_ENGINES: SearchEngine[] = [
   },
 ]
 
+export const INBOX_CATEGORY_ID = 'cat-inbox'
+
+export const INBOX_CATEGORY: NavCategory = {
+  id: INBOX_CATEGORY_ID,
+  name: 'Inbox',
+  icon: 'inbox',
+  collapsed: false,
+  order: -1,
+  isSystem: true,
+}
+
 export const DEFAULT_CATEGORIES: NavCategory[] = [
+  { ...INBOX_CATEGORY },
   { id: 'cat-dev', name: 'Dev & Docs', icon: 'zap', collapsed: false, order: 0 },
   { id: 'cat-ai', name: 'AI & Agents', icon: 'sparkles', collapsed: false, order: 1 },
   { id: 'cat-design', name: 'Design & UI', icon: 'palette', collapsed: false, order: 2 },

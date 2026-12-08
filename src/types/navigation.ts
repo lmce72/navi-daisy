@@ -1,5 +1,36 @@
-export type ViewMode = 'tile' | 'icon' | 'list' | 'category'
+export type CategoryViewMode = 'icon' | 'tile' | 'list'
+export type ViewMode = 'tile' | 'icon' | 'list'
+export type LegacyViewMode = ViewMode | 'category'
 export type SortMode = 'manual' | 'name' | 'frequency' | 'recent'
+export type DiyBgMode = 'default' | 'solid' | 'linear' | 'radial' | 'transparent'
+export type DiyBorderStyle = 'default' | 'solid' | 'dashed' | 'dotted' | 'none'
+export type DiyShadowPreset = 'default' | 'none' | 'soft' | 'elevated' | 'glow'
+export type DiyHoverEffect = 'default' | 'none' | 'lift' | 'scale' | 'glow'
+
+export interface DiyStyleConfig {
+  bgMode?: DiyBgMode
+  bgColor1?: string
+  bgColor2?: string
+  bgColor3?: string
+  bgAngle?: number
+  bgOpacity?: number
+  backdropBlur?: number
+  backdropSaturate?: number
+  backdropBrightness?: number
+  borderStyle?: DiyBorderStyle
+  borderColor?: string
+  borderOpacity?: number
+  borderWidth?: number
+  borderRadius?: number
+  shadowPreset?: DiyShadowPreset
+  glowColor?: string
+  glowIntensity?: number
+  textColor?: string
+  accentColor?: string
+  paddingScale?: number
+  hoverEffect?: DiyHoverEffect
+  customCss?: string
+}
 export type ColorMode = 'system' | 'light' | 'dark'
 export type BgType = 'none' | 'mesh' | 'color' | 'image'
 export type BgMeshPreset = 'aurora' | 'midnight' | 'sunset' | 'ocean' | 'forest'
@@ -47,6 +78,7 @@ export interface NavCategory {
   icon: string
   collapsed: boolean
   order: number
+  isSystem?: boolean
 }
 
 export interface SearchEngine {
@@ -77,6 +109,14 @@ export interface CloudFontMeta {
   uploadedAt: string
 }
 
+export interface BoardDoc {
+  id: string
+  title: string
+  icon: string
+  markdown: string
+  updatedAt?: number
+}
+
 export interface FontSettings {
   latinFamily: string
   latinUrl: string
@@ -99,8 +139,13 @@ export interface AppSettings {
   siteTitle: string
   activeProfileId: string
   locale: Locale
+  categoryViewMode: CategoryViewMode
   viewMode: ViewMode
+  defaultCategoryViewMode: CategoryViewMode
+  defaultViewMode: ViewMode
   sortMode: SortMode
+  defaultCategoryId: string
+  diyStyles: Record<string, DiyStyleConfig>
   pureSearchMode: boolean
   mobileListMode: MobileListMode
   showPinned: boolean
@@ -117,6 +162,10 @@ export interface AppSettings {
   boardTitle: string
   boardIcon: string
   boardMarkdown: string
+  boardDocs: BoardDoc[]
+  activeBoardDocId: string
+  boardAutoRotate: boolean
+  boardRotateInterval: number
   showBrowserShortcuts: boolean
   browserScheme: BrowserScheme
   browserShortcuts: Record<BrowserShortcutId, boolean>

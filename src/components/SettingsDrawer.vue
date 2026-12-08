@@ -1,16 +1,23 @@
 <script setup lang="ts">
 import {
+  Folder,
+  Grid2x2,
   Image,
+  LayoutGrid,
+  LayoutList,
   Loader2,
+  Lock,
   Monitor,
   Moon,
   Palette,
+  Pin,
   Pipette,
   Plus,
   Puzzle,
   RotateCcw,
   Sparkles,
   Sun,
+  Table2,
   Trash2,
   Type,
   Upload,
@@ -19,8 +26,9 @@ import {
 import { reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { BORDER_ACCENT_PRESETS, CJK_FONT_PRESETS, LATIN_FONT_PRESETS } from '../data/defaults'
-import type { BgMeshPreset, BgType, ColorMode, SurfaceStyle } from '../types/navigation'
+import type { BgMeshPreset, BgType, CategoryViewMode, ColorMode, SurfaceStyle, ViewMode } from '../types/navigation'
 import { buildStyledIcon } from '../utils/iconStyle'
+import { getViewComboBlockedReason, isViewComboAllowed } from '../utils/viewModes'
 import { extractWallpaperPalette } from '../utils/wallpaperColor'
 import AppIcon from './AppIcon.vue'
 import IconPicker from './IconPicker.vue'
@@ -46,6 +54,7 @@ const {
   t,
   selectProfile,
   updateActiveProfile,
+  setDefaultViewCombo,
   createCustomProfile,
   deleteProfile,
   fetchCloudFonts,
@@ -301,26 +310,26 @@ function handleWallpaperUpload(e: Event) {
             </div>
 
             <!-- Quick Lucide Symbolic Icons for Atmosphere -->
-            <div v-if="showProfileIconPicker" class="space-y-2 pt-1">
-              <div class="flex flex-wrap gap-1">
-                <button
-                  v-for="ic in PROFILE_ICONS"
-                  :key="ic"
-                  type="button"
-                  class="btn btn-xs btn-square"
-                  :class="activeProfile.icon === ic ? 'btn-primary' : 'btn-ghost bg-base-100/80'"
-                  @click="updateActiveProfile({ icon: ic })"
-                >
-                  <AppIcon :name="ic" size-class="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <IconPicker
-                :initial-query="activeProfile.name"
-                :tint-color="profileIconColor"
-                @update:tint-color="applyProfileIconColor($event)"
-                @select="updateActiveProfile({ icon: $event })"
-              />
+            <div class="flex flex-wrap gap-1 pt-0.5">
+              <button
+                v-for="ic in PROFILE_ICONS"
+                :key="ic"
+                type="button"
+                class="btn btn-xs btn-square"
+                :class="activeProfile.icon === ic ? 'btn-primary' : 'btn-ghost bg-base-100/80'"
+                @click="updateActiveProfile({ icon: ic })"
+              >
+                <AppIcon :name="ic" size-class="h-3.5 w-3.5" />
+              </button>
             </div>
+            <IconPicker
+              v-if="showProfileIconPicker"
+              :initial-query="activeProfile.name"
+              :tint-color="profileIconColor"
+              @update:tint-color="applyProfileIconColor($event)"
+              @select="updateActiveProfile({ icon: $event })"
+              @close="showProfileIconPicker = false"
+            />
           </div>
         </div>
 
@@ -601,7 +610,82 @@ function handleWallpaperUpload(e: Event) {
           </div>
         </div>
 
-        <!-- 5. UI Scale, Base Font Size & Site Icon Size -->
+        <!-- 5. Default View Settings (Category View × Site View) -->
+        <div class="space-y-2.5 rounded-xl bg-base-200/50 p-3 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5 font-semibold uppercase tracking-wider opacity-75">
+              <Pin class="h-3.5 w-3.5 text-primary" />
+              {{ settings.locale === 'zh' ? '默认视图设置' : 'Default View' }}
+            </span>
+            <button
+              type="button"
+              class="btn btn-primary btn-soft btn-xs h-6 min-h-0"
+              @click="setDefaultViewCombo(settings.defaultCategoryViewMode, settings.defaultViewMode, true)"
+            >
+              {{ settings.locale === 'zh' ? '立即应用' : 'Apply Now' }}
+            </button>
+          </div>
+
+          <div class="space-y-1">
+            <div class="text-[11px] opacity-70">{{ t.views.categoryLabel }}</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button
+                v-for="cv in ([
+                  { id: 'icon', icon: Folder },
+                  { id: 'tile', icon: Table2 },
+                  { id: 'list', icon: LayoutList },
+                ] as Array<{ id: CategoryViewMode; icon: typeof Folder }>)"
+                :key="cv.id"
+                type="button"
+                :disabled="!isViewComboAllowed(cv.id, settings.defaultViewMode)"
+                :title="getViewComboBlockedReason(cv.id, settings.defaultViewMode, settings.locale, 'category') || t.views.categoryModes[cv.id]"
+                class="btn btn-xs gap-1"
+                :class="
+                  settings.defaultCategoryViewMode === cv.id
+                    ? 'btn-primary'
+                    : !isViewComboAllowed(cv.id, settings.defaultViewMode)
+                      ? 'btn-ghost opacity-35 cursor-not-allowed'
+                      : 'btn-ghost bg-base-100/70'
+                "
+                @click="setDefaultViewCombo(cv.id, settings.defaultViewMode, true)"
+              >
+                <component :is="!isViewComboAllowed(cv.id, settings.defaultViewMode) ? Lock : cv.icon" class="h-3 w-3" />
+                <span>{{ t.views.categoryModes[cv.id] }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="text-[11px] opacity-70">{{ t.views.siteLabel }}</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button
+                v-for="sv in ([
+                  { id: 'tile', icon: LayoutGrid },
+                  { id: 'icon', icon: Grid2x2 },
+                  { id: 'list', icon: LayoutList },
+                ] as Array<{ id: ViewMode; icon: typeof LayoutGrid }>)"
+                :key="sv.id"
+                type="button"
+                :disabled="!isViewComboAllowed(settings.defaultCategoryViewMode, sv.id)"
+                :title="getViewComboBlockedReason(settings.defaultCategoryViewMode, sv.id, settings.locale, 'site') || t.views[sv.id]"
+                class="btn btn-xs gap-1"
+                :class="
+                  settings.defaultViewMode === sv.id
+                    ? 'btn-primary'
+                    : !isViewComboAllowed(settings.defaultCategoryViewMode, sv.id)
+                      ? 'btn-ghost opacity-35 cursor-not-allowed'
+                      : 'btn-ghost bg-base-100/70'
+                "
+                @click="setDefaultViewCombo(settings.defaultCategoryViewMode, sv.id, true)"
+              >
+                <component :is="!isViewComboAllowed(settings.defaultCategoryViewMode, sv.id) ? Lock : sv.icon" class="h-3 w-3" />
+                <span>{{ t.views[sv.id] }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. UI Scale, Base Font Size & Site Icon Size -->
         <div class="space-y-3 rounded-xl bg-base-200/50 p-3 text-xs">
           <!-- UI Scale -->
           <div class="space-y-1.5">

@@ -355,6 +355,45 @@
   grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
   gap: 1rem;
 }
+.category-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr));
+  gap: 0.75rem;
+}
+
+/* Page-wide DIY Customizer Mode helpers */
+body.diy-mode-active [data-diy-id] {
+  cursor: crosshair !important;
+}
+[data-diy-id][style*="--diy-pad-scale"] > .card-body {
+  padding: calc(1rem * var(--diy-pad-scale, 1)) !important;
+}
+[data-diy-id][style*="--diy-pad-scale"]:not(.card) {
+  padding: calc(0.85rem * var(--diy-pad-scale, 1)) !important;
+}
+.diy-hover-none:hover {
+  transform: none !important;
+}
+.diy-hover-lift {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease !important;
+}
+.diy-hover-lift:hover {
+  transform: translateY(-4px) !important;
+}
+.diy-hover-scale {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.diy-hover-scale:hover {
+  transform: scale(1.025) !important;
+}
+.diy-hover-glow {
+  transition: box-shadow 220ms ease, border-color 220ms ease !important;
+}
+.diy-hover-glow:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-primary) 75%, transparent),
+    0 0 26px -4px color-mix(in oklab, var(--color-primary) 58%, transparent) !important;
+}
 .site-icon-img-sm {
   width: calc(var(--site-icon-size, 28px) * 0.72);
   height: calc(var(--site-icon-size, 28px) * 0.72);

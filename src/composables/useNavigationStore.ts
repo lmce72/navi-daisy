@@ -6,6 +6,8 @@ import {
   DEFAULT_PROFILES,
   DEFAULT_SEARCH_ENGINES,
   DEFAULT_SETTINGS,
+  INBOX_CATEGORY,
+  INBOX_CATEGORY_ID,
   LATIN_FONT_PRESETS,
   faviconForUrl,
 } from '../data/defaults'
@@ -24,9 +26,13 @@ import type {
   AiConfig,
   AppSettings,
   AtmosphereProfile,
+  BoardDoc,
+  CategoryViewMode,
   CloudFontMeta,
   CloudSyncConfig,
+  DiyStyleConfig,
   HistoryDomainEntry,
+  LegacyViewMode,
   NavCategory,
   NavItem,
   NavigationConfigExport,
@@ -36,6 +42,8 @@ import type {
   UndoSnapshot,
   ViewMode,
 } from '../types/navigation'
+import { compileDiyStyle, diyHoverClassFor, hasActiveDiyStyle, mergeDiyConfigs } from '../utils/diyStyle'
+import { isViewComboAllowed, normalizeViewModes } from '../utils/viewModes'
 
 const STORAGE_KEYS = {
   categories: 'navi_daisy_categories_v1',
@@ -73,14 +81,77 @@ function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 }
 
-const categories = ref<NavCategory[]>(loadJSON(STORAGE_KEYS.categories, DEFAULT_CATEGORIES))
+function ensureInboxCategory(list: NavCategory[]): NavCategory[] {
+  const hasInbox = list.some((c) => c.id === INBOX_CATEGORY_ID)
+  if (hasInbox) {
+    return list.map((c) =>
+      c.id === INBOX_CATEGORY_ID ? { ...c, isSystem: true, icon: c.icon || 'inbox' } : c,
+    )
+  }
+  const minOrder = list.reduce((acc, c) => Math.min(acc, c.order), 0)
+  return [{ ...INBOX_CATEGORY, order: Math.min(-1, minOrder - 1) }, ...list]
+}
+
+const categories = ref<NavCategory[]>(
+  ensureInboxCategory(loadJSON(STORAGE_KEYS.categories, DEFAULT_CATEGORIES)),
+)
 const items = ref<NavItem[]>(loadJSON(STORAGE_KEYS.items, DEFAULT_ITEMS))
 const searchEngines = ref<SearchEngine[]>(loadJSON(STORAGE_KEYS.engines, DEFAULT_SEARCH_ENGINES))
 const profiles = ref<AtmosphereProfile[]>(loadJSON(STORAGE_KEYS.profiles, DEFAULT_PROFILES))
+function ensureBoardDocsList(s: Partial<AppSettings>): { docs: BoardDoc[]; activeId: string } {
+  const existing = Array.isArray(s.boardDocs) && s.boardDocs.length > 0 ? s.boardDocs : null
+  if (existing) {
+    const valid = existing.map((d, idx) => ({
+      id: d.id || `board-doc-${idx + 1}`,
+      title: d.title || '',
+      icon: d.icon || 'lucide:layout-dashboard',
+      markdown: d.markdown ?? '',
+      updatedAt: d.updatedAt,
+    }))
+    const activeId =
+      s.activeBoardDocId && valid.some((d) => d.id === s.activeBoardDocId)
+        ? s.activeBoardDocId
+        : valid[0]!.id
+    return { docs: valid, activeId }
+  }
+  const initialDoc: BoardDoc = {
+    id: 'board-doc-1',
+    title: s.boardTitle || '',
+    icon: s.boardIcon || 'lucide:layout-dashboard',
+    markdown: s.boardMarkdown || '',
+    updatedAt: Date.now(),
+  }
+  return { docs: [initialDoc], activeId: initialDoc.id }
+}
+
 const loadedSettings = loadJSON<Partial<AppSettings>>(STORAGE_KEYS.settings, {})
+const defaultViews = normalizeViewModes(
+  loadedSettings.defaultCategoryViewMode ?? loadedSettings.categoryViewMode,
+  (loadedSettings.defaultViewMode ?? loadedSettings.viewMode) as LegacyViewMode | undefined,
+)
+// On fresh boot, open in user's configured default view if set, otherwise normalized view
+const hasExplicitDefaultView = Boolean(
+  loadedSettings.defaultCategoryViewMode || loadedSettings.defaultViewMode,
+)
+const initialViews = hasExplicitDefaultView
+  ? defaultViews
+  : normalizeViewModes(
+      loadedSettings.categoryViewMode,
+      loadedSettings.viewMode as LegacyViewMode | undefined,
+    )
+const initialBoard = ensureBoardDocsList(loadedSettings)
 const settings = ref<AppSettings>({
   ...DEFAULT_SETTINGS,
   ...loadedSettings,
+  categoryViewMode: initialViews.categoryViewMode,
+  viewMode: initialViews.viewMode,
+  defaultCategoryViewMode: defaultViews.categoryViewMode,
+  defaultViewMode: defaultViews.viewMode,
+  boardDocs: initialBoard.docs,
+  activeBoardDocId: initialBoard.activeId,
+  diyStyles: {
+    ...(loadedSettings.diyStyles || {}),
+  },
   browserShortcuts: {
     ...DEFAULT_SETTINGS.browserShortcuts,
     ...(loadedSettings.browserShortcuts || {}),
@@ -90,6 +161,22 @@ const settings = ref<AppSettings>({
     ...(loadedSettings.fonts || {}),
   },
 })
+
+// Page-wide DIY Customizer State
+export interface DiyTargetInfo {
+  id: string
+  group: string
+  label: string
+  groupLabel: string
+  parentId?: string
+  parentGroup?: string
+  parentLabel?: string
+}
+
+const diyMode = ref(false)
+const selectedDiyTarget = ref<DiyTargetInfo | null>(null)
+const diyScope = ref<'single' | 'group'>('single')
+const diyClipboard = ref<DiyStyleConfig | null>(null)
 
 const cloudFonts = ref<CloudFontMeta[]>([])
 
@@ -978,10 +1065,32 @@ async function pushToCloudInternal(silent = false): Promise<boolean> {
 }
 
 function mergeIncomingSettings(incoming: Partial<AppSettings>) {
+  const normalized = normalizeViewModes(
+    incoming.categoryViewMode ?? settings.value.categoryViewMode,
+    (incoming.viewMode ?? settings.value.viewMode) as LegacyViewMode,
+  )
+  const normalizedDefault = normalizeViewModes(
+    incoming.defaultCategoryViewMode ?? settings.value.defaultCategoryViewMode ?? normalized.categoryViewMode,
+    (incoming.defaultViewMode ?? settings.value.defaultViewMode ?? normalized.viewMode) as LegacyViewMode,
+  )
+  const mergedBoard = ensureBoardDocsList({
+    ...settings.value,
+    ...incoming,
+  })
   settings.value = {
     ...DEFAULT_SETTINGS,
     ...settings.value,
     ...incoming,
+    categoryViewMode: normalized.categoryViewMode,
+    viewMode: normalized.viewMode,
+    defaultCategoryViewMode: normalizedDefault.categoryViewMode,
+    defaultViewMode: normalizedDefault.viewMode,
+    boardDocs: mergedBoard.docs,
+    activeBoardDocId: mergedBoard.activeId,
+    diyStyles: {
+      ...(settings.value.diyStyles || {}),
+      ...(incoming.diyStyles || {}),
+    },
     browserShortcuts: {
       ...DEFAULT_SETTINGS.browserShortcuts,
       ...(settings.value.browserShortcuts || {}),
@@ -1020,7 +1129,7 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
     isHydratingFromCloud = true
     if (!silent) pushUndoSnapshot('pull-cloud')
     if (Array.isArray(data.categories) && data.categories.length > 0) {
-      categories.value = data.categories
+      categories.value = ensureInboxCategory(data.categories)
     }
     if (Array.isArray(data.items)) {
       items.value = normalizeIncomingItems(data.items)
@@ -1780,12 +1889,138 @@ export function useNavigationStore() {
   }
 
   function deleteCategory(id: string) {
+    if (id === INBOX_CATEGORY_ID) {
+      pushToast(
+        settings.value.locale === 'zh'
+          ? 'Inbox 为系统固定收件箱分类，无法删除'
+          : 'Inbox is a fixed system category and cannot be deleted',
+        'warning',
+      )
+      return
+    }
     const target = categories.value.find((c) => c.id === id)
     if (!target) return
     pushUndoSnapshot(`delete-cat:${target.name}`)
     categories.value = categories.value.filter((c) => c.id !== id)
     items.value = items.value.filter((i) => i.categoryId !== id)
+    if (settings.value.defaultCategoryId === id) {
+      settings.value.defaultCategoryId = INBOX_CATEGORY_ID
+    }
     pushToast(`${t.value.toast.deleted}: ${target.name}`, 'warning', true)
+  }
+
+  const resolvedDefaultCategoryId = computed<string>(() => {
+    const pref = settings.value.defaultCategoryId || INBOX_CATEGORY_ID
+    if (categories.value.some((c) => c.id === pref)) return pref
+    return INBOX_CATEGORY_ID
+  })
+
+  function setDefaultCategory(categoryId: string) {
+    const target = categories.value.find((c) => c.id === categoryId)
+    if (!target) return
+    settings.value.defaultCategoryId = target.id
+    pushToast(
+      settings.value.locale === 'zh'
+        ? `已将「${target.name}」设为默认分类`
+        : `Set "${target.name}" as default category`,
+      'success',
+    )
+  }
+
+  function normalizeHostKey(rawUrl: string): string {
+    try {
+      const normalized = /^https?:\/\//i.test(rawUrl.trim())
+        ? rawUrl.trim()
+        : `https://${rawUrl.trim()}`
+      const u = new URL(normalized)
+      const path = u.pathname.replace(/\/+$/, '')
+      return `${u.hostname.replace(/^www\./, '').toLowerCase()}${path}`
+    } catch {
+      return rawUrl.trim().toLowerCase()
+    }
+  }
+
+  function isUrlCollected(rawUrl: string): boolean {
+    const key = normalizeHostKey(rawUrl)
+    if (!key) return false
+    const hostOnly = key.split('/')[0] || key
+    return items.value.some((it) => {
+      const itemKey = normalizeHostKey(it.url)
+      return itemKey === key || itemKey === hostOnly || itemKey.split('/')[0] === hostOnly
+    })
+  }
+
+  function collectUrlToInbox(payload: {
+    url: string
+    title?: string
+    icon?: string
+    pinned?: boolean
+    description?: string
+  }): NavItem | null {
+    const trimmed = payload.url.trim()
+    if (!trimmed) return null
+    const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+    let fallbackTitle = trimmed
+    try {
+      fallbackTitle = new URL(normalized).hostname.replace(/^www\./, '')
+    } catch {
+      // keep raw
+    }
+
+    const key = normalizeHostKey(normalized)
+    const existing = items.value.find((it) => {
+      const ik = normalizeHostKey(it.url)
+      return ik === key || (ik.split('/')[0] === key.split('/')[0] && !normalized.replace(/^https?:\/\/[^/]+/, '').replace(/\/+$/, ''))
+    })
+    if (existing) {
+      if (payload.pinned && !existing.pinned) {
+        existing.pinned = true
+        pushToast(
+          settings.value.locale === 'zh'
+            ? `已将「${existing.title}」固定到置顶`
+            : `Pinned "${existing.title}"`,
+          'success',
+        )
+      } else {
+        pushToast(
+          settings.value.locale === 'zh'
+            ? `「${existing.title}」已在导航页中`
+            : `"${existing.title}" is already in your bookmarks`,
+          'info',
+        )
+      }
+      return existing
+    }
+
+    categories.value = ensureInboxCategory(categories.value)
+    const inboxItems = items.value.filter((i) => i.categoryId === INBOX_CATEGORY_ID)
+    const created: NavItem = {
+      id: uid('item'),
+      categoryId: INBOX_CATEGORY_ID,
+      title: (payload.title || '').trim() || fallbackTitle,
+      url: normalized,
+      description: (payload.description || '').trim(),
+      icon: (payload.icon || '').trim() || faviconForUrl(normalized),
+      tags: [],
+      pinned: Boolean(payload.pinned),
+      clicks: 0,
+      lastVisitedAt: null,
+      order: inboxItems.length,
+    }
+    pushUndoSnapshot(`collect:${created.title}`)
+    items.value.push(created)
+    pushToast(
+      settings.value.locale === 'zh'
+        ? payload.pinned
+          ? `已添加到 Inbox 并置顶：${created.title}`
+          : `已一键收录至 Inbox：${created.title}`
+        : payload.pinned
+          ? `Added & pinned to Inbox: ${created.title}`
+          : `Saved to Inbox: ${created.title}`,
+      'success',
+      true,
+    )
+    return created
   }
 
   function toggleCategoryCollapse(id: string) {
@@ -1879,7 +2114,7 @@ export function useNavigationStore() {
   function importConfig(data: Partial<NavigationConfigExport>) {
     pushUndoSnapshot('import-json')
     if (Array.isArray(data.categories) && data.categories.length > 0) {
-      categories.value = data.categories
+      categories.value = ensureInboxCategory(data.categories)
     }
     if (Array.isArray(data.items)) {
       items.value = normalizeIncomingItems(data.items)
@@ -2281,8 +2516,208 @@ export function useNavigationStore() {
     searchEngines.value = searchEngines.value.filter((e) => e.id !== id)
   }
 
-  function setViewMode(mode: ViewMode) {
+  function setCategoryViewMode(mode: CategoryViewMode): boolean {
+    if (!isViewComboAllowed(mode, settings.value.viewMode)) {
+      return false
+    }
+    settings.value.categoryViewMode = mode
+    return true
+  }
+
+  function setViewMode(mode: ViewMode): boolean {
+    if (!isViewComboAllowed(settings.value.categoryViewMode, mode)) {
+      return false
+    }
     settings.value.viewMode = mode
+    return true
+  }
+
+  const isCurrentViewDefault = computed(
+    () =>
+      settings.value.categoryViewMode === settings.value.defaultCategoryViewMode &&
+      settings.value.viewMode === settings.value.defaultViewMode,
+  )
+
+  function setDefaultViewCombo(catMode: CategoryViewMode, siteMode: ViewMode, applyNow = false): boolean {
+    if (!isViewComboAllowed(catMode, siteMode)) return false
+    settings.value.defaultCategoryViewMode = catMode
+    settings.value.defaultViewMode = siteMode
+    if (applyNow) {
+      settings.value.categoryViewMode = catMode
+      settings.value.viewMode = siteMode
+    }
+    const catName = t.value.views.categoryModes[catMode]
+    const siteName = t.value.views[siteMode]
+    pushToast(
+      settings.value.locale === 'zh'
+        ? `已设为默认视图：${catName} · ${siteName}`
+        : `Default view set: ${catName} · ${siteName}`,
+      'success',
+    )
+    return true
+  }
+
+  function saveCurrentViewAsDefault() {
+    setDefaultViewCombo(settings.value.categoryViewMode, settings.value.viewMode, false)
+  }
+
+  // Personal Board Multi-Document Helpers
+  const boardDocs = computed<BoardDoc[]>(() => {
+    if (!Array.isArray(settings.value.boardDocs) || settings.value.boardDocs.length === 0) {
+      const ensured = ensureBoardDocsList(settings.value)
+      settings.value.boardDocs = ensured.docs
+      settings.value.activeBoardDocId = ensured.activeId
+    }
+    return settings.value.boardDocs
+  })
+
+  const activeBoardDoc = computed<BoardDoc>(() => {
+    const list = boardDocs.value
+    return list.find((d) => d.id === settings.value.activeBoardDocId) ?? list[0]!
+  })
+
+  function syncLegacyBoardFields(doc: BoardDoc) {
+    settings.value.boardTitle = doc.title
+    settings.value.boardIcon = doc.icon
+    settings.value.boardMarkdown = doc.markdown
+  }
+
+  function selectBoardDoc(id: string) {
+    const target = boardDocs.value.find((d) => d.id === id)
+    if (!target) return
+    settings.value.activeBoardDocId = target.id
+    syncLegacyBoardFields(target)
+  }
+
+  function stepBoardDoc(delta: number) {
+    const list = boardDocs.value
+    if (list.length <= 1) return
+    const idx = Math.max(0, list.findIndex((d) => d.id === activeBoardDoc.value.id))
+    const nextIdx = (idx + delta + list.length) % list.length
+    selectBoardDoc(list[nextIdx]!.id)
+  }
+
+  function createBoardDoc(title?: string, icon = 'lucide:file-text'): BoardDoc {
+    const list = boardDocs.value
+    const nextNum = list.length + 1
+    const created: BoardDoc = {
+      id: uid('bdoc'),
+      title:
+        title?.trim() ||
+        (settings.value.locale === 'zh' ? `看板文档 ${nextNum}` : `Board Note ${nextNum}`),
+      icon,
+      markdown: '',
+      updatedAt: Date.now(),
+    }
+    settings.value.boardDocs = [...list, created]
+    settings.value.activeBoardDocId = created.id
+    syncLegacyBoardFields(created)
+    return created
+  }
+
+  function updateBoardDoc(id: string, patch: Partial<Omit<BoardDoc, 'id'>>) {
+    const list = boardDocs.value
+    const nextList = list.map((d) =>
+      d.id === id ? { ...d, ...patch, updatedAt: Date.now() } : d,
+    )
+    settings.value.boardDocs = nextList
+    const updated = nextList.find((d) => d.id === id)
+    if (updated && settings.value.activeBoardDocId === id) {
+      syncLegacyBoardFields(updated)
+    }
+  }
+
+  function deleteBoardDoc(id: string) {
+    const list = boardDocs.value
+    if (list.length <= 1) return
+    const nextList = list.filter((d) => d.id !== id)
+    settings.value.boardDocs = nextList
+    if (settings.value.activeBoardDocId === id) {
+      settings.value.activeBoardDocId = nextList[0]!.id
+      syncLegacyBoardFields(nextList[0]!)
+    }
+  }
+
+  function toggleDiyMode(force?: boolean) {
+    diyMode.value = typeof force === 'boolean' ? force : !diyMode.value
+    if (!diyMode.value) {
+      selectedDiyTarget.value = null
+    }
+  }
+
+  function diyKeyFor(target: DiyTargetInfo, scope: 'single' | 'group' = diyScope.value): string {
+    return scope === 'group' ? `group:${target.group}` : target.id
+  }
+
+  function getDiyConfig(key: string): DiyStyleConfig {
+    return settings.value.diyStyles?.[key] || {}
+  }
+
+  function updateDiyStyle(key: string, patch: Partial<DiyStyleConfig>) {
+    const prev = settings.value.diyStyles?.[key] || {}
+    const next: DiyStyleConfig = { ...prev, ...patch }
+    // Clean empty/default keys to keep stored config compact
+    const cleaned: DiyStyleConfig = {}
+    for (const [k, v] of Object.entries(next)) {
+      if (v !== undefined && v !== '' && v !== 'default') {
+        ;(cleaned as Record<string, unknown>)[k] = v
+      }
+    }
+    const nextMap = { ...(settings.value.diyStyles || {}) }
+    if (hasActiveDiyStyle(cleaned)) {
+      nextMap[key] = cleaned
+    } else {
+      delete nextMap[key]
+    }
+    settings.value.diyStyles = nextMap
+  }
+
+  function replaceDiyStyle(key: string, config: DiyStyleConfig) {
+    const nextMap = { ...(settings.value.diyStyles || {}) }
+    if (hasActiveDiyStyle(config)) {
+      nextMap[key] = deepClone(config)
+    } else {
+      delete nextMap[key]
+    }
+    settings.value.diyStyles = nextMap
+  }
+
+  function resetDiyStyle(key: string) {
+    if (!settings.value.diyStyles?.[key]) return
+    const nextMap = { ...(settings.value.diyStyles || {}) }
+    delete nextMap[key]
+    settings.value.diyStyles = nextMap
+  }
+
+  function resetAllDiyStyles() {
+    settings.value.diyStyles = {}
+    pushToast(
+      settings.value.locale === 'zh' ? '已重置全部 DIY 样式' : 'All DIY styles reset',
+      'info',
+    )
+  }
+
+  function getDiyStyleFor(id: string, group?: string) {
+    const map = settings.value.diyStyles
+    if (!map) return undefined
+    const merged = mergeDiyConfigs(group ? map[`group:${group}`] : undefined, map[id])
+    if (!merged) return undefined
+    return compileDiyStyle(merged)
+  }
+
+  function getDiyHoverClassFor(id: string, group?: string): string {
+    const map = settings.value.diyStyles
+    if (!map) return ''
+    const merged = mergeDiyConfigs(group ? map[`group:${group}`] : undefined, map[id])
+    return diyHoverClassFor(merged)
+  }
+
+  function hasDiyStyleFor(id: string, group?: string): boolean {
+    const map = settings.value.diyStyles
+    if (!map) return false
+    return Boolean(
+      hasActiveDiyStyle(map[id]) || (group && hasActiveDiyStyle(map[`group:${group}`])),
+    )
   }
 
   function setSortMode(mode: SortMode) {
@@ -2366,6 +2801,10 @@ export function useNavigationStore() {
     addCategory,
     updateCategory,
     deleteCategory,
+    resolvedDefaultCategoryId,
+    setDefaultCategory,
+    isUrlCollected,
+    collectUrlToInbox,
     toggleCategoryCollapse,
     setAllCategoriesCollapsed,
     batchAddItems,
@@ -2393,8 +2832,33 @@ export function useNavigationStore() {
     toggleSearchEngine,
     addSearchEngine,
     removeSearchEngine,
+    setCategoryViewMode,
     setViewMode,
+    isCurrentViewDefault,
+    setDefaultViewCombo,
+    saveCurrentViewAsDefault,
+    boardDocs,
+    activeBoardDoc,
+    selectBoardDoc,
+    stepBoardDoc,
+    createBoardDoc,
+    updateBoardDoc,
+    deleteBoardDoc,
     setSortMode,
+    diyMode,
+    selectedDiyTarget,
+    diyScope,
+    diyClipboard,
+    toggleDiyMode,
+    diyKeyFor,
+    getDiyConfig,
+    updateDiyStyle,
+    replaceDiyStyle,
+    resetDiyStyle,
+    resetAllDiyStyles,
+    getDiyStyleFor,
+    getDiyHoverClassFor,
+    hasDiyStyleFor,
     undoLastAction,
     pushToast,
     resetToDefaults,
