@@ -165,6 +165,59 @@ function categoryTileCardStyle(cat: NavCategory) {
   return diy
 }
 
+// Reactive viewport width for true shortest-column flexible Masonry (never leaves trailing empty columns!)
+const viewportWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1280)
+
+function onViewportResize() {
+  viewportWidth.value = window.innerWidth
+}
+
+const activeNavCols = computed(() => {
+  const desktop = Math.min(5, Math.max(2, Math.round(Number(settings.value.navGridColsDesktop) || 4)))
+  const mobile = Math.min(2, Math.max(1, Math.round(Number(settings.value.navGridColsMobile) || 1)))
+  if (viewportWidth.value < 768) return mobile
+  if (viewportWidth.value < 1024) return Math.min(desktop, 3)
+  return desktop
+})
+
+function estimateCatCardHeight(cat: NavCategory): number {
+  if (cat.collapsed) return 68
+  const count = itemsForCategory(cat.id).length
+  if (count === 0) return 126
+  if (settings.value.viewMode === 'icon') {
+    const cols = manualNavIconCols.value > 0 ? manualNavIconCols.value : settings.value.floatingIconLabels ? 4 : 3
+    const rowH = settings.value.floatingIconLabels ? 56 : 74
+    const rows = Math.ceil(count / Math.max(1, cols))
+    return 86 + rows * rowH
+  }
+  return 86 + count * 38
+}
+
+const masonryColumns = computed<NavCategory[][]>(() => {
+  const colCount = Math.max(1, activeNavCols.value)
+  const cols: NavCategory[][] = Array.from({ length: colCount }, () => [])
+  const heights: number[] = Array.from({ length: colCount }, () => 0)
+
+  for (const cat of sortedCategories.value) {
+    let bestIdx = 0
+    for (let i = 1; i < colCount; i++) {
+      if (heights[i]! < heights[bestIdx]!) {
+        bestIdx = i
+      }
+    }
+    cols[bestIdx]!.push(cat)
+    heights[bestIdx]! += estimateCatCardHeight(cat) + 16
+  }
+  return cols
+})
+
+const tileBuckets = computed<NavCategory[][]>(() => {
+  if (settings.value.categoryTileUniformHeight) {
+    return [sortedCategories.value]
+  }
+  return masonryColumns.value
+})
+
 // Active category selected in Category Icon View
 const activeIconCatId = ref<string | null>(null)
 
@@ -252,11 +305,14 @@ function onToolbarKeydown(e: KeyboardEvent) {
 onMounted(() => {
   window.addEventListener('mousedown', onGlobalPointerDown)
   window.addEventListener('keydown', onToolbarKeydown)
+  window.addEventListener('resize', onViewportResize, { passive: true })
+  onViewportResize()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('mousedown', onGlobalPointerDown)
   window.removeEventListener('keydown', onToolbarKeydown)
+  window.removeEventListener('resize', onViewportResize)
 })
 
 const selectionMode = ref(false)
@@ -1147,24 +1203,29 @@ function hostOf(url: string): string {
     <!-- ============================================================ -->
     <div
       v-else-if="settings.categoryViewMode === 'tile'"
-      :class="settings.categoryTileUniformHeight ? 'category-view-grid' : 'category-view-masonry'"
+      class="category-view-grid"
+      :class="settings.categoryTileUniformHeight ? '' : 'items-start'"
     >
       <div
-        v-for="cat in sortedCategories"
-        :key="cat.id"
-        :data-ctx-cat-id="cat.id"
-        :data-diy-id="`cat:${cat.id}`"
-        data-diy-group="category-cards"
-        :data-diy-label="`${isZh ? '分类' : 'Category'}: ${cat.name}`"
-        :data-diy-group-label="isZh ? '全部分类卡片' : 'All Category Cards'"
-        class="card group/catcard border border-base-content/10 shadow-sm transition-all hover:shadow-md"
-        :class="[
-          surfaceClass,
-          { 'cat-masonry-item': !settings.categoryTileUniformHeight },
-          getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards'),
-        ]"
-        :style="categoryTileCardStyle(cat)"
+        v-for="(bucket, bIdx) in tileBuckets"
+        :key="`tile-col-${bIdx}`"
+        :class="settings.categoryTileUniformHeight ? 'contents' : 'flex min-w-0 flex-col gap-4'"
       >
+        <div
+          v-for="cat in bucket"
+          :key="cat.id"
+          :data-ctx-cat-id="cat.id"
+          :data-diy-id="`cat:${cat.id}`"
+          data-diy-group="category-cards"
+          :data-diy-label="`${isZh ? '分类' : 'Category'}: ${cat.name}`"
+          :data-diy-group-label="isZh ? '全部分类卡片' : 'All Category Cards'"
+          class="card group/catcard border border-base-content/10 shadow-sm transition-all hover:shadow-md"
+          :class="[
+            surfaceClass,
+            getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards'),
+          ]"
+          :style="categoryTileCardStyle(cat)"
+        >
         <div
           class="card-body p-4"
           :class="{ 'h-full flex flex-col overflow-hidden': settings.categoryTileUniformHeight && !cat.collapsed }"
@@ -1454,6 +1515,7 @@ function hostOf(url: string): string {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
 
