@@ -191,6 +191,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showPinned: true,
   showPinnedLabels: true,
   showQuickCardBadges: true,
+  showCollectedBadge: false,
   showRecent: true,
   showFrequent: true,
   frequentLimit: 0,

@@ -740,6 +740,10 @@ function openUrl(url: string) {
                   <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show count badge' }}</span>
                   <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
                 </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示已收录标记' : 'Show saved mark' }}</span>
+                  <input v-model="settings.showCollectedBadge" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
                   <div class="flex items-center gap-1">
                     <span class="opacity-75">{{ settings.locale === 'zh' ? '每行列数' : 'Per row' }}</span>
@@ -816,6 +820,7 @@ function openUrl(url: string) {
               <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ entry.visits }}</span>
             </button>
             <button
+              v-if="!isUrlCollected(entry.url) || settings.showCollectedBadge"
               type="button"
               class="btn btn-ghost btn-xs btn-circle shrink-0 transition-opacity"
               :class="[
@@ -972,6 +977,10 @@ function openUrl(url: string) {
                   <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show count badge' }}</span>
                   <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
                 </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示已收录标记' : 'Show saved mark' }}</span>
+                  <input v-model="settings.showCollectedBadge" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
                   <div class="flex items-center gap-1">
                     <span class="opacity-75">{{ settings.locale === 'zh' ? '每行列数' : 'Per row' }}</span>
@@ -1047,6 +1056,7 @@ function openUrl(url: string) {
               <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
             </button>
             <button
+              v-if="!isUrlCollected(entry.url) || settings.showCollectedBadge"
               type="button"
               class="btn btn-ghost btn-xs btn-circle shrink-0 transition-opacity"
               :class="[
