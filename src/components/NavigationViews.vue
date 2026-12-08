@@ -470,13 +470,28 @@ function onToolbarKeydown(e: KeyboardEvent) {
   }
 }
 
+const isNavBarStuck = ref(false)
+
+function updateNavBarStuck() {
+  if (typeof window === 'undefined' || !toolbarRef.value) {
+    isNavBarStuck.value = false
+    return
+  }
+  const stickyTopPx = parseFloat(getComputedStyle(toolbarRef.value).top) || 60
+  isNavBarStuck.value =
+    window.scrollY > 16 && toolbarRef.value.getBoundingClientRect().top <= stickyTopPx + 2
+}
+
 onMounted(() => {
   window.addEventListener('mousedown', onGlobalPointerDown)
   window.addEventListener('keydown', onToolbarKeydown)
   window.addEventListener('resize', onViewportResize, { passive: true })
   window.addEventListener('resize', updateToolbarMenuPos, { passive: true })
   window.addEventListener('scroll', updateToolbarMenuPos, { passive: true })
+  window.addEventListener('resize', updateNavBarStuck, { passive: true })
+  window.addEventListener('scroll', updateNavBarStuck, { passive: true })
   onViewportResize()
+  updateNavBarStuck()
 })
 
 onBeforeUnmount(() => {
@@ -486,6 +501,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', onViewportResize)
   window.removeEventListener('resize', updateToolbarMenuPos)
   window.removeEventListener('scroll', updateToolbarMenuPos)
+  window.removeEventListener('resize', updateNavBarStuck)
+  window.removeEventListener('scroll', updateNavBarStuck)
 })
 
 const selectionMode = ref(false)
@@ -748,9 +765,10 @@ function hostOf(url: string): string {
       data-diy-group="toolbar"
       :data-diy-label="isZh ? '导航索引工具栏' : 'Navigation Index Bar'"
       :data-diy-group-label="isZh ? '工具栏' : 'Toolbar'"
-      class="sticky top-15 rounded-2xl border border-base-content/10 px-3 py-1.5 shadow-sm transition-all"
+      class="sticky top-15 rounded-2xl border border-base-content/10 px-3 py-1.5 shadow-sm transition-all duration-300"
       :class="[
         surfaceClass,
+        isNavBarStuck ? 'sticky-bar-elevated' : '',
         sortMenuOpen || tagMenuOpen || layoutMenuOpen ? 'z-30' : 'z-20',
         getDiyHoverClassFor('nav-toolbar', 'toolbar'),
       ]"

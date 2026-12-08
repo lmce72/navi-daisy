@@ -46,6 +46,7 @@ const {
   settings,
   profiles,
   activeProfile,
+  surfaceClass,
   searchOpen,
   isExtensionRuntime,
   effectiveAccentFg,
@@ -195,11 +196,10 @@ onBeforeUnmount(() => {
             data-diy-group="navbar"
             :data-diy-label="settings.locale === 'zh' ? '顶部品牌胶囊' : 'Brand Pill'"
             :data-diy-group-label="settings.locale === 'zh' ? '顶部导航组件' : 'Top Navbar'"
-            class="flex max-w-full cursor-pointer items-center gap-2 rounded-full border pl-1.5 pr-3 sm:pr-3.5 py-1 text-left backdrop-blur-xl transition-all hover:bg-base-100/90 hover:border-base-content/20"
+            class="flex max-w-full cursor-pointer items-center gap-2 rounded-full border pl-1.5 pr-3 sm:pr-3.5 py-1 text-left transition-all duration-300 hover:border-base-content/22"
             :class="[
-              isScrolled
-                ? 'border-base-content/15 bg-base-100/85 shadow-md'
-                : 'border-base-content/12 bg-base-100/65 shadow-sm',
+              surfaceClass,
+              isScrolled ? 'sticky-bar-elevated' : 'border-base-content/10 shadow-sm',
               getDiyHoverClassFor('navbar-brand', 'navbar'),
             ]"
             :style="getDiyStyleFor('navbar-brand', 'navbar')"
@@ -330,11 +330,10 @@ onBeforeUnmount(() => {
           data-diy-group="navbar"
           :data-diy-label="settings.locale === 'zh' ? '顶部操作胶囊' : 'Top Action Pill'"
           :data-diy-group-label="settings.locale === 'zh' ? '顶部导航组件' : 'Top Navbar'"
-          class="flex items-center gap-0.5 sm:gap-1 rounded-full border px-1.5 py-1 backdrop-blur-xl transition-all"
+          class="flex items-center gap-0.5 sm:gap-1 rounded-full border px-1.5 py-1 transition-all duration-300"
           :class="[
-            isScrolled
-              ? 'border-base-content/15 bg-base-100/85 shadow-md'
-              : 'border-base-content/12 bg-base-100/65 shadow-sm',
+            surfaceClass,
+            isScrolled ? 'sticky-bar-elevated' : 'border-base-content/10 shadow-sm',
             getDiyHoverClassFor('navbar-actions', 'navbar'),
           ]"
           :style="getDiyStyleFor('navbar-actions', 'navbar')"
