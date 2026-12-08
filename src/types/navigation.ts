@@ -266,6 +266,9 @@ export interface UndoSnapshot {
   label: string
   categories: NavCategory[]
   items: NavItem[]
+  searchEngines?: SearchEngine[]
+  profiles?: AtmosphereProfile[]
+  settings?: AppSettings
 }
 
 export type SyncProvider = 'rest' | 'webdav'

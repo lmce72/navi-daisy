@@ -118,7 +118,14 @@ const modeLabel = computed(() => {
 
 const settingsSubmenuOpen = ref(false)
 const moveSubmenuOpen = ref(false)
-const submenuOpenLeft = ref(false)
+const moveTriggerRef = ref<HTMLElement | null>(null)
+const moveSubmenuRef = ref<HTMLElement | null>(null)
+const settingsTriggerRef = ref<HTMLElement | null>(null)
+const settingsSubmenuRef = ref<HTMLElement | null>(null)
+const moveSubmenuStyle = ref<Record<string, string>>({ visibility: 'hidden' })
+const settingsSubmenuStyle = ref<Record<string, string>>({ visibility: 'hidden' })
+let moveCloseTimer: number | null = null
+let settingsCloseTimer: number | null = null
 
 const targetSiteCategory = computed(() =>
   targetSite.value
@@ -126,11 +133,85 @@ const targetSiteCategory = computed(() =>
     : null,
 )
 
-function openMoveSubmenu() {
-  const menuRect = menuRef.value?.getBoundingClientRect()
+function clearSubmenuTimers() {
+  if (moveCloseTimer !== null) {
+    window.clearTimeout(moveCloseTimer)
+    moveCloseTimer = null
+  }
+  if (settingsCloseTimer !== null) {
+    window.clearTimeout(settingsCloseTimer)
+    settingsCloseTimer = null
+  }
+}
+
+function computeCascadingStyle(
+  triggerEl: HTMLElement | null,
+  panelEl: HTMLElement | null,
+  fallbackW = 244,
+): Record<string, string> {
+  if (typeof window === 'undefined') return { visibility: 'visible' }
   const vw = document.documentElement.clientWidth || window.innerWidth
-  submenuOpenLeft.value = menuRect ? menuRect.right + 250 > vw : false
+  const vh = window.innerHeight
+  const pad = 10
+  const maxW = Math.max(180, vw - pad * 2)
+  const menuRect = menuRef.value?.getBoundingClientRect()
+  const triggerRect = triggerEl?.getBoundingClientRect()
+  const panelW = Math.min(panelEl?.offsetWidth || fallbackW, maxW)
+  const maxH = Math.max(180, Math.min(vh - pad * 2, Math.round(vh * 0.72)))
+  const panelH = Math.min(panelEl?.scrollHeight || panelEl?.offsetHeight || 280, maxH)
+
+  let left: number
+  if (menuRect) {
+    const rightSide = menuRect.right + 4
+    const leftSide = menuRect.left - panelW - 4
+    if (rightSide + panelW <= vw - pad) {
+      left = rightSide
+    } else if (leftSide >= pad) {
+      left = leftSide
+    } else {
+      // Narrow/mobile screen: clamp cleanly inside viewport
+      left = Math.max(pad, Math.min(menuRect.left + 12, vw - panelW - pad))
+    }
+  } else {
+    left = Math.max(pad, Math.min(posX.value, vw - panelW - pad))
+  }
+
+  const desiredTop = triggerRect ? triggerRect.top - 6 : posY.value
+  const top = Math.max(pad, Math.min(desiredTop, vh - panelH - pad))
+
+  return {
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+    maxHeight: `${maxH}px`,
+    maxWidth: `${Math.round(maxW)}px`,
+    visibility: 'visible',
+  }
+}
+
+async function openMoveSubmenu() {
+  if (moveCloseTimer !== null) {
+    window.clearTimeout(moveCloseTimer)
+    moveCloseTimer = null
+  }
+  settingsSubmenuOpen.value = false
   moveSubmenuOpen.value = true
+  await nextTick()
+  moveSubmenuStyle.value = computeCascadingStyle(moveTriggerRef.value, moveSubmenuRef.value, 248)
+}
+
+function scheduleCloseMoveSubmenu() {
+  if (moveCloseTimer !== null) window.clearTimeout(moveCloseTimer)
+  moveCloseTimer = window.setTimeout(() => {
+    moveSubmenuOpen.value = false
+    moveCloseTimer = null
+  }, 150)
+}
+
+function cancelCloseMoveSubmenu() {
+  if (moveCloseTimer !== null) {
+    window.clearTimeout(moveCloseTimer)
+    moveCloseTimer = null
+  }
 }
 
 function quickMoveTargetSite(categoryId: string, subcategoryId?: string) {
@@ -166,11 +247,34 @@ const settingsQuickLinks: Array<{
   { id: 'general', icon: Settings2, zh: '通用、扩展与重置', en: 'General & Reset' },
 ]
 
-function openSettingsSubmenu() {
-  const menuRect = menuRef.value?.getBoundingClientRect()
-  const vw = document.documentElement.clientWidth || window.innerWidth
-  submenuOpenLeft.value = menuRect ? menuRect.right + 230 > vw : false
+async function openSettingsSubmenu() {
+  if (settingsCloseTimer !== null) {
+    window.clearTimeout(settingsCloseTimer)
+    settingsCloseTimer = null
+  }
+  moveSubmenuOpen.value = false
   settingsSubmenuOpen.value = true
+  await nextTick()
+  settingsSubmenuStyle.value = computeCascadingStyle(
+    settingsTriggerRef.value,
+    settingsSubmenuRef.value,
+    228,
+  )
+}
+
+function scheduleCloseSettingsSubmenu() {
+  if (settingsCloseTimer !== null) window.clearTimeout(settingsCloseTimer)
+  settingsCloseTimer = window.setTimeout(() => {
+    settingsSubmenuOpen.value = false
+    settingsCloseTimer = null
+  }, 150)
+}
+
+function cancelCloseSettingsSubmenu() {
+  if (settingsCloseTimer !== null) {
+    window.clearTimeout(settingsCloseTimer)
+    settingsCloseTimer = null
+  }
 }
 
 function jumpToSettings(section?: SettingsSectionId) {
@@ -179,6 +283,7 @@ function jumpToSettings(section?: SettingsSectionId) {
 }
 
 function closeMenu() {
+  clearSubmenuTimers()
   visible.value = false
   settingsSubmenuOpen.value = false
   moveSubmenuOpen.value = false
@@ -198,6 +303,10 @@ async function onContextMenu(e: MouseEvent) {
   if (isEditableTarget(el)) return
 
   e.preventDefault()
+
+  clearSubmenuTimers()
+  moveSubmenuOpen.value = false
+  settingsSubmenuOpen.value = false
 
   const siteEl = el?.closest<HTMLElement>('[data-ctx-site-id]')
   const catEl = el?.closest<HTMLElement>('[data-ctx-cat-id]')
@@ -227,7 +336,14 @@ async function onContextMenu(e: MouseEvent) {
 
 function onGlobalPointerDown(e: MouseEvent) {
   if (!visible.value) return
-  if (menuRef.value && menuRef.value.contains(e.target as Node)) return
+  const target = e.target as Node
+  if (
+    (menuRef.value && menuRef.value.contains(target)) ||
+    (moveSubmenuRef.value && moveSubmenuRef.value.contains(target)) ||
+    (settingsSubmenuRef.value && settingsSubmenuRef.value.contains(target))
+  ) {
+    return
+  }
   closeMenu()
 }
 
@@ -270,6 +386,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearSubmenuTimers()
   window.removeEventListener('contextmenu', onContextMenu)
   window.removeEventListener('mousedown', onGlobalPointerDown)
   window.removeEventListener('keydown', onGlobalKeydown, true)
@@ -326,15 +443,16 @@ onBeforeUnmount(() => {
                 <span>{{ t.editSite }}</span>
               </button>
             </li>
-            <!-- Move Site to Category / Subcategory Cascading Submenu -->
+            <!-- Move Site to Category / Subcategory Trigger -->
             <li
-              class="relative"
+              ref="moveTriggerRef"
               @mouseenter="openMoveSubmenu"
-              @mouseleave="moveSubmenuOpen = false"
+              @mouseleave="scheduleCloseMoveSubmenu"
             >
               <button
                 type="button"
                 class="flex items-center justify-between"
+                :class="moveSubmenuOpen ? 'bg-base-content/10' : ''"
                 @click.stop="openMoveSubmenu"
               >
                 <span class="flex items-center gap-2">
@@ -343,77 +461,6 @@ onBeforeUnmount(() => {
                 </span>
                 <ChevronRight class="h-3.5 w-3.5 opacity-55" />
               </button>
-
-              <div
-                v-if="moveSubmenuOpen"
-                class="fixed sm:absolute top-0 z-20 max-h-[65vh] w-60 overflow-y-auto rounded-2xl border border-base-content/15 bg-base-100/98 p-1.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
-                :class="submenuOpenLeft ? 'right-full mr-1.5' : 'left-full ml-1.5'"
-                @click.stop
-              >
-                <!-- Current category's subcategories first for 1-click access -->
-                <template v-if="targetSiteCategory && (targetSiteCategory.subcategories?.length || 0) > 0">
-                  <div class="px-2 py-1 text-xs font-semibold opacity-60">
-                    {{ isZh ? `当前类「${targetSiteCategory.name}」二级分类` : `${targetSiteCategory.name} Subcategories` }}
-                  </div>
-                  <button
-                    type="button"
-                    class="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
-                    :class="!targetSite.subcategoryId ? 'bg-primary/12 text-primary font-medium' : ''"
-                    @click="quickMoveTargetSite(targetSiteCategory.id, undefined)"
-                  >
-                    <span class="truncate">{{ isZh ? '主分类（未分组）' : 'Main (Ungrouped)' }}</span>
-                    <Check v-if="!targetSite.subcategoryId" class="h-3.5 w-3.5 shrink-0" />
-                  </button>
-                  <button
-                    v-for="sub in targetSiteCategory.subcategories"
-                    :key="`cur-sub-${sub.id}`"
-                    type="button"
-                    class="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
-                    :class="targetSite.subcategoryId === sub.id ? 'bg-primary/12 text-primary font-medium' : ''"
-                    @click="quickMoveTargetSite(targetSiteCategory.id, sub.id)"
-                  >
-                    <span class="flex min-w-0 items-center gap-1.5">
-                      <FolderTree class="h-3 w-3 shrink-0 text-primary/80" />
-                      <span class="truncate">{{ sub.name }}</span>
-                    </span>
-                    <Check v-if="targetSite.subcategoryId === sub.id" class="h-3.5 w-3.5 shrink-0" />
-                  </button>
-                  <div class="my-1.5 h-px bg-base-content/10" />
-                </template>
-
-                <!-- All Categories & Their Subcategories -->
-                <div class="px-2 py-1 text-xs font-semibold opacity-60">
-                  {{ isZh ? '全部分类' : 'All Categories' }}
-                </div>
-                <template v-for="cat in sortedCategories" :key="`mv-cat-${cat.id}`">
-                  <button
-                    type="button"
-                    class="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
-                    :class="targetSite.categoryId === cat.id && !targetSite.subcategoryId ? 'bg-primary/12 text-primary font-medium' : ''"
-                    @click="quickMoveTargetSite(cat.id, undefined)"
-                  >
-                    <span class="flex min-w-0 items-center gap-1.5">
-                      <Folder class="h-3.5 w-3.5 shrink-0 opacity-75" />
-                      <span class="truncate">{{ cat.name }}</span>
-                    </span>
-                    <Check v-if="targetSite.categoryId === cat.id && !targetSite.subcategoryId" class="h-3.5 w-3.5 shrink-0" />
-                  </button>
-                  <button
-                    v-for="sub in cat.subcategories || []"
-                    :key="`mv-sub-${cat.id}-${sub.id}`"
-                    type="button"
-                    class="flex w-full items-center justify-between gap-2 rounded-xl pl-6 pr-2.5 py-1 text-left opacity-85 transition-colors hover:bg-base-content/8 hover:opacity-100"
-                    :class="targetSite.categoryId === cat.id && targetSite.subcategoryId === sub.id ? 'bg-primary/12 text-primary font-medium opacity-100' : ''"
-                    @click="quickMoveTargetSite(cat.id, sub.id)"
-                  >
-                    <span class="flex min-w-0 items-center gap-1.5">
-                      <FolderTree class="h-3 w-3 shrink-0 text-primary/75" />
-                      <span class="truncate">{{ sub.name }}</span>
-                    </span>
-                    <Check v-if="targetSite.categoryId === cat.id && targetSite.subcategoryId === sub.id" class="h-3.5 w-3.5 shrink-0" />
-                  </button>
-                </template>
-              </div>
             </li>
             <li role="separator" class="my-1 mx-1 h-px bg-base-content/12 pointer-events-none" />
             <li>
@@ -613,13 +660,14 @@ onBeforeUnmount(() => {
             </li>
             <li role="separator" class="my-1 mx-1 h-px bg-base-content/12 pointer-events-none" />
             <li
-              class="relative"
+              ref="settingsTriggerRef"
               @mouseenter="openSettingsSubmenu"
-              @mouseleave="settingsSubmenuOpen = false"
+              @mouseleave="scheduleCloseSettingsSubmenu"
             >
               <button
                 type="button"
                 class="flex items-center justify-between"
+                :class="settingsSubmenuOpen ? 'bg-base-content/10' : ''"
                 @click="jumpToSettings()"
               >
                 <span class="flex items-center gap-2">
@@ -628,21 +676,6 @@ onBeforeUnmount(() => {
                 </span>
                 <ChevronRight class="h-3.5 w-3.5 opacity-55" />
               </button>
-
-              <!-- Smart Auto-Flipping Settings Category Submenu -->
-              <ul
-                v-if="settingsSubmenuOpen"
-                class="menu menu-sm absolute bottom-0 z-20 w-56 rounded-2xl border border-base-content/15 bg-base-100/98 p-1.5 text-base-content shadow-2xl backdrop-blur-2xl"
-                :class="submenuOpenLeft ? 'right-full mr-1.5' : 'left-full ml-1.5'"
-                @click.stop
-              >
-                <li v-for="sec in settingsQuickLinks" :key="sec.id">
-                  <button type="button" @click="jumpToSettings(sec.id)">
-                    <component :is="sec.icon" class="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span class="truncate">{{ isZh ? sec.zh : sec.en }}</span>
-                  </button>
-                </li>
-              </ul>
             </li>
           </ul>
           <div class="mt-1 px-2 pt-1 text-xs opacity-45 border-t border-base-content/10 text-center">
@@ -651,5 +684,100 @@ onBeforeUnmount(() => {
         </template>
       </div>
     </Transition>
+
+    <!-- Detached Cascading Submenu: Move Site to Category / Subcategory (outside .menu li to prevent flex corruption) -->
+    <div
+      v-if="visible && moveSubmenuOpen && targetSite"
+      ref="moveSubmenuRef"
+      class="fixed z-[1001] flex w-64 flex-col gap-0.5 overflow-y-auto rounded-2xl border border-base-content/15 bg-base-100/98 p-1.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+      :style="moveSubmenuStyle"
+      @mouseenter="cancelCloseMoveSubmenu"
+      @mouseleave="scheduleCloseMoveSubmenu"
+      @contextmenu.prevent
+    >
+      <template v-if="targetSiteCategory && (targetSiteCategory.subcategories?.length || 0) > 0">
+        <div class="px-2.5 py-1 text-xs font-semibold opacity-60">
+          {{ isZh ? `当前类「${targetSiteCategory.name}」二级分类` : `${targetSiteCategory.name} Subcategories` }}
+        </div>
+        <button
+          type="button"
+          class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
+          :class="!targetSite.subcategoryId ? 'bg-primary/12 text-primary font-medium' : ''"
+          @click="quickMoveTargetSite(targetSiteCategory.id, undefined)"
+        >
+          <span class="truncate">{{ isZh ? '主分类（未分组）' : 'Main (Ungrouped)' }}</span>
+          <Check v-if="!targetSite.subcategoryId" class="h-3.5 w-3.5 shrink-0" />
+        </button>
+        <button
+          v-for="sub in targetSiteCategory.subcategories"
+          :key="`cur-sub-${sub.id}`"
+          type="button"
+          class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
+          :class="targetSite.subcategoryId === sub.id ? 'bg-primary/12 text-primary font-medium' : ''"
+          @click="quickMoveTargetSite(targetSiteCategory.id, sub.id)"
+        >
+          <span class="flex min-w-0 items-center gap-1.5">
+            <FolderTree class="h-3.5 w-3.5 shrink-0 text-primary/80" />
+            <span class="truncate">{{ sub.name }}</span>
+          </span>
+          <Check v-if="targetSite.subcategoryId === sub.id" class="h-3.5 w-3.5 shrink-0" />
+        </button>
+        <div class="my-1.5 h-px bg-base-content/10" />
+      </template>
+
+      <div class="px-2.5 py-1 text-xs font-semibold opacity-60">
+        {{ isZh ? '全部分类' : 'All Categories' }}
+      </div>
+      <template v-for="cat in sortedCategories" :key="`mv-cat-${cat.id}`">
+        <button
+          type="button"
+          class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
+          :class="targetSite.categoryId === cat.id && !targetSite.subcategoryId ? 'bg-primary/12 text-primary font-medium' : ''"
+          @click="quickMoveTargetSite(cat.id, undefined)"
+        >
+          <span class="flex min-w-0 items-center gap-1.5">
+            <Folder class="h-3.5 w-3.5 shrink-0 opacity-75" />
+            <span class="truncate">{{ cat.name }}</span>
+          </span>
+          <Check v-if="targetSite.categoryId === cat.id && !targetSite.subcategoryId" class="h-3.5 w-3.5 shrink-0" />
+        </button>
+        <button
+          v-for="sub in cat.subcategories || []"
+          :key="`mv-sub-${cat.id}-${sub.id}`"
+          type="button"
+          class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl pl-6 pr-2.5 py-1 text-left opacity-85 transition-colors hover:bg-base-content/8 hover:opacity-100"
+          :class="targetSite.categoryId === cat.id && targetSite.subcategoryId === sub.id ? 'bg-primary/12 text-primary font-medium opacity-100' : ''"
+          @click="quickMoveTargetSite(cat.id, sub.id)"
+        >
+          <span class="flex min-w-0 items-center gap-1.5">
+            <FolderTree class="h-3 w-3 shrink-0 text-primary/75" />
+            <span class="truncate">{{ sub.name }}</span>
+          </span>
+          <Check v-if="targetSite.categoryId === cat.id && targetSite.subcategoryId === sub.id" class="h-3.5 w-3.5 shrink-0" />
+        </button>
+      </template>
+    </div>
+
+    <!-- Detached Cascading Submenu: Settings Quick Jump -->
+    <div
+      v-if="visible && settingsSubmenuOpen"
+      ref="settingsSubmenuRef"
+      class="fixed z-[1001] flex w-56 flex-col gap-0.5 overflow-y-auto rounded-2xl border border-base-content/15 bg-base-100/98 p-1.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+      :style="settingsSubmenuStyle"
+      @mouseenter="cancelCloseSettingsSubmenu"
+      @mouseleave="scheduleCloseSettingsSubmenu"
+      @contextmenu.prevent
+    >
+      <button
+        v-for="sec in settingsQuickLinks"
+        :key="sec.id"
+        type="button"
+        class="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
+        @click="jumpToSettings(sec.id)"
+      >
+        <component :is="sec.icon" class="h-3.5 w-3.5 shrink-0 text-primary" />
+        <span class="truncate">{{ isZh ? sec.zh : sec.en }}</span>
+      </button>
+    </div>
   </Teleport>
 </template>

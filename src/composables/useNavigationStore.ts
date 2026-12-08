@@ -59,15 +59,15 @@ function deepClone<T>(val: T): T {
   return JSON.parse(JSON.stringify(val)) as T
 }
 
-function loadJSON<T>(key: string, fallback: T): T {
+function loadJSON<T>(key: string, fallback: T, allowEmptyArray = true): T {
   try {
     const raw = localStorage.getItem(key)
-    if (!raw) return deepClone(fallback)
+    if (raw === null) return deepClone(fallback)
     const parsed = JSON.parse(raw) as unknown
     if (parsed === null || parsed === undefined) return deepClone(fallback)
     if (Array.isArray(fallback)) {
       if (!Array.isArray(parsed)) return deepClone(fallback)
-      if (fallback.length > 0 && parsed.length === 0) return deepClone(fallback)
+      if (!allowEmptyArray && fallback.length > 0 && parsed.length === 0) return deepClone(fallback)
     } else if (typeof fallback === 'object') {
       if (typeof parsed !== 'object' || Array.isArray(parsed)) return deepClone(fallback)
     }
@@ -97,7 +97,7 @@ const categories = ref<NavCategory[]>(
 )
 const items = ref<NavItem[]>(loadJSON(STORAGE_KEYS.items, DEFAULT_ITEMS))
 const searchEngines = ref<SearchEngine[]>(loadJSON(STORAGE_KEYS.engines, DEFAULT_SEARCH_ENGINES))
-const profiles = ref<AtmosphereProfile[]>(loadJSON(STORAGE_KEYS.profiles, DEFAULT_PROFILES))
+const profiles = ref<AtmosphereProfile[]>(loadJSON(STORAGE_KEYS.profiles, DEFAULT_PROFILES, false))
 function ensureBoardDocsList(s: Partial<AppSettings>): { docs: BoardDoc[]; activeId: string } {
   const existing = Array.isArray(s.boardDocs) && s.boardDocs.length > 0 ? s.boardDocs : null
   if (existing) {
@@ -1019,11 +1019,18 @@ function pushToast(
   }, durationMs)
 }
 
-function pushUndoSnapshot(label: string) {
+function pushUndoSnapshot(label: string, includeFullState = false) {
   undoStack.value.push({
     label,
     categories: deepClone(categories.value),
     items: deepClone(items.value),
+    ...(includeFullState
+      ? {
+          searchEngines: deepClone(searchEngines.value),
+          profiles: deepClone(profiles.value),
+          settings: deepClone(settings.value),
+        }
+      : {}),
   })
   if (undoStack.value.length > 20) {
     undoStack.value.shift()
@@ -1035,6 +1042,13 @@ function undoLastAction() {
   if (!snap) return
   categories.value = snap.categories
   items.value = snap.items
+  if (snap.searchEngines) searchEngines.value = snap.searchEngines
+  if (snap.profiles) profiles.value = snap.profiles
+  if (snap.settings) {
+    settings.value = snap.settings
+    applyTypography()
+    applyRootSizing()
+  }
   pushToast(t.value.toast.undone, 'info', false, 2600)
 }
 
@@ -1177,7 +1191,7 @@ async function pullFromCloudInternal(silent = false): Promise<boolean> {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const data = (await res.json()) as Partial<NavigationConfigExport>
     isHydratingFromCloud = true
-    if (!silent) pushUndoSnapshot('pull-cloud')
+    if (!silent) pushUndoSnapshot('pull-cloud', true)
     if (Array.isArray(data.categories) && data.categories.length > 0) {
       categories.value = ensureInboxCategory(data.categories)
     }
@@ -1403,17 +1417,31 @@ async function syncBidirectionalInternal(silent = false): Promise<boolean> {
     const remoteIsNewer = remoteTs > localModifiedAt
 
     isHydratingFromCloud = true
-    if (!silent) pushUndoSnapshot('sync-bidirectional')
+    if (!silent) pushUndoSnapshot('sync-bidirectional', true)
 
-    // 1. Merge Categories (union by id; newer side wins on conflict)
+    // 1. Merge Categories (union by id; union-merge subcategories so concurrent edits never orphan subcategoryId)
     const remoteCats = Array.isArray(remote.categories) ? remote.categories : []
     if (remoteCats.length > 0) {
       const catMap = new Map<string, NavCategory>()
       const first = remoteIsNewer ? categories.value : remoteCats
       const second = remoteIsNewer ? remoteCats : categories.value
       for (const c of first) catMap.set(c.id, deepClone(c))
-      for (const c of second) catMap.set(c.id, deepClone(c))
-      categories.value = Array.from(catMap.values()).sort((a, b) => a.order - b.order)
+      for (const c of second) {
+        const prev = catMap.get(c.id)
+        const nextCat = deepClone(c)
+        if (prev?.subcategories?.length || nextCat.subcategories?.length) {
+          const subMap = new Map<string, NonNullable<NavCategory['subcategories']>[number]>()
+          for (const s of prev?.subcategories || []) subMap.set(s.id, deepClone(s))
+          for (const s of nextCat.subcategories || []) subMap.set(s.id, deepClone(s))
+          nextCat.subcategories = Array.from(subMap.values())
+            .sort((a, b) => a.order - b.order)
+            .map((s, idx) => ({ ...s, order: idx }))
+        }
+        catMap.set(c.id, nextCat)
+      }
+      categories.value = ensureInboxCategory(
+        Array.from(catMap.values()).sort((a, b) => a.order - b.order),
+      )
     }
 
     // 2. Merge Items (union by id; merge tags, max clicks, latest lastVisitedAt)
@@ -1621,7 +1649,7 @@ async function hydrateExtensionBootstrapAndSync() {
         if (boot.snapshot && localModifiedAt === 0) {
           isHydratingFromCloud = true
           if (Array.isArray(boot.snapshot.categories) && boot.snapshot.categories.length > 0) {
-            categories.value = boot.snapshot.categories
+            categories.value = ensureInboxCategory(boot.snapshot.categories)
           }
           if (Array.isArray(boot.snapshot.items)) {
             items.value = normalizeIncomingItems(boot.snapshot.items)
@@ -1917,12 +1945,31 @@ export function useNavigationStore() {
     const target = items.value.find((i) => i.id === targetId)
     if (!source || !target) return
 
+    pushUndoSnapshot(`reorder-item:${source.title}`)
+    const sameCategory = source.categoryId === target.categoryId
     source.categoryId = target.categoryId
     if (target.subcategoryId) {
       source.subcategoryId = target.subcategoryId
     } else {
       delete source.subcategoryId
     }
+
+    if (sameCategory) {
+      const siblings = items.value
+        .filter((i) => i.categoryId === target.categoryId)
+        .sort((a, b) => a.order - b.order)
+      const sourceIdx = siblings.findIndex((i) => i.id === source.id)
+      const targetIdx = siblings.findIndex((i) => i.id === target.id)
+      if (sourceIdx >= 0 && targetIdx >= 0) {
+        siblings.splice(sourceIdx, 1)
+        siblings.splice(targetIdx, 0, source)
+        siblings.forEach((item, idx) => {
+          item.order = idx
+        })
+      }
+      return
+    }
+
     const siblings = items.value
       .filter((i) => i.categoryId === target.categoryId && i.id !== source.id)
       .sort((a, b) => a.order - b.order)
@@ -1937,20 +1984,33 @@ export function useNavigationStore() {
     if (ids.length === 0) return
     const cat = categories.value.find((c) => c.id === categoryId)
     if (!cat) return
+    const normalizedSubId = subcategoryId || undefined
     const idSet = new Set(ids)
-    const matched = items.value.filter((i) => idSet.has(i.id))
+    const matched = items.value.filter(
+      (i) =>
+        idSet.has(i.id) &&
+        (i.categoryId !== categoryId || (i.subcategoryId || undefined) !== normalizedSubId),
+    )
     if (matched.length === 0) return
     pushUndoSnapshot(`batch-move:${matched.length}`)
+    let nextOrder =
+      items.value
+        .filter((i) => i.categoryId === categoryId && !idSet.has(i.id))
+        .reduce((max, i) => Math.max(max, i.order), -1) + 1
     for (const item of matched) {
+      const changedCat = item.categoryId !== categoryId
       item.categoryId = categoryId
-      if (subcategoryId) {
-        item.subcategoryId = subcategoryId
+      if (normalizedSubId) {
+        item.subcategoryId = normalizedSubId
       } else {
         delete item.subcategoryId
       }
+      if (changedCat) {
+        item.order = nextOrder++
+      }
     }
-    const sub = subcategoryId
-      ? (cat.subcategories || []).find((s) => s.id === subcategoryId)
+    const sub = normalizedSubId
+      ? (cat.subcategories || []).find((s) => s.id === normalizedSubId)
       : undefined
     const destLabel = sub ? `${cat.name} / ${sub.name}` : cat.name
     pushToast(
@@ -1972,6 +2032,7 @@ export function useNavigationStore() {
     const sourceIdx = ordered.findIndex((c) => c.id === sourceCatId)
     const targetIdx = ordered.findIndex((c) => c.id === targetCatId)
     if (sourceIdx < 0 || targetIdx < 0) return
+    pushUndoSnapshot('reorder-cat')
     const [moved] = ordered.splice(sourceIdx, 1)
     if (!moved) return
     ordered.splice(targetIdx, 0, moved)
@@ -1980,16 +2041,30 @@ export function useNavigationStore() {
     })
   }
 
-  function addCategory(name: string, icon: string, subcategories?: Array<{ id?: string; name: string; icon?: string }>) {
-    const normalizedSubs = (subcategories || [])
-      .map((s, idx) => ({
+  function normalizeSubcategoriesInput(
+    subcategories?: Array<{ id?: string; name: string; icon?: string; collapsed?: boolean }>,
+  ) {
+    const seen = new Set<string>()
+    const cleaned: Array<{ id: string; name: string; icon?: string; order: number; collapsed: boolean }> = []
+    for (const s of subcategories || []) {
+      const trimmed = s.name.trim()
+      if (!trimmed) continue
+      const key = trimmed.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      cleaned.push({
         id: s.id?.trim() || uid('sub'),
-        name: s.name.trim(),
+        name: trimmed,
         ...(s.icon?.trim() ? { icon: s.icon.trim() } : {}),
-        order: idx,
-        collapsed: false,
-      }))
-      .filter((s) => s.name.length > 0)
+        order: cleaned.length,
+        collapsed: Boolean(s.collapsed),
+      })
+    }
+    return cleaned
+  }
+
+  function addCategory(name: string, icon: string, subcategories?: Array<{ id?: string; name: string; icon?: string }>) {
+    const normalizedSubs = normalizeSubcategoriesInput(subcategories)
     const cat: NavCategory = {
       id: uid('cat'),
       name: name.trim(),
@@ -2015,15 +2090,7 @@ export function useNavigationStore() {
     target.name = name.trim()
     target.icon = icon.trim() || 'folder'
     if (subcategories !== undefined) {
-      const nextSubs = subcategories
-        .map((s, idx) => ({
-          id: s.id?.trim() || uid('sub'),
-          name: s.name.trim(),
-          ...(s.icon?.trim() ? { icon: s.icon.trim() } : {}),
-          order: idx,
-          collapsed: Boolean(s.collapsed),
-        }))
-        .filter((s) => s.name.length > 0)
+      const nextSubs = normalizeSubcategoriesInput(subcategories)
       const validIds = new Set(nextSubs.map((s) => s.id))
       target.subcategories = nextSubs
       // Gracefully unassign sites whose subcategory was removed
@@ -2309,7 +2376,7 @@ export function useNavigationStore() {
   }
 
   function importConfig(data: Partial<NavigationConfigExport>) {
-    pushUndoSnapshot('import-json')
+    pushUndoSnapshot('import-json', true)
     if (Array.isArray(data.categories) && data.categories.length > 0) {
       categories.value = ensureInboxCategory(data.categories)
     }
@@ -2758,14 +2825,12 @@ export function useNavigationStore() {
     setDefaultViewCombo(settings.value.categoryViewMode, settings.value.viewMode, false)
   }
 
-  // Personal Board Multi-Document Helpers
+  // Personal Board Multi-Document Helpers (pure computed — never mutates state inside getter)
   const boardDocs = computed<BoardDoc[]>(() => {
-    if (!Array.isArray(settings.value.boardDocs) || settings.value.boardDocs.length === 0) {
-      const ensured = ensureBoardDocsList(settings.value)
-      settings.value.boardDocs = ensured.docs
-      settings.value.activeBoardDocId = ensured.activeId
+    if (Array.isArray(settings.value.boardDocs) && settings.value.boardDocs.length > 0) {
+      return settings.value.boardDocs
     }
-    return settings.value.boardDocs
+    return ensureBoardDocsList(settings.value).docs
   })
 
   const activeBoardDoc = computed<BoardDoc>(() => {
@@ -2922,12 +2987,18 @@ export function useNavigationStore() {
   }
 
   function resetToDefaults() {
-    pushUndoSnapshot('reset')
+    pushUndoSnapshot('reset', true)
     categories.value = deepClone(DEFAULT_CATEGORIES)
     items.value = deepClone(DEFAULT_ITEMS)
     searchEngines.value = deepClone(DEFAULT_SEARCH_ENGINES)
     profiles.value = deepClone(DEFAULT_PROFILES)
-    settings.value = deepClone(DEFAULT_SETTINGS)
+    const nextSettings = deepClone(DEFAULT_SETTINGS)
+    const ensured = ensureBoardDocsList(nextSettings)
+    nextSettings.boardDocs = ensured.docs
+    nextSettings.activeBoardDocId = ensured.activeId
+    settings.value = nextSettings
+    applyTypography()
+    applyRootSizing()
     pushToast(t.value.toast.resetDone, 'info', true)
   }
 

@@ -1541,13 +1541,23 @@ function handleWallpaperUpload(e: Event) {
               <span class="opacity-75">{{ t.sections.cardPageSize }}</span>
               <select
                 v-model.number="settings.quickCardPageSize"
-                class="select select-bordered select-xs w-20"
+                class="select select-bordered select-xs w-24"
               >
+                <option :value="0">{{ settings.locale === 'zh' ? '自动' : 'Auto' }}</option>
                 <option :value="4">4</option>
                 <option :value="6">6</option>
                 <option :value="8">8</option>
                 <option :value="10">10</option>
                 <option :value="12">12</option>
+                <option
+                  v-if="
+                    settings.quickCardPageSize > 0 &&
+                    ![4, 6, 8, 10, 12].includes(settings.quickCardPageSize)
+                  "
+                  :value="settings.quickCardPageSize"
+                >
+                  {{ settings.quickCardPageSize }}
+                </option>
               </select>
             </label>
           </div>

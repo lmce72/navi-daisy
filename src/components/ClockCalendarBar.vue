@@ -36,7 +36,7 @@ import {
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { BrowserShortcutId, ClockStackModule, ClockTimezoneItem } from '../types/navigation'
-import { computeFloatingStyle, type FloatingStyle } from '../utils/floatingPosition'
+import { computeFloatingStyle, observeResizeSafe, type FloatingStyle } from '../utils/floatingPosition'
 import { getLunarAlmanacInfo } from '../utils/lunarAlmanac'
 import { renderMarkdown, toggleMarkdownTask } from '../utils/markdown'
 import {
@@ -361,6 +361,9 @@ function playGentleChime() {
     gain.connect(ctx.destination)
     osc.start()
     osc.stop(ctx.currentTime + 0.6)
+    osc.onended = () => {
+      void ctx.close().catch(() => {})
+    }
   } catch {
     // ignore audio block
   }
@@ -436,6 +439,7 @@ const clockPopoverPos = ref<FloatingStyle>({
   top: '72px',
   left: '12px',
   maxHeight: '82vh',
+  maxWidth: 'calc(100vw - 24px)',
   visibility: 'hidden',
 })
 let clockPopoverRo: ResizeObserver | null = null
@@ -480,14 +484,14 @@ function toggleClockSettingsPopover(e?: MouseEvent) {
 
 watch([calendarOpen, clockSettingsOpen], ([calOpen, setOpen]) => {
   clockPopoverRo?.disconnect()
+  clockPopoverRo = null
   if (calOpen || setOpen) {
     nextTick(() => {
       syncOpenPopoverPos()
       requestAnimationFrame(syncOpenPopoverPos)
       const panelEl = calOpen ? calendarPanelRef.value : clockSettingsPanelRef.value
-      if (typeof ResizeObserver !== 'undefined' && panelEl) {
-        clockPopoverRo = new ResizeObserver(syncOpenPopoverPos)
-        clockPopoverRo.observe(panelEl)
+      if (panelEl) {
+        clockPopoverRo = observeResizeSafe(panelEl, syncOpenPopoverPos)
       }
     })
   }
@@ -500,6 +504,7 @@ const browserPopoverPos = ref<FloatingStyle>({
   top: '72px',
   left: '12px',
   maxHeight: '82vh',
+  maxWidth: 'calc(100vw - 24px)',
   visibility: 'hidden',
 })
 let browserPopoverRo: ResizeObserver | null = null
@@ -524,13 +529,13 @@ function toggleBrowserSettings(e: MouseEvent) {
 
 watch(browserSettingsOpen, (isOpen) => {
   browserPopoverRo?.disconnect()
+  browserPopoverRo = null
   if (isOpen) {
     nextTick(() => {
       syncBrowserPopoverPos()
       requestAnimationFrame(syncBrowserPopoverPos)
-      if (typeof ResizeObserver !== 'undefined' && browserPanelRef.value) {
-        browserPopoverRo = new ResizeObserver(syncBrowserPopoverPos)
-        browserPopoverRo.observe(browserPanelRef.value)
+      if (browserPanelRef.value) {
+        browserPopoverRo = observeResizeSafe(browserPanelRef.value, syncBrowserPopoverPos)
       }
     })
   }
@@ -1128,7 +1133,7 @@ function onBoardCardClick(e: MouseEvent) {
         <div
           v-if="calendarOpen"
           ref="calendarPanelRef"
-          class="fixed z-[60] w-[23.5rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-base-content shadow-2xl backdrop-blur-2xl"
+          class="fixed z-[60] w-[23.5rem] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 sm:p-4 text-base-content shadow-2xl backdrop-blur-2xl"
           :style="clockPopoverPos"
           @click.stop
         >
@@ -1566,27 +1571,22 @@ function onBoardCardClick(e: MouseEvent) {
             <Compass class="h-3.5 w-3.5 shrink-0 text-primary" />
             <span class="truncate">{{ t.sections.browserShortcuts }}</span>
           </h2>
-          <span class="badge badge-ghost badge-xs shrink-0 font-mono">{{ resolvedScheme }}://</span>
-        </div>
-
-        <!-- Zero-footprint Floating Hover Action Pill for Browser Shortcuts -->
-        <div
-          class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150"
-          :class="
-            browserSettingsOpen
-              ? 'opacity-100'
-              : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100'
-          "
-        >
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-            :class="browserSettingsOpen ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
-            :title="isZh ? '开关浏览器快捷按钮' : 'Toggle browser shortcut buttons'"
-            @click.stop="toggleBrowserSettings($event)"
-          >
-            <SlidersHorizontal class="h-3.5 w-3.5" />
-          </button>
+          <div class="flex shrink-0 items-center gap-1">
+            <span class="badge badge-ghost badge-xs shrink-0 font-mono">{{ resolvedScheme }}://</span>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 transition-opacity"
+              :class="
+                browserSettingsOpen
+                  ? 'bg-primary/15 text-primary opacity-100'
+                  : 'opacity-80 sm:opacity-55 sm:hover:opacity-100 sm:focus-visible:opacity-100'
+              "
+              :title="isZh ? '开关浏览器快捷按钮' : 'Toggle browser shortcut buttons'"
+              @click.stop="toggleBrowserSettings($event)"
+            >
+              <SlidersHorizontal class="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
         <div v-if="enabledShortcuts.length > 0" class="flex flex-wrap gap-2">

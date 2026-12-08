@@ -630,7 +630,7 @@ main .card {
 
 /* Unified scroll-elevated bar: at rest all bars share surfaceClass transparency;
    when scrolled/stuck over content, transparency uniformly drops for sharp legibility */
-:is(.surface-glass, .surface-minimal, .surface-neon, .surface-solid).sticky-bar-elevated {
+:is(.surface-glass, .surface-minimal, .surface-neon).sticky-bar-elevated {
   background: color-mix(
     in oklab,
     var(--color-base-100) clamp(78%, calc(var(--surface-opacity, 50%) + 36%), 94%),
@@ -640,6 +640,27 @@ main .card {
   -webkit-backdrop-filter: blur(22px) saturate(165%);
   border-color: color-mix(in oklab, var(--color-base-content) 18%, transparent);
   box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.3);
+}
+
+.surface-solid.sticky-bar-elevated {
+  border-color: color-mix(in oklab, var(--color-base-content) 18%, transparent);
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.28);
+}
+
+/* When an elevated sticky bar raises opacity to 78-94% of --color-base-100,
+   restore normal mode foreground colors so inverted glass-tone never produces
+   white-on-white (light mode over dark wallpaper) or dark-on-dark contrast loss. */
+:root[data-mode="light"][data-glass-tone="dark"]
+  :is(.surface-glass, .surface-minimal, .surface-neon).sticky-bar-elevated,
+:root[data-mode="dark"][data-glass-tone="light"]
+  :is(.surface-glass, .surface-minimal, .surface-neon).sticky-bar-elevated {
+  --color-base-content: var(--mode-base-content);
+  --color-primary: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
+  --color-primary-content: var(--accent-fg);
+  --color-secondary: hsl(calc(var(--accent-h) + 28), calc(var(--accent-s) * 0.8), var(--accent-l));
+  --color-accent: hsl(calc(var(--accent-h) - 32), calc(var(--accent-s) * 0.85), var(--accent-l));
+  color: var(--mode-base-content);
+  text-shadow: none;
 }
 
 /* Comfortable rem-based minimum legibility for compact buttons & badges (scales cleanly with root font-size) */

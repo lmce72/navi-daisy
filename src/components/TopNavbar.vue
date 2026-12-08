@@ -28,6 +28,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { CategoryViewMode, ViewMode } from '../types/navigation'
+import { observeResizeSafe } from '../utils/floatingPosition'
 import { isViewComboAllowed } from '../utils/viewModes'
 import AppIcon from './AppIcon.vue'
 import SearchHub from './SearchHub.vue'
@@ -94,6 +95,16 @@ const mobileMenuOpen = ref(false)
 const atmosphereMenuOpen = ref(false)
 const isScrolled = ref(false)
 const headerRef = ref<HTMLElement | null>(null)
+let headerRo: ResizeObserver | null = null
+
+function syncNavbarHeightVar() {
+  const el = headerRef.value
+  if (!el || typeof document === 'undefined') return
+  const h = Math.ceil(el.getBoundingClientRect().height)
+  if (h > 0) {
+    document.documentElement.style.setProperty('--navbar-height', `${h}px`)
+  }
+}
 
 function onWindowScroll() {
   isScrolled.value = window.scrollY > 12
@@ -159,6 +170,7 @@ function onGlobalKeydown(e: KeyboardEvent) {
   }
   if (
     e.key === '/' &&
+    !settings.value.pureSearchMode &&
     document.activeElement?.tagName !== 'INPUT' &&
     document.activeElement?.tagName !== 'TEXTAREA' &&
     document.activeElement?.tagName !== 'SELECT'
@@ -173,17 +185,24 @@ onMounted(() => {
   window.addEventListener('mousedown', onGlobalPointerDown)
   window.addEventListener('scroll', onWindowScroll, { passive: true })
   onWindowScroll()
+  syncNavbarHeightVar()
+  if (headerRef.value) {
+    headerRo = observeResizeSafe(headerRef.value, syncNavbarHeightVar)
+  }
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
   window.removeEventListener('mousedown', onGlobalPointerDown)
   window.removeEventListener('scroll', onWindowScroll)
+  headerRo?.disconnect()
+  headerRo = null
 })
 </script>
 
 <template>
   <header
     ref="headerRef"
+    data-top-navbar="true"
     class="sticky top-0 z-40 border-b border-transparent bg-transparent transition-all duration-300"
   >
     <div class="navbar min-h-14 px-2.5 sm:px-6 gap-1.5 sm:gap-2">
@@ -232,7 +251,7 @@ onBeforeUnmount(() => {
 
           <ul
             v-if="atmosphereMenuOpen"
-            class="menu absolute left-0 top-full z-50 mt-2 w-60 rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
+            class="menu absolute left-0 top-full z-50 mt-2 max-h-[75vh] w-60 overflow-y-auto rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
           >
             <li class="menu-title text-xs">{{ t.ambientMode }}</li>
             <li v-for="prof in profiles" :key="prof.id">
@@ -502,7 +521,7 @@ onBeforeUnmount(() => {
             type="button"
             class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10"
             :aria-label="settings.locale === 'zh' ? '打开菜单' : 'Open menu'"
-            @click="mobileMenuOpen = !mobileMenuOpen"
+            @click="mobileMenuOpen = !mobileMenuOpen; atmosphereMenuOpen = false"
           >
             <Menu class="h-4 w-4" />
           </button>
@@ -515,7 +534,7 @@ onBeforeUnmount(() => {
 
           <ul
             v-if="mobileMenuOpen"
-            class="menu absolute right-0 top-full z-50 mt-2 w-60 rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
+            class="menu absolute right-0 top-full z-50 mt-2 max-h-[75vh] w-60 overflow-y-auto rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
           >
             <template v-if="!settings.pureSearchMode">
               <li class="menu-title text-xs">{{ t.views.categoryLabel }}</li>

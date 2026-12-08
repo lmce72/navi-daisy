@@ -57,15 +57,20 @@ async function startRecording() {
     mediaRecorder.ondataavailable = (e) => {
       if (e.data.size > 0) recordedChunks.push(e.data)
     }
+    let unmounted = false
     mediaRecorder.onstop = () => {
-      const blob = new Blob(recordedChunks, { type: 'video/webm' })
-      recordedUrl.value = URL.createObjectURL(blob)
       stream.getTracks().forEach((tr) => tr.stop())
       isRecording.value = false
       if (recordTimer) {
         clearInterval(recordTimer)
         recordTimer = null
       }
+      if (!unmounted && !isComponentUnmounted) {
+        if (recordedUrl.value) URL.revokeObjectURL(recordedUrl.value)
+        const blob = new Blob(recordedChunks, { type: 'video/webm' })
+        recordedUrl.value = URL.createObjectURL(blob)
+      }
+      unmounted = true
     }
     stream.getVideoTracks()[0]?.addEventListener('ended', () => {
       if (isRecording.value) stopRecording()
@@ -188,10 +193,12 @@ interface SpeechRecognitionLike {
   lang: string
   start(): void
   stop(): void
-  onresult: ((e: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
+  onresult: ((e: { resultIndex?: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
   onerror: (() => void) | null
   onend: (() => void) | null
 }
+
+let isComponentUnmounted = false
 
 const SpeechCtor =
   typeof window !== 'undefined'
@@ -215,7 +222,8 @@ function startSpeech() {
 
   recognition.onresult = (event) => {
     let interim = ''
-    for (let i = 0; i < event.results.length; i++) {
+    const startIdx = typeof event.resultIndex === 'number' ? event.resultIndex : 0
+    for (let i = startIdx; i < event.results.length; i++) {
       const res = event.results[i]
       if (!res) continue
       if (res.isFinal) {
@@ -250,9 +258,17 @@ async function copyTranscript() {
 }
 
 onBeforeUnmount(() => {
+  isComponentUnmounted = true
+  if (recordTimer) {
+    clearInterval(recordTimer)
+    recordTimer = null
+  }
   stopRecording()
   stopSpeech()
-  if (recordedUrl.value) URL.revokeObjectURL(recordedUrl.value)
+  if (recordedUrl.value) {
+    URL.revokeObjectURL(recordedUrl.value)
+    recordedUrl.value = ''
+  }
 })
 </script>
 

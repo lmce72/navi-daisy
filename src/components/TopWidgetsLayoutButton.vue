@@ -12,7 +12,7 @@ import {
 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
-import { computeFloatingStyle, type FloatingStyle } from '../utils/floatingPosition'
+import { computeFloatingStyle, observeResizeSafe, type FloatingStyle } from '../utils/floatingPosition'
 
 const { settings, surfaceClass, t, getDiyStyleFor, getDiyHoverClassFor } = useNavigationStore()
 const isZh = computed(() => settings.value.locale === 'zh')
@@ -23,6 +23,7 @@ const panelPos = ref<FloatingStyle>({
   top: '72px',
   left: '12px',
   maxHeight: '82vh',
+  maxWidth: 'calc(100vw - 24px)',
   visibility: 'hidden',
 })
 let panelRo: ResizeObserver | null = null
@@ -54,12 +55,12 @@ function toggleOpen() {
 
 watch(open, (isOpen) => {
   panelRo?.disconnect()
+  panelRo = null
   if (isOpen) {
     nextTick(() => {
       updatePanelPos()
-      if (typeof ResizeObserver !== 'undefined' && panelRef.value) {
-        panelRo = new ResizeObserver(updatePanelPos)
-        panelRo.observe(panelRef.value)
+      if (panelRef.value) {
+        panelRo = observeResizeSafe(panelRef.value, updatePanelPos)
       }
     })
   }

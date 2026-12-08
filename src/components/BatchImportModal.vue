@@ -116,12 +116,13 @@ const jsPreview = ref<Array<{ title: string; url: string; description: string; i
 const syncing = ref(false)
 
 watch(
-  () => props.open,
-  (isOpen) => {
-    if (isOpen && !targetCategoryId.value) {
+  [() => props.open, sortedCategories],
+  ([isOpen]) => {
+    if (isOpen && (!targetCategoryId.value || !sortedCategories.value.some((c) => c.id === targetCategoryId.value))) {
       targetCategoryId.value = sortedCategories.value[0]?.id || ''
     }
   },
+  { immediate: true },
 )
 
 interface ParsedRow {
@@ -180,8 +181,9 @@ const parsedRows = computed<ParsedRow[]>(() => {
       const urlPart = parts.find((p) => /^https?:\/\//i.test(p) || /\.[a-z]{2,}(\/|$)/i.test(p))
       if (urlPart) {
         const urlIdx = parts.indexOf(urlPart)
-        const title = urlIdx > 0 ? parts[0]! : parts[1] || urlPart
-        const description = parts.filter((_, idx) => idx !== urlIdx && idx !== 0).join(' ')
+        const titleIdx = urlIdx > 0 ? 0 : parts.length > 1 ? 1 : -1
+        const title = titleIdx >= 0 && parts[titleIdx] ? parts[titleIdx]! : urlPart
+        const description = parts.filter((_, idx) => idx !== urlIdx && idx !== titleIdx).join(' ')
         results.push({
           title,
           url: /^https?:\/\//i.test(urlPart) ? urlPart : `https://${urlPart}`,
@@ -471,7 +473,7 @@ async function handleBidirectionalSync() {
           <span>{{ t.importExport.targetCategory }}</span>
           <select v-model="targetCategoryId" class="select select-bordered w-full">
             <option v-for="cat in sortedCategories" :key="cat.id" :value="cat.id">
-              {{ cat.icon }} {{ cat.name }}
+              {{ cat.name }}
             </option>
           </select>
         </label>

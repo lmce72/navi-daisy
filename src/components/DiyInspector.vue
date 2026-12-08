@@ -79,7 +79,7 @@ const selectedWidgetKind = computed<
   const { id, group } = target
   if (id === 'navbar-brand') return 'navbar-brand'
   if (id === 'navbar-actions') return 'navbar-actions'
-  if (id === 'navbar-search') return 'navbar-search'
+  if (id === 'radar-search' || id === 'navbar-search') return 'navbar-search'
   if (id === 'widget-clock') return 'widget-clock'
   if (id === 'widget-board') return 'widget-board'
   if (id === 'widget-browser' || id === 'widget-shortcuts') return 'widget-shortcuts'
@@ -458,7 +458,8 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
       <aside
         v-if="selectedDiyTarget"
         data-diy-ui="true"
-        class="fixed right-3 top-16 z-[78] flex max-h-[calc(100vh-8.5rem)] w-[26.5rem] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl border border-base-content/15 bg-base-100/96 shadow-2xl backdrop-blur-2xl"
+        class="fixed right-3 z-[78] flex max-h-[calc(100vh-11rem)] w-[26.5rem] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl border border-base-content/15 bg-base-100/96 shadow-2xl backdrop-blur-2xl"
+        style="top: calc(var(--navbar-height, 4.5rem) + 0.35rem)"
       >
         <!-- Header -->
         <div class="border-b border-base-content/10 px-4 py-3 space-y-2">

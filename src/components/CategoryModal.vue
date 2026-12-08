@@ -82,19 +82,39 @@ function selectBaseIcon(nextIcon: string) {
 const form = reactive({
   name: '',
   icon: 'folder',
-  subcategories: [] as Array<{ id?: string; name: string; icon?: string; collapsed?: boolean }>,
+  subcategories: [] as Array<{ id?: string; name: string; origName?: string; icon?: string; collapsed?: boolean }>,
 })
 const newSubName = ref('')
 
 function addDraftSubcategory() {
   const trimmed = newSubName.value.trim()
   if (!trimmed) return
-  if (form.subcategories.some((s) => s.name.toLowerCase() === trimmed.toLowerCase())) {
+  if (form.subcategories.some((s) => s.name.trim().toLowerCase() === trimmed.toLowerCase())) {
     newSubName.value = ''
     return
   }
-  form.subcategories.push({ name: trimmed, collapsed: false })
+  form.subcategories.push({ name: trimmed, origName: trimmed, collapsed: false })
   newSubName.value = ''
+}
+
+function normalizeDraftSubName(idx: number) {
+  const target = form.subcategories[idx]
+  if (!target) return
+  const trimmed = target.name.trim()
+  if (!trimmed) {
+    // Prevent accidental empty-string silent deletion: restore previous valid name
+    if (target.origName) target.name = target.origName
+    return
+  }
+  const dup = form.subcategories.some(
+    (s, i) => i !== idx && s.name.trim().toLowerCase() === trimmed.toLowerCase(),
+  )
+  if (dup && target.origName) {
+    target.name = target.origName
+    return
+  }
+  target.name = trimmed
+  target.origName = trimmed
 }
 
 function removeDraftSubcategory(idx: number) {
@@ -112,6 +132,7 @@ watch(
       form.subcategories = (cat.subcategories || []).map((s) => ({
         id: s.id,
         name: s.name,
+        origName: s.name,
         icon: s.icon,
         collapsed: s.collapsed,
       }))
@@ -316,6 +337,7 @@ function remove() {
                 v-model="sub.name"
                 type="text"
                 class="min-w-0 flex-1 bg-transparent text-xs font-medium outline-none"
+                @blur="normalizeDraftSubName(idx)"
               />
               <button
                 type="button"

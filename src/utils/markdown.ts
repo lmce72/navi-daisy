@@ -222,21 +222,30 @@ function renderInline(raw: string): string {
   // 3. Escape remaining HTML (blocks <script>, <iframe>, etc.)
   text = escapeHtml(text)
 
-  // 4. Inline icons: icon[lucide:rocket] or icon[lucide:star|#f59e0b]
-  text = text.replace(/icon\[([^\]]+)\]/g, (_, spec: string) => iconSpecToImg(spec))
+  // 4. Inline icons, images, and links are protected in placeholders so
+  //    bold/italic/strikethrough regexes never corrupt URLs containing __, ~~, or *
+  const linkPlaceholders: string[] = []
+  const stashLink = (html: string): string => {
+    const idx = linkPlaceholders.length
+    linkPlaceholders.push(html)
+    return `\u0000LINK${idx}\u0000`
+  }
 
-  // 5. Images: ![alt](url)
+  // 4a. Inline icons: icon[lucide:rocket] or icon[lucide:star|#f59e0b]
+  text = text.replace(/icon\[([^\]]+)\]/g, (_, spec: string) => stashLink(iconSpecToImg(spec)))
+
+  // 5. Images: ![alt](url) (alt is already HTML-escaped from step 3)
   text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt: string, url: string) => {
     const cleanUrl = url.replace(/&amp;/g, '&')
-    if (!isSafeUrl(cleanUrl, true)) return escapeHtml(alt)
-    return `<img src="${cleanUrl}" alt="${alt}" class="md-img" loading="lazy" />`
+    if (!isSafeUrl(cleanUrl, true)) return alt
+    return stashLink(`<img src="${cleanUrl}" alt="${alt}" class="md-img" loading="lazy" />`)
   })
 
   // 6. Links: [label](url)
   text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => {
     const cleanUrl = url.replace(/&amp;/g, '&')
     if (!isSafeUrl(cleanUrl, false)) return label
-    return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="md-link">${label}</a>`
+    return stashLink(`<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="md-link">${label}</a>`)
   })
 
   // 7. Bold, italic, strikethrough
@@ -245,7 +254,8 @@ function renderInline(raw: string): string {
   text = text.replace(/~~([^~]+)~~/g, '<del class="opacity-65">$1</del>')
   text = text.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>')
 
-  // 8. Restore whitelisted HTML tags and code spans
+  // 8. Restore links/images, whitelisted HTML tags, and code spans
+  text = text.replace(/\u0000LINK(\d+)\u0000/g, (_, idx: string) => linkPlaceholders[Number(idx)] ?? '')
   text = text.replace(/\u0000HTML(\d+)\u0000/g, (_, idx: string) => htmlPlaceholders[Number(idx)] ?? '')
   text = text.replace(/\u0000CODE(\d+)\u0000/g, (_, idx: string) => codePlaceholders[Number(idx)] ?? '')
 

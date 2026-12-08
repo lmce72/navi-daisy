@@ -21,7 +21,7 @@ import { useNavigationStore } from '../composables/useNavigationStore'
 import { INBOX_CATEGORY_ID } from '../data/defaults'
 import type { NavItem } from '../types/navigation'
 import { parseIconSpec } from '../utils/iconStyle'
-import { computeFloatingStyle, type FloatingStyle } from '../utils/floatingPosition'
+import { computeFloatingStyle, observeResizeSafe, type FloatingStyle } from '../utils/floatingPosition'
 import SiteIcon from './SiteIcon.vue'
 import type { SiteDraftPreset } from './SiteModal.vue'
 
@@ -199,6 +199,7 @@ function recalcAutoCapacities() {
 }
 
 let resizeObserver: ResizeObserver | null = null
+let resizeRafId = 0
 
 function rebindResizeObserver() {
   if (!resizeObserver) return
@@ -213,7 +214,11 @@ onMounted(() => {
   nextTick(recalcAutoCapacities)
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
-      recalcAutoCapacities()
+      if (resizeRafId) window.cancelAnimationFrame(resizeRafId)
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = 0
+        recalcAutoCapacities()
+      })
     })
     rebindResizeObserver()
   }
@@ -224,6 +229,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (resizeRafId) window.cancelAnimationFrame(resizeRafId)
   resizeObserver?.disconnect()
   cardPopoverRo?.disconnect()
   window.removeEventListener('resize', recalcAutoCapacities)
@@ -302,14 +308,24 @@ const cardPopoverPos = ref<FloatingStyle>({
   top: '72px',
   left: '12px',
   maxHeight: '82vh',
+  maxWidth: 'calc(100vw - 24px)',
   visibility: 'hidden',
 })
 let cardPopoverRo: ResizeObserver | null = null
 
 function updateCardPopoverPos() {
   if (!openCardSettings.value || !settingsPanelRef.value) return
-  if (!settingsTriggerEl.value || !settingsTriggerEl.value.isConnected) return
-  cardPopoverPos.value = computeFloatingStyle(settingsTriggerEl.value, settingsPanelRef.value, {
+  let anchorEl: HTMLElement | null =
+    settingsTriggerEl.value && settingsTriggerEl.value.isConnected
+      ? settingsTriggerEl.value
+      : null
+  if (!anchorEl) {
+    if (openCardSettings.value === 'historyStack') anchorEl = mergedBodyRef.value
+    else if (openCardSettings.value === 'frequent') anchorEl = frequentBodyRef.value
+    else if (openCardSettings.value === 'recent') anchorEl = recentBodyRef.value
+    else anchorEl = pinnedBodyRef.value
+  }
+  cardPopoverPos.value = computeFloatingStyle(anchorEl, settingsPanelRef.value, {
     preferAlign: 'end',
     preferSide: 'bottom',
     gap: 8,
@@ -319,13 +335,13 @@ function updateCardPopoverPos() {
 
 watch(openCardSettings, (val) => {
   cardPopoverRo?.disconnect()
+  cardPopoverRo = null
   if (val) {
     nextTick(() => {
       updateCardPopoverPos()
       requestAnimationFrame(updateCardPopoverPos)
-      if (typeof ResizeObserver !== 'undefined' && settingsPanelRef.value) {
-        cardPopoverRo = new ResizeObserver(updateCardPopoverPos)
-        cardPopoverRo.observe(settingsPanelRef.value)
+      if (settingsPanelRef.value) {
+        cardPopoverRo = observeResizeSafe(settingsPanelRef.value, updateCardPopoverPos)
       }
     })
   }

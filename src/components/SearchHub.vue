@@ -144,9 +144,18 @@ const fallbackRecentHistory = computed<BrowserHistoryResult[]>(() => {
     }))
 })
 
-const displayedHistoryPages = computed<BrowserHistoryResult[]>(() =>
-  hasBrowserHistory.value ? browserHistoryResults.value : fallbackRecentHistory.value,
-)
+const hasNativeChromeHistory = computed(() => {
+  if (typeof window === 'undefined') return false
+  const chromeApi = (window as unknown as { chrome?: { history?: { search: Function } } }).chrome
+  return typeof chromeApi?.history?.search === 'function'
+})
+
+const displayedHistoryPages = computed<BrowserHistoryResult[]>(() => {
+  if (hasNativeChromeHistory.value && hasBrowserHistory.value) {
+    return browserHistoryResults.value
+  }
+  return fallbackRecentHistory.value
+})
 
 async function fetchBrowserHistory() {
   const chromeApi = (window as unknown as { chrome?: { history?: { search: Function } } }).chrome
