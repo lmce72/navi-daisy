@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
                   :class="{ 'rotate-180': atmosphereMenuOpen }"
                 />
               </div>
-              <div class="max-w-40 sm:max-w-44 truncate text-[10px] sm:text-[11px] opacity-70">
+              <div class="max-w-40 sm:max-w-44 truncate text-xs opacity-70">
                 {{ activeProfile.name }}
               </div>
             </div>
@@ -513,7 +513,7 @@ onBeforeUnmount(() => {
             class="menu absolute right-0 top-full z-50 mt-2 w-60 rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
           >
             <template v-if="!settings.pureSearchMode">
-              <li class="menu-title text-[11px]">{{ t.views.categoryLabel }}</li>
+              <li class="menu-title text-xs">{{ t.views.categoryLabel }}</li>
               <li v-for="cv in categoryViewOptions" :key="`m-cat-${cv.id}`">
                 <button
                   type="button"
@@ -528,7 +528,7 @@ onBeforeUnmount(() => {
                   <span>{{ t.views.categoryModes[cv.id] }}</span>
                 </button>
               </li>
-              <li class="menu-title text-[11px] mt-1">{{ t.views.siteLabel }}</li>
+              <li class="menu-title text-xs mt-1">{{ t.views.siteLabel }}</li>
               <li v-for="sv in siteViewOptions" :key="`m-site-${sv.id}`">
                 <button
                   type="button"

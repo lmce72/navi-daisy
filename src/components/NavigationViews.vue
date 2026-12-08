@@ -492,7 +492,7 @@ function hostOf(url: string): string {
               v-if="sortMenuOpen"
               class="menu absolute left-0 top-full z-40 mt-1.5 w-44 rounded-2xl border border-base-content/15 bg-base-100 p-1.5 shadow-2xl"
             >
-              <li class="menu-title px-2 py-1 text-[11px]">{{ t.sort.label }}</li>
+              <li class="menu-title px-2 py-1 text-xs">{{ t.sort.label }}</li>
               <li v-for="opt in sortOptions" :key="opt.id">
                 <button
                   type="button"
@@ -527,7 +527,7 @@ function hostOf(url: string): string {
               </span>
               <span
                 v-if="!activeTagFilter"
-                class="badge badge-ghost badge-xs h-4 min-h-0 px-1 text-[10px]"
+                class="badge badge-ghost badge-xs h-4 min-h-0 px-1 text-xs"
               >
                 {{ allTags.length }}
               </span>
@@ -581,7 +581,7 @@ function hostOf(url: string): string {
                   @click="activeTagFilter = activeTagFilter === entry.tag ? '' : entry.tag; tagMenuOpen = false"
                 >
                   <span>#{{ entry.tag }}</span>
-                  <span class="opacity-65 text-[10px]">{{ entry.count }}</span>
+                  <span class="opacity-65 text-xs">{{ entry.count }}</span>
                 </button>
               </div>
             </div>
@@ -625,7 +625,7 @@ function hostOf(url: string): string {
             >
               <!-- 1. Category View Switcher -->
               <div>
-                <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold opacity-70">
+                <div class="mb-1.5 flex items-center justify-between text-xs font-semibold opacity-70">
                   <span>{{ t.views.categoryLabel }}</span>
                   <span class="badge badge-ghost badge-xs">{{ t.views.categoryModes[settings.categoryViewMode] }}</span>
                 </div>
@@ -647,14 +647,14 @@ function hostOf(url: string): string {
                     @click="setCategoryViewMode(cv.id)"
                   >
                     <component :is="!isViewComboAllowed(cv.id, settings.viewMode) ? Lock : cv.icon" class="h-3.5 w-3.5" />
-                    <span class="text-[11px] leading-none">{{ t.views.categoryModes[cv.id] }}</span>
+                    <span class="text-xs leading-none">{{ t.views.categoryModes[cv.id] }}</span>
                   </button>
                 </div>
               </div>
 
               <!-- 2. Site View Switcher -->
               <div class="border-t border-base-content/10 pt-2">
-                <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold opacity-70">
+                <div class="mb-1.5 flex items-center justify-between text-xs font-semibold opacity-70">
                   <span>{{ t.views.siteLabel }}</span>
                   <span class="badge badge-ghost badge-xs">{{ t.views[settings.viewMode] }}</span>
                 </div>
@@ -676,7 +676,7 @@ function hostOf(url: string): string {
                     @click="setViewMode(sv.id)"
                   >
                     <component :is="!isViewComboAllowed(settings.categoryViewMode, sv.id) ? Lock : sv.icon" class="h-3.5 w-3.5" />
-                    <span class="text-[11px] leading-none">{{ t.views[sv.id] }}</span>
+                    <span class="text-xs leading-none">{{ t.views[sv.id] }}</span>
                   </button>
                 </div>
 
@@ -792,7 +792,7 @@ function hostOf(url: string): string {
                   <label class="flex cursor-pointer items-center justify-between gap-2">
                     <div>
                       <div class="font-medium">{{ isZh ? '每行磁贴等高' : 'Uniform Row Height' }}</div>
-                      <div class="text-[10.5px] opacity-65">
+                      <div class="text-xs opacity-65">
                         {{
                           settings.categoryTileUniformHeight
                             ? isZh ? '固定高度，超出卡片内翻页' : 'Fixed height + in-card pager'
@@ -825,7 +825,7 @@ function hostOf(url: string): string {
                         v-for="h in [220, 280, 360, 440]"
                         :key="h"
                         type="button"
-                        class="btn btn-xs h-5 min-h-0 text-[10px]"
+                        class="btn btn-xs h-6 min-h-0 text-xs"
                         :class="categoryTileFixedHeightPx === h ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
                         @click="settings.categoryTileFixedHeight = h"
                       >
@@ -1195,7 +1195,7 @@ function hostOf(url: string): string {
               />
               <div class="min-w-0 flex-1">
                 <div class="truncate text-sm font-medium">{{ item.title }}</div>
-                <div class="truncate text-[11px] opacity-60">{{ hostOf(item.url) }}</div>
+                <div class="truncate text-xs opacity-60">{{ hostOf(item.url) }}</div>
               </div>
             </button>
             <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
@@ -1419,7 +1419,7 @@ function hostOf(url: string): string {
                         :tone="settings.iconBoxStyle === 'frameless' ? 'glass' : 'solid'"
                       />
                     </div>
-                    <span v-if="!settings.floatingIconLabels" class="w-full truncate text-[11px] font-medium">
+                    <span v-if="!settings.floatingIconLabels" class="w-full truncate text-xs font-medium">
                       {{ item.title }}
                     </span>
                   </button>
@@ -1745,7 +1745,7 @@ function hostOf(url: string): string {
                         <p class="line-clamp-2 opacity-70 group-hover:hidden">
                           {{ item.description || hostOf(item.url) }}
                         </p>
-                        <p class="hidden line-clamp-2 break-all font-mono text-[11px] text-primary group-hover:block">
+                        <p class="hidden line-clamp-2 break-all font-mono text-xs text-primary group-hover:block">
                           {{ item.url.replace(/^https?:\/\//i, '').replace(/\/$/, '') }}
                         </p>
                       </div>

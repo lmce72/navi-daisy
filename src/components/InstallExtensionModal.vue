@@ -269,7 +269,7 @@ async function handleDownloadExtension() {
         <ol class="space-y-2 opacity-85">
           <li class="flex items-start gap-2">
             <span
-              class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary"
+              class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary"
             >
               1
             </span>
@@ -284,7 +284,7 @@ async function handleDownloadExtension() {
 
           <li class="flex items-start gap-2">
             <span
-              class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary"
+              class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary"
             >
               2
             </span>
@@ -307,7 +307,7 @@ async function handleDownloadExtension() {
                   <Check v-if="copiedTarget === b.id" class="h-3 w-3 text-success" />
                   <Copy v-else class="h-3 w-3 opacity-70" />
                   <span>{{ b.label }}</span>
-                  <code class="text-[10px] opacity-65">{{ b.url }}</code>
+                  <code class="text-xs opacity-65">{{ b.url }}</code>
                 </button>
               </div>
             </div>
@@ -315,7 +315,7 @@ async function handleDownloadExtension() {
 
           <li class="flex items-start gap-2">
             <span
-              class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary"
+              class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary"
             >
               3
             </span>
@@ -331,7 +331,7 @@ async function handleDownloadExtension() {
           </li>
         </ol>
 
-        <div class="flex items-start gap-2 border-t border-base-content/10 pt-2.5 text-[11px] opacity-65">
+        <div class="flex items-start gap-2 border-t border-base-content/10 pt-2.5 text-xs opacity-65">
           <Smartphone class="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             {{

@@ -609,3 +609,14 @@ kbd,
 .font-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
 }
+
+/* Comfortable rem-based minimum legibility for compact buttons & badges (scales cleanly with root font-size) */
+.btn-xs {
+  --fontsize: 0.75rem;
+}
+
+.badge-xs {
+  --size: 1.2rem;
+  font-size: 0.72rem;
+  padding-inline: 0.42rem;
+}

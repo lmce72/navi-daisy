@@ -139,7 +139,7 @@ function openEditCategory(cat: NavCategory) {
             settings.showFrequent ||
             settings.showRecent
           "
-          class="top-widgets-grid"
+          class="top-widgets-grid relative z-30"
           :class="{ 'top-widgets-uniform': settings.topRowUniformHeight }"
         >
           <ClockCalendarBar

@@ -620,7 +620,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs opacity-65">
                   <span v-if="item.description" class="truncate max-w-xs">{{ item.description }}</span>
-                  <span class="shrink-0 font-mono text-[11px] opacity-80">{{ hostOf(item.url) }}</span>
+                  <span class="shrink-0 font-mono text-xs opacity-80">{{ hostOf(item.url) }}</span>
                   <span
                     v-for="tg in (item.tags || []).slice(0, 2)"
                     :key="tg"
@@ -666,14 +666,14 @@ onBeforeUnmount(() => {
             <!-- Live Suggestions / Recent Search History -->
             <div v-if="!searchQuery.trim()">
               <div v-if="searchHistory.length > 0" class="space-y-1">
-                <div class="flex items-center justify-between px-2 pt-0.5 text-[11px] opacity-65">
+                <div class="flex items-center justify-between px-2 pt-0.5 text-xs opacity-65">
                   <span class="inline-flex items-center gap-1 font-medium">
                     <Clock class="h-3 w-3" />
                     {{ settings.locale === 'zh' ? '最近搜索' : 'Recent Searches' }}
                   </span>
                   <button
                     type="button"
-                    class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 px-1.5 text-[11px] opacity-75 hover:opacity-100"
+                    class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 px-1.5 text-xs opacity-75 hover:opacity-100"
                     @click="clearSearchHistory"
                   >
                     <Trash2 class="h-3 w-3" />
@@ -786,14 +786,14 @@ onBeforeUnmount(() => {
           <div class="space-y-2">
             <!-- Recent Search Keywords Pills -->
             <div v-if="filteredSearchHistory.length > 0" class="space-y-1.5 px-1">
-              <div class="flex items-center justify-between text-[11px] opacity-65">
+              <div class="flex items-center justify-between text-xs opacity-65">
                 <span class="inline-flex items-center gap-1 font-medium">
                   <Search class="h-3 w-3" />
                   {{ settings.locale === 'zh' ? '搜索记录' : 'Search History' }}
                 </span>
                 <button
                   type="button"
-                  class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 px-1.5 text-[11px] opacity-75 hover:opacity-100"
+                  class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 px-1.5 text-xs opacity-75 hover:opacity-100"
                   @click="clearSearchHistory"
                 >
                   <Trash2 class="h-3 w-3" />
@@ -826,7 +826,7 @@ onBeforeUnmount(() => {
 
             <!-- Browser History / Recently Visited Pages -->
             <div class="space-y-1">
-              <div class="flex items-center justify-between px-1.5 text-[11px] opacity-65">
+              <div class="flex items-center justify-between px-1.5 text-xs opacity-65">
                 <span class="inline-flex items-center gap-1 font-medium">
                   <History class="h-3 w-3" />
                   {{
@@ -864,11 +864,11 @@ onBeforeUnmount(() => {
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-2">
                       <span class="truncate text-xs font-medium">{{ entry.title }}</span>
-                      <span v-if="entry.lastVisitTime" class="shrink-0 text-[10px] opacity-55">
+                      <span v-if="entry.lastVisitTime" class="shrink-0 text-xs opacity-55">
                         {{ formatRelativeTime(entry.lastVisitTime) }}
                       </span>
                     </div>
-                    <div class="truncate font-mono text-[11px] opacity-55">{{ hostOf(entry.url) }}</div>
+                    <div class="truncate font-mono text-xs opacity-55">{{ hostOf(entry.url) }}</div>
                   </div>
                   <span v-if="entry.visitCount > 1" class="badge badge-ghost badge-xs shrink-0 tabular-nums">
                     {{ entry.visitCount }}
@@ -905,7 +905,7 @@ onBeforeUnmount(() => {
 
       <!-- Radar-Search Bounded Footer: Pagination + Keyboard Hints -->
       <div
-        class="flex items-center justify-between gap-2 border-t border-base-content/10 bg-base-200/45 px-3 py-1.5 text-[11px]"
+        class="flex items-center justify-between gap-2 border-t border-base-content/10 bg-base-200/45 px-3 py-1.5 text-xs"
       >
         <div v-if="activeTab === 'local' && totalPages > 1" class="flex items-center gap-1 tabular-nums">
           <button
@@ -970,7 +970,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div class="wallpaper-adaptive-text hidden sm:flex items-center gap-1 text-[11px] opacity-80">
+      <div class="wallpaper-adaptive-text hidden sm:flex items-center gap-1 text-xs opacity-80">
         <kbd class="kbd kbd-xs">Tab</kbd>
         <span>Switch</span>
         <kbd class="kbd kbd-xs ml-1">Ctrl+Enter</kbd>
@@ -1042,7 +1042,7 @@ onBeforeUnmount(() => {
         </span>
         <button
           type="button"
-          class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 px-1.5 text-[11px]"
+          class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 px-1.5 text-xs"
           @click="clearSearchHistory"
         >
           <Trash2 class="h-3 w-3" />
@@ -1099,7 +1099,7 @@ onBeforeUnmount(() => {
             <span class="text-xs font-semibold truncate">{{ engine.name }}</span>
             <ArrowUpRight class="h-3.5 w-3.5 shrink-0 opacity-60" />
           </div>
-          <span class="mt-1 w-full truncate text-[11px] opacity-65">
+          <span class="mt-1 w-full truncate text-xs opacity-65">
             “{{ searchQuery.trim() }}”
           </span>
         </button>

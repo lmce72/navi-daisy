@@ -367,7 +367,7 @@ function handleWallpaperUpload(e: Event) {
               <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
                 {{ t.drawer.accentColor }}
               </h3>
-              <span class="font-mono text-[11px] opacity-70">{{ activeProfile.accentColor }}</span>
+              <span class="font-mono text-xs opacity-70">{{ activeProfile.accentColor }}</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button
@@ -627,7 +627,7 @@ function handleWallpaperUpload(e: Event) {
           </div>
 
           <div class="space-y-1">
-            <div class="text-[11px] opacity-70">{{ t.views.categoryLabel }}</div>
+            <div class="text-xs opacity-70">{{ t.views.categoryLabel }}</div>
             <div class="grid grid-cols-3 gap-1">
               <button
                 v-for="cv in ([
@@ -656,7 +656,7 @@ function handleWallpaperUpload(e: Event) {
           </div>
 
           <div class="space-y-1">
-            <div class="text-[11px] opacity-70">{{ t.views.siteLabel }}</div>
+            <div class="text-xs opacity-70">{{ t.views.siteLabel }}</div>
             <div class="grid grid-cols-3 gap-1">
               <button
                 v-for="sv in ([
@@ -811,7 +811,7 @@ function handleWallpaperUpload(e: Event) {
                 <div class="font-medium">
                   {{ settings.locale === 'zh' ? '多行磁贴每行等高' : 'Uniform Tile Row Height' }}
                 </div>
-                <div class="text-[11px] opacity-65">
+                <div class="text-xs opacity-65">
                   {{
                     settings.categoryTileUniformHeight
                       ? settings.locale === 'zh'
@@ -1039,7 +1039,7 @@ function handleWallpaperUpload(e: Event) {
 
             <!-- Uploaded Cloud Fonts List -->
             <div v-if="cloudFonts.length > 0" class="space-y-1.5 border-t border-base-content/10 pt-2">
-              <div class="text-[11px] font-semibold opacity-65">{{ t.drawer.cloudFonts }}</div>
+              <div class="text-xs font-semibold opacity-65">{{ t.drawer.cloudFonts }}</div>
               <div
                 v-for="f in cloudFonts"
                 :key="f.id"
@@ -1047,18 +1047,18 @@ function handleWallpaperUpload(e: Event) {
               >
                 <div class="min-w-0 flex-1">
                   <div class="truncate font-medium">{{ f.name }}</div>
-                  <div class="text-[10px] opacity-60">{{ formatBytes(f.size) }}</div>
+                  <div class="text-xs opacity-60">{{ formatBytes(f.size) }}</div>
                 </div>
                 <button
                   type="button"
-                  class="btn btn-ghost btn-xs px-1.5 text-[10px]"
+                  class="btn btn-ghost btn-xs px-1.5 text-xs"
                   @click="applyCloudFont(f, 'latin')"
                 >
                   {{ t.drawer.applyLatin }}
                 </button>
                 <button
                   type="button"
-                  class="btn btn-ghost btn-xs px-1.5 text-[10px]"
+                  class="btn btn-ghost btn-xs px-1.5 text-xs"
                   @click="applyCloudFont(f, 'cjk')"
                 >
                   {{ t.drawer.applyCjk }}

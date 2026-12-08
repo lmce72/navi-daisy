@@ -416,7 +416,7 @@ function remove() {
 
           <!-- Category Dropdown with 1-Click Pin Default Button -->
           <div class="relative">
-            <span class="pointer-events-none absolute -top-2 left-3 z-10 bg-base-100 px-1 text-[11px] opacity-70">
+            <span class="pointer-events-none absolute -top-2 left-3 z-10 bg-base-100 px-1 text-xs opacity-70">
               {{ t.form.category }}
             </span>
             <button
@@ -535,7 +535,7 @@ function remove() {
               </span>
             </button>
 
-            <div class="flex flex-wrap items-center justify-between gap-1.5 border-t border-base-content/10 pt-2 text-[11px]">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 border-t border-base-content/10 pt-2 text-xs">
               <div class="flex items-center gap-1">
                 <span class="opacity-70">{{ settings.locale === 'zh' ? '背景' : 'Bg' }}</span>
                 <input
@@ -565,7 +565,7 @@ function remove() {
                 />
                 <button
                   type="button"
-                  class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 rounded-full border border-base-content/15 px-1.5 text-[10px]"
+                  class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 rounded-full border border-base-content/15 px-1.5 text-xs"
                   :title="settings.locale === 'zh' ? '根据背景色自动设黑/白色' : 'Auto black/white'"
                   @click="autoContrastBw"
                 >
@@ -574,7 +574,7 @@ function remove() {
                 </button>
                 <button
                   type="button"
-                  class="btn btn-ghost btn-xs h-5 min-h-0 gap-1 rounded-full border border-base-content/15 px-1.5 text-[10px]"
+                  class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 rounded-full border border-base-content/15 px-1.5 text-xs"
                   :class="{ 'opacity-45': !iconBg && !iconColor && !iconBlend && !iconInvert }"
                   :title="settings.locale === 'zh' ? '恢复默认（跟随强调色）' : 'Reset to default (follow accent)'"
                   @click="resetIconColors"

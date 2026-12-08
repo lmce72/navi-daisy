@@ -376,13 +376,13 @@ onBeforeUnmount(() => {
         <div class="flex-1 overflow-y-auto p-4 space-y-3.5">
           <!-- Multi-source Favicon Quick Picker -->
           <div v-if="faviconProviders.length > 0" class="space-y-1.5">
-            <div class="text-[11px] font-semibold opacity-65">{{ t.iconPicker.faviconSources }}</div>
+            <div class="text-xs font-semibold opacity-65">{{ t.iconPicker.faviconSources }}</div>
             <div class="grid grid-cols-4 gap-2">
               <button
                 v-for="fav in faviconProviders"
                 :key="fav.name"
                 type="button"
-                class="flex flex-col items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/55 p-2 text-[11px] transition-colors hover:border-primary/50 hover:bg-primary/10"
+                class="flex flex-col items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/55 p-2 text-xs transition-colors hover:border-primary/50 hover:bg-primary/10"
                 @click="pickIcon(fav.url)"
               >
                 <img :src="fav.url" alt="" class="h-5 w-5 rounded object-contain" />
@@ -440,19 +440,19 @@ onBeforeUnmount(() => {
             <!-- AI Suggested Keyword Chips -->
             <div v-if="aiKeywords.length > 0" class="space-y-1 rounded-xl border border-primary/20 bg-primary/5 px-2.5 py-2">
               <div class="flex flex-wrap items-center gap-1">
-                <span class="text-[11px] font-medium opacity-70 mr-1">{{ t.iconPicker.aiKeywords }}:</span>
+                <span class="text-xs font-medium opacity-70 mr-1">{{ t.iconPicker.aiKeywords }}:</span>
                 <button
                   v-for="kw in aiKeywords"
                   :key="kw"
                   type="button"
-                  class="btn btn-xs h-5 min-h-0 rounded-full px-2.5 text-[11px]"
+                  class="btn btn-xs h-6 min-h-0 rounded-full px-2.5 text-xs"
                   :class="query === kw ? 'btn-primary' : 'btn-ghost bg-base-100/90'"
                   @click="query = kw; runSearch(kw)"
                 >
                   {{ kw }}
                 </button>
               </div>
-              <div v-if="aiUsedFallback" class="text-[10.5px] opacity-65">
+              <div v-if="aiUsedFallback" class="text-xs opacity-65">
                 {{ t.iconPicker.aiFallbackTip }}
                 <span v-if="aiError" class="text-warning ml-1">({{ aiError }})</span>
               </div>

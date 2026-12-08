@@ -298,7 +298,7 @@ function onKeydown(e: KeyboardEvent) {
         <!-- Auto-rotate toggle & interval -->
         <div
           v-if="boardDocs.length > 1"
-          class="flex shrink-0 items-center gap-1.5 text-[11px]"
+          class="flex shrink-0 items-center gap-1.5 text-xs"
         >
           <label class="flex cursor-pointer items-center gap-1">
             <Play class="h-3 w-3 text-primary" />
@@ -312,7 +312,7 @@ function onKeydown(e: KeyboardEvent) {
           <select
             v-if="settings.boardAutoRotate"
             v-model.number="settings.boardRotateInterval"
-            class="select select-bordered select-xs h-6 min-h-0 w-16 text-[11px]"
+            class="select select-bordered select-xs h-6 min-h-0 w-16 text-xs"
           >
             <option :value="4">4s</option>
             <option :value="8">8s</option>
@@ -488,7 +488,7 @@ function onKeydown(e: KeyboardEvent) {
 
       <!-- Footer -->
       <div class="mt-4 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-base-content/10">
-        <span class="text-[11px] opacity-60">{{ t.sections.boardPasteHint }}</span>
+        <span class="text-xs opacity-60">{{ t.sections.boardPasteHint }}</span>
         <div class="flex items-center gap-2">
           <button type="button" class="btn btn-ghost btn-sm rounded-full" @click="emit('close')">
             {{ t.form.cancel }}

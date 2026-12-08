@@ -427,16 +427,71 @@ const cdProgress = computed(() => {
 
 let timer: number | null = null
 
+const clockCardRef = ref<HTMLElement | null>(null)
+const clockPopoverPos = ref<{ top: string; left: string }>({ top: '80px', left: '16px' })
+
+function updateClockPopoverPos(panelWidthPx: number) {
+  if (typeof window === 'undefined') return
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const margin = 12
+  const rect = clockCardRef.value?.getBoundingClientRect()
+  const actualW = Math.min(panelWidthPx, vw - margin * 2)
+  let left = rect ? rect.right - actualW : margin
+  left = Math.max(margin, Math.min(left, vw - actualW - margin))
+  let top = rect ? rect.top + 48 : 80
+  top = Math.max(64, Math.min(top, vh - 220))
+  clockPopoverPos.value = {
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+  }
+}
+
+function toggleCalendarPopover() {
+  clockSettingsOpen.value = false
+  calendarOpen.value = !calendarOpen.value
+  if (calendarOpen.value) {
+    updateClockPopoverPos(368)
+  }
+}
+
+function toggleClockSettingsPopover() {
+  calendarOpen.value = false
+  clockSettingsOpen.value = !clockSettingsOpen.value
+  if (clockSettingsOpen.value) {
+    weatherCityDraft.value = settings.value.clockWeatherCity || ''
+    updateClockPopoverPos(340)
+  }
+}
+
+function syncOpenPopoverPos() {
+  if (calendarOpen.value) updateClockPopoverPos(368)
+  else if (clockSettingsOpen.value) updateClockPopoverPos(340)
+}
+
+function onClockEscape(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    if (calendarOpen.value) calendarOpen.value = false
+    if (clockSettingsOpen.value) clockSettingsOpen.value = false
+  }
+}
+
 onMounted(() => {
   timer = window.setInterval(() => {
     now.value = new Date()
   }, 1000)
+  window.addEventListener('resize', syncOpenPopoverPos, { passive: true })
+  window.addEventListener('scroll', syncOpenPopoverPos, { passive: true })
+  window.addEventListener('keydown', onClockEscape)
 })
 
 onBeforeUnmount(() => {
   if (timer !== null) clearInterval(timer)
   if (swRaf !== null) window.cancelAnimationFrame(swRaf)
   if (cdInterval !== null) window.clearInterval(cdInterval)
+  window.removeEventListener('resize', syncOpenPopoverPos)
+  window.removeEventListener('scroll', syncOpenPopoverPos)
+  window.removeEventListener('keydown', onClockEscape)
 })
 
 // ============================================================================
@@ -676,14 +731,15 @@ function onBoardCardClick(e: MouseEvent) {
     <!-- Card 1 (Left): Super Stackable Clock / Stopwatch / Countdown / Weather + Lunar Calendar -->
     <div
       v-if="settings.showClockCalendar"
+      ref="clockCardRef"
       data-diy-id="widget-clock"
       data-diy-group="widgets"
       :data-diy-label="isZh ? '时钟与日历卡片' : 'Clock & Calendar Card'"
       :data-diy-group-label="isZh ? '顶部小组件卡片' : 'Top Widget Cards'"
-      class="card relative overflow-visible border border-base-content/10 shadow-sm hover:z-20"
+      class="card relative overflow-visible border border-base-content/10 shadow-sm"
       :class="[
         surfaceClass,
-        calendarOpen || clockSettingsOpen ? 'z-30' : '',
+        calendarOpen || clockSettingsOpen ? 'z-40' : 'hover:z-20',
         getDiyHoverClassFor('widget-clock', 'widgets'),
       ]"
       :style="getDiyStyleFor('widget-clock', 'widgets')"
@@ -707,7 +763,7 @@ function onBoardCardClick(e: MouseEvent) {
             >
               <ChevronLeft class="h-3.5 w-3.5" />
             </button>
-            <span class="px-0.5 text-[11px] font-medium tabular-nums opacity-75">
+            <span class="px-1 text-xs font-medium tabular-nums opacity-85">
               {{ activeClockStackIndex + 1 }}/{{ clockStackPages.length }}
             </span>
             <button
@@ -725,7 +781,7 @@ function onBoardCardClick(e: MouseEvent) {
             class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
             :class="calendarOpen ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
             :title="t.sections.clockCalendar"
-            @click.stop="calendarOpen = !calendarOpen; clockSettingsOpen = false"
+            @click.stop="toggleCalendarPopover"
           >
             <Calendar class="h-3.5 w-3.5" />
           </button>
@@ -735,7 +791,7 @@ function onBoardCardClick(e: MouseEvent) {
             class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
             :class="clockSettingsOpen ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
             :title="isZh ? '时钟、天气与叠卡设置' : 'Clock, Weather & Stack Settings'"
-            @click.stop="clockSettingsOpen = !clockSettingsOpen; calendarOpen = false; weatherCityDraft = settings.clockWeatherCity || ''"
+            @click.stop="toggleClockSettingsPopover"
           >
             <SlidersHorizontal class="h-3.5 w-3.5" />
           </button>
@@ -753,13 +809,13 @@ function onBoardCardClick(e: MouseEvent) {
         >
           <!-- PAGE TYPE A: World / Local Clock -->
           <div v-if="activeStackPage.kind === 'clock'" :key="activeStackPage.key" class="min-w-0">
-            <div class="mb-1 flex items-center gap-1.5 text-xs font-semibold opacity-75">
+            <div class="mb-1 flex items-center gap-1.5 text-xs font-semibold opacity-80">
               <Globe v-if="activeStackPage.tz.timeZone !== 'local'" class="h-3.5 w-3.5 shrink-0 text-primary" />
               <Clock v-else class="h-3.5 w-3.5 shrink-0 text-primary" />
               <span class="truncate">{{ activeClockDisplay.label }}</span>
               <span
                 v-if="activeClockDisplay.offset"
-                class="badge badge-ghost badge-xs shrink-0 font-mono text-[10px]"
+                class="badge badge-ghost badge-sm shrink-0 font-mono text-xs"
               >
                 {{ activeClockDisplay.offset }}
               </span>
@@ -777,23 +833,23 @@ function onBoardCardClick(e: MouseEvent) {
               </span>
             </div>
 
-            <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs opacity-75">
+            <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs opacity-80">
               <span class="truncate">{{ activeClockDisplay.date }}</span>
               <span
                 v-if="settings.clockShowWeather && weatherSnap"
-                class="inline-flex shrink-0 items-center gap-1 rounded-full bg-base-200/70 px-2 py-0.5 text-[11px] font-medium"
+                class="inline-flex shrink-0 items-center gap-1 rounded-full bg-base-200/70 px-2.5 py-0.5 text-xs font-medium"
                 :title="`${weatherSnap.city} · ${isZh ? weatherSnap.labelZh : weatherSnap.labelEn}`"
               >
-                <component :is="weatherIconComponent(weatherSnap.icon)" class="h-3 w-3 text-primary" />
+                <component :is="weatherIconComponent(weatherSnap.icon)" class="h-3.5 w-3.5 text-primary" />
                 <span>{{ formatTemp(weatherSnap.tempC, settings.clockWeatherUnit || 'c') }}</span>
-                <span class="opacity-75">{{ isZh ? weatherSnap.labelZh : weatherSnap.labelEn }}</span>
+                <span class="opacity-80">{{ isZh ? weatherSnap.labelZh : weatherSnap.labelEn }}</span>
               </span>
             </div>
           </div>
 
           <!-- PAGE TYPE B: Stopwatch (秒表) -->
           <div v-else-if="activeStackPage.kind === 'stopwatch'" key="mod-stopwatch" class="min-w-0 space-y-2">
-            <div class="flex items-center gap-1.5 text-xs font-semibold opacity-75">
+            <div class="flex items-center gap-1.5 text-xs font-semibold opacity-80">
               <Timer class="h-3.5 w-3.5 shrink-0 text-primary" />
               <span>{{ isZh ? '秒表' : 'Stopwatch' }}</span>
             </div>
@@ -830,11 +886,11 @@ function onBoardCardClick(e: MouseEvent) {
                 <RotateCcw class="h-3 w-3" />
               </button>
             </div>
-            <div v-if="swLaps.length > 0" class="flex flex-wrap gap-1 pt-0.5 text-[10.5px] font-mono opacity-75">
+            <div v-if="swLaps.length > 0" class="flex flex-wrap gap-1 pt-0.5 text-xs font-mono opacity-80">
               <span
                 v-for="(lap, idx) in swLaps"
                 :key="`${lap}-${idx}`"
-                class="badge badge-ghost badge-xs"
+                class="badge badge-ghost badge-sm"
               >
                 #{{ swLaps.length - idx }} {{ formatStopwatch(lap) }}
               </span>
@@ -843,7 +899,7 @@ function onBoardCardClick(e: MouseEvent) {
 
           <!-- PAGE TYPE C: Countdown / Pomodoro (倒计时) -->
           <div v-else-if="activeStackPage.kind === 'countdown'" key="mod-countdown" class="min-w-0 space-y-2">
-            <div class="flex items-center justify-between gap-2 text-xs font-semibold opacity-75">
+            <div class="flex items-center justify-between gap-2 text-xs font-semibold opacity-80">
               <span class="flex items-center gap-1.5">
                 <Hourglass class="h-3.5 w-3.5 shrink-0 text-secondary" />
                 <span>{{ isZh ? '倒计时' : 'Countdown' }}</span>
@@ -853,7 +909,7 @@ function onBoardCardClick(e: MouseEvent) {
                   v-for="m in [1, 5, 15, 25]"
                   :key="m"
                   type="button"
-                  class="badge badge-xs cursor-pointer"
+                  class="badge badge-sm cursor-pointer"
                   :class="cdTotalSec === m * 60 ? 'badge-primary' : 'badge-ghost'"
                   @click="setCountdownMinutes(m)"
                 >
@@ -894,12 +950,12 @@ function onBoardCardClick(e: MouseEvent) {
                   type="number"
                   min="1"
                   max="180"
-                  class="input input-bordered input-xs h-5 w-12 px-1 text-center text-[11px]"
+                  class="input input-bordered input-xs h-6 w-14 px-1.5 text-center text-xs"
                   @keydown.enter="setCountdownMinutes(Number(cdCustomMin) || 10)"
                 />
                 <button
                   type="button"
-                  class="btn btn-ghost btn-xs h-5 min-h-0 px-1.5 text-[10px]"
+                  class="btn btn-ghost btn-xs h-6 min-h-0 px-2 text-xs"
                   @click="setCountdownMinutes(Number(cdCustomMin) || 10)"
                 >
                   {{ isZh ? '设分' : 'Set' }}
@@ -910,14 +966,14 @@ function onBoardCardClick(e: MouseEvent) {
 
           <!-- PAGE TYPE D: Stacked Weather Detail Card (天气详情叠卡) -->
           <div v-else key="mod-weather" class="min-w-0 space-y-2">
-            <div class="flex items-center gap-1.5 text-xs font-semibold opacity-75">
+            <div class="flex items-center gap-1.5 text-xs font-semibold opacity-80">
               <component :is="weatherIconComponent(weatherSnap?.icon)" class="h-3.5 w-3.5 shrink-0 text-primary" />
               <span class="truncate">
                 {{ weatherSnap?.city || settings.clockWeatherCity || (isZh ? '实时天气' : 'Weather') }}
               </span>
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-5 w-5 min-h-0 opacity-70 hover:opacity-100"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-75 hover:opacity-100"
                 :title="isZh ? '刷新天气' : 'Refresh weather'"
                 @click="refreshWeather(true)"
               >
@@ -931,30 +987,30 @@ function onBoardCardClick(e: MouseEvent) {
                   <span class="text-3xl font-bold tabular-nums leading-none">
                     {{ formatTemp(weatherSnap.tempC, settings.clockWeatherUnit || 'c') }}
                   </span>
-                  <span class="text-xs font-medium opacity-80">
+                  <span class="text-xs font-medium opacity-85">
                     {{ isZh ? weatherSnap.labelZh : weatherSnap.labelEn }}
                   </span>
                 </div>
-                <span class="text-[11px] opacity-65 tabular-nums">
+                <span class="text-xs opacity-70 tabular-nums">
                   {{ isZh ? '湿度' : 'Hum' }} {{ weatherSnap.humidity }}% · {{ weatherSnap.windKmh }}km/h
                 </span>
               </div>
 
-              <div v-if="weatherSnap.daily.length > 0" class="grid grid-cols-3 gap-1 pt-0.5 text-[10.5px]">
+              <div v-if="weatherSnap.daily.length > 0" class="grid grid-cols-3 gap-1.5 pt-0.5 text-xs">
                 <div
                   v-for="d in weatherSnap.daily"
                   :key="d.date"
-                  class="flex items-center justify-between rounded-lg bg-base-200/60 px-1.5 py-1"
+                  class="flex items-center justify-between rounded-lg bg-base-200/60 px-2 py-1"
                 >
-                  <span class="opacity-70">{{ d.date.slice(5) }}</span>
-                  <component :is="weatherIconComponent(d.icon)" class="h-3 w-3 text-primary" />
+                  <span class="opacity-75">{{ d.date.slice(5) }}</span>
+                  <component :is="weatherIconComponent(d.icon)" class="h-3.5 w-3.5 text-primary" />
                   <span class="font-mono">
                     {{ formatTemp(d.minC, settings.clockWeatherUnit || 'c').replace(/°[CF]/, '') }}/{{ formatTemp(d.maxC, settings.clockWeatherUnit || 'c') }}
                   </span>
                 </div>
               </div>
             </div>
-            <div v-else class="py-2 text-xs opacity-60">
+            <div v-else class="py-2 text-xs opacity-65">
               {{ weatherLoading ? (isZh ? '正在获取实时天气…' : 'Loading weather…') : (isZh ? '点击右上设置配置城市' : 'Configure city in settings') }}
             </div>
           </div>
@@ -989,292 +1045,299 @@ function onBoardCardClick(e: MouseEvent) {
         </div>
       </div>
 
-      <!-- Floating Monthly Calendar + Lunar Almanac + Today Highlights Popover -->
-      <div
-        v-if="calendarOpen"
-        class="fixed inset-0 z-20"
-        @click="calendarOpen = false"
-      />
-      <div
-        v-if="calendarOpen"
-        class="absolute right-2 top-12 z-30 w-80 max-w-[92vw] space-y-2.5 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 shadow-2xl backdrop-blur-2xl"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <button type="button" class="btn btn-ghost btn-xs btn-square" @click="prevMonth">
-            <ChevronLeft class="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            class="text-xs font-bold hover:text-primary transition-colors"
-            @click="goToday"
-          >
-            {{ monthHeaderText }}
-          </button>
-          <div class="flex items-center gap-1">
-            <button type="button" class="btn btn-ghost btn-xs px-1.5 text-[11px]" @click="goToday">
-              {{ t.sections.today }}
-            </button>
-            <button type="button" class="btn btn-ghost btn-xs btn-square" @click="nextMonth">
-              <ChevronRight class="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-medium opacity-60">
-          <span v-for="wd in t.sections.weekdays" :key="wd">{{ wd }}</span>
-        </div>
-
-        <div class="grid grid-cols-7 gap-1 text-center tabular-nums">
-          <button
-            v-for="cell in calendarCells"
-            :key="cell.key"
-            type="button"
-            class="flex flex-col items-center justify-center rounded-lg py-1 transition-colors"
-            :class="[
-              cell.isToday
-                ? 'bg-primary text-primary-content font-bold shadow-xs'
-                : cell.isSelected
-                  ? 'bg-primary/20 text-primary font-semibold ring-1 ring-primary/50'
-                  : cell.inCurrentMonth
-                    ? 'hover:bg-base-content/10'
-                    : 'opacity-30 hover:opacity-60',
-            ]"
-            @click="selectCalendarCell(cell)"
-          >
-            <span class="text-xs leading-tight">{{ cell.day }}</span>
-            <span
-              v-if="settings.clockShowLunarAlmanac !== false && cell.lunarShort"
-              class="text-[9px] leading-tight truncate max-w-full px-0.5"
-              :class="cell.hasFestival && !cell.isToday ? 'text-primary font-semibold' : 'opacity-70'"
-            >
-              {{ cell.lunarShort }}
-            </span>
-          </button>
-        </div>
-
-        <!-- Optional Lunar Almanac & Yi/Ji (宜忌) -->
+      <!-- Teleported Monthly Calendar + Lunar Almanac + Today Highlights Popover -->
+      <Teleport to="body">
         <div
-          v-if="settings.clockShowLunarAlmanac !== false"
-          class="space-y-1.5 rounded-xl border border-base-content/10 bg-base-200/55 p-2.5 text-xs"
+          v-if="calendarOpen"
+          class="fixed inset-0 z-[65]"
+          @click="calendarOpen = false"
+        />
+        <div
+          v-if="calendarOpen"
+          class="fixed z-[70] max-h-[82vh] w-[23rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-base-content shadow-2xl backdrop-blur-2xl"
+          :style="clockPopoverPos"
+          @click.stop
         >
           <div class="flex items-center justify-between gap-2">
-            <span class="font-semibold">
-              {{ selectedAlmanac.lunarYearText }} · {{ selectedAlmanac.lunarDateText }}
-            </span>
-            <span v-if="selectedAlmanac.festival" class="badge badge-primary badge-soft badge-xs">
-              {{ selectedAlmanac.festival }}
-            </span>
-          </div>
-          <div class="flex flex-wrap items-center gap-1 text-[11px]">
-            <span class="badge badge-success badge-soft badge-xs font-bold">宜</span>
-            <span
-              v-for="item in selectedAlmanac.yi"
-              :key="`yi-${item}`"
-              class="opacity-85"
-            >
-              {{ item }}
-            </span>
-          </div>
-          <div class="flex flex-wrap items-center gap-1 text-[11px]">
-            <span class="badge badge-error badge-soft badge-xs font-bold">忌</span>
-            <span
-              v-for="item in selectedAlmanac.ji"
-              :key="`ji-${item}`"
-              class="opacity-75"
-            >
-              {{ item }}
-            </span>
-          </div>
-        </div>
-
-        <!-- Optional Today's Highlights & Year Progress -->
-        <div
-          v-if="settings.clockShowDayHighlights !== false"
-          class="space-y-1.5 rounded-xl border border-base-content/10 bg-base-200/45 p-2.5 text-[11px]"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <span class="flex items-center gap-1 font-medium opacity-80">
-              <Sparkles class="h-3 w-3 text-primary" />
-              {{
-                isZh
-                  ? `第 ${selectedAlmanac.weekOfYear} 周 · 今年第 ${selectedAlmanac.dayOfYear}/${selectedAlmanac.daysInYear} 天`
-                  : `Week ${selectedAlmanac.weekOfYear} · Day ${selectedAlmanac.dayOfYear}/${selectedAlmanac.daysInYear}`
-              }}
-            </span>
-            <span class="font-mono font-semibold text-primary">{{ selectedAlmanac.yearProgressPercent }}%</span>
-          </div>
-          <progress class="progress progress-primary h-1.5 w-full" :value="selectedAlmanac.yearProgressPercent" max="100" />
-          <div class="flex items-center justify-between opacity-70">
-            <span>
-              {{
-                selectedAlmanac.daysToWeekend === 0
-                  ? isZh ? '今天是周末' : 'Weekend!'
-                  : isZh ? `距离周末还有 ${selectedAlmanac.daysToWeekend} 天` : `${selectedAlmanac.daysToWeekend}d to weekend`
-              }}
-            </span>
-            <span>
-              {{ isZh ? `距新年 ${selectedAlmanac.daysToNewYear} 天` : `${selectedAlmanac.daysToNewYear}d to New Year` }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Clock, Timezones, Weather, Almanac & Card Stack Settings Popover -->
-      <div
-        v-if="clockSettingsOpen"
-        class="fixed inset-0 z-20"
-        @click="clockSettingsOpen = false"
-      />
-      <div
-        v-if="clockSettingsOpen"
-        class="absolute right-2 top-12 z-30 max-h-[75vh] w-72 max-w-[92vw] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs shadow-2xl backdrop-blur-2xl"
-        @click.stop
-      >
-        <div class="flex items-center justify-between">
-          <span class="font-bold">{{ isZh ? '时钟、天气与叠卡设置' : 'Clock & Stack Settings' }}</span>
-          <button type="button" class="btn btn-ghost btn-xs btn-circle h-5 w-5 min-h-0" @click="clockSettingsOpen = false">
-            <X class="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <!-- 1. Format Toggles -->
-        <div class="space-y-1.5">
-          <label class="flex cursor-pointer items-center justify-between gap-2">
-            <span>{{ isZh ? '显示秒数' : 'Show seconds' }}</span>
-            <input v-model="settings.clockShowSeconds" type="checkbox" class="toggle toggle-primary toggle-xs" />
-          </label>
-          <label class="flex cursor-pointer items-center justify-between gap-2">
-            <span>{{ isZh ? '24 小时制（关为 12 小时制）' : '24-Hour Format' }}</span>
-            <input v-model="settings.clockUse24Hour" type="checkbox" class="toggle toggle-primary toggle-xs" />
-          </label>
-          <label class="flex cursor-pointer items-center justify-between gap-2">
-            <span>{{ isZh ? '日历显示农历与宜忌' : 'Lunar & Almanac' }}</span>
-            <input v-model="settings.clockShowLunarAlmanac" type="checkbox" class="toggle toggle-primary toggle-xs" />
-          </label>
-          <label class="flex cursor-pointer items-center justify-between gap-2">
-            <span>{{ isZh ? '日历显示今日特点与年进度' : 'Day Highlights' }}</span>
-            <input v-model="settings.clockShowDayHighlights" type="checkbox" class="toggle toggle-primary toggle-xs" />
-          </label>
-        </div>
-
-        <!-- 2. Multi-Timezone World Clocks -->
-        <div class="space-y-1.5 border-t border-base-content/10 pt-2.5">
-          <div class="font-semibold opacity-75">{{ isZh ? '显示时区（多选可卡片内翻页）' : 'Timezones (Flip in Card)' }}</div>
-          <div class="flex flex-wrap gap-1">
-            <span
-              v-for="tz in clockTimezones"
-              :key="tz.id"
-              class="badge badge-primary badge-soft badge-sm gap-1"
-            >
-              <span>{{ tz.label }}</span>
-              <button
-                v-if="clockTimezones.length > 1"
-                type="button"
-                class="hover:text-error"
-                @click="removeTimezone(tz.id)"
-              >
-                <X class="h-2.5 w-2.5" />
-              </button>
-            </span>
-          </div>
-          <div class="flex flex-wrap gap-1 pt-0.5">
+            <button type="button" class="btn btn-ghost btn-xs btn-square" @click="prevMonth">
+              <ChevronLeft class="h-4 w-4" />
+            </button>
             <button
-              v-for="preset in TIMEZONE_PRESETS"
-              :key="preset.timeZone"
               type="button"
-              class="btn btn-xs h-5 min-h-0 rounded-full px-2 text-[10.5px]"
-              :class="
-                clockTimezones.some((z) => z.timeZone === preset.timeZone)
-                  ? 'btn-primary btn-soft opacity-50'
-                  : 'btn-ghost bg-base-200/75 hover:btn-primary'
-              "
-              :disabled="clockTimezones.some((z) => z.timeZone === preset.timeZone)"
-              @click="addTimezonePreset(preset)"
+              class="text-sm font-bold hover:text-primary transition-colors"
+              @click="goToday"
             >
-              + {{ isZh ? preset.labelZh : preset.labelEn }}
+              {{ monthHeaderText }}
             </button>
-          </div>
-        </div>
-
-        <!-- 3. Weather Settings -->
-        <div class="space-y-2 border-t border-base-content/10 pt-2.5">
-          <label class="flex cursor-pointer items-center justify-between gap-2">
-            <span class="font-semibold opacity-80">{{ isZh ? '时钟内显示天气' : 'Show Weather' }}</span>
-            <input v-model="settings.clockShowWeather" type="checkbox" class="toggle toggle-primary toggle-xs" />
-          </label>
-          <div v-if="weatherEnabledAnywhere" class="space-y-1.5">
-            <div class="join w-full">
-              <input
-                v-model="weatherCityDraft"
-                type="text"
-                class="input input-bordered input-xs join-item flex-1"
-                :placeholder="isZh ? '输入城市（留空自动定位）' : 'City name (blank = auto)'"
-                @keydown.enter.prevent="applyWeatherCity"
-              />
-              <button type="button" class="btn btn-primary btn-xs join-item" @click="applyWeatherCity">
-                {{ isZh ? '确定' : 'Set' }}
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn btn-ghost btn-xs px-2 text-xs" @click="goToday">
+                {{ t.sections.today }}
+              </button>
+              <button type="button" class="btn btn-ghost btn-xs btn-square" @click="nextMonth">
+                <ChevronRight class="h-4 w-4" />
               </button>
             </div>
-            <div class="flex items-center justify-between">
-              <span class="opacity-70">{{ isZh ? '温度单位' : 'Unit' }}</span>
-              <div class="join">
+          </div>
+
+          <div class="grid grid-cols-7 gap-1 text-center text-xs font-medium opacity-70">
+            <span v-for="wd in t.sections.weekdays" :key="wd">{{ wd }}</span>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1 text-center tabular-nums">
+            <button
+              v-for="cell in calendarCells"
+              :key="cell.key"
+              type="button"
+              class="flex flex-col items-center justify-center rounded-lg py-1.5 transition-colors"
+              :class="[
+                cell.isToday
+                  ? 'bg-primary text-primary-content font-bold shadow-xs'
+                  : cell.isSelected
+                    ? 'bg-primary/20 text-primary font-semibold ring-1 ring-primary/50'
+                    : cell.inCurrentMonth
+                      ? 'hover:bg-base-content/10'
+                      : 'opacity-35 hover:opacity-65',
+              ]"
+              @click="selectCalendarCell(cell)"
+            >
+              <span class="text-sm leading-tight">{{ cell.day }}</span>
+              <span
+                v-if="settings.clockShowLunarAlmanac !== false && cell.lunarShort"
+                class="text-[0.6875rem] leading-tight truncate max-w-full px-0.5 mt-0.5"
+                :class="cell.hasFestival && !cell.isToday ? 'text-primary font-semibold' : 'opacity-75'"
+              >
+                {{ cell.lunarShort }}
+              </span>
+            </button>
+          </div>
+
+          <!-- Optional Lunar Almanac & Yi/Ji (宜忌) -->
+          <div
+            v-if="settings.clockShowLunarAlmanac !== false"
+            class="space-y-2 rounded-xl border border-base-content/10 bg-base-200/55 p-3 text-xs"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-semibold">
+                {{ selectedAlmanac.lunarYearText }} · {{ selectedAlmanac.lunarDateText }}
+              </span>
+              <span v-if="selectedAlmanac.festival" class="badge badge-primary badge-soft badge-sm">
+                {{ selectedAlmanac.festival }}
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <span class="badge badge-success badge-soft badge-sm font-bold">宜</span>
+              <span
+                v-for="item in selectedAlmanac.yi"
+                :key="`yi-${item}`"
+                class="opacity-90"
+              >
+                {{ item }}
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <span class="badge badge-error badge-soft badge-sm font-bold">忌</span>
+              <span
+                v-for="item in selectedAlmanac.ji"
+                :key="`ji-${item}`"
+                class="opacity-80"
+              >
+                {{ item }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Optional Today's Highlights & Year Progress -->
+          <div
+            v-if="settings.clockShowDayHighlights !== false"
+            class="space-y-2 rounded-xl border border-base-content/10 bg-base-200/45 p-3 text-xs"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 font-medium opacity-85">
+                <Sparkles class="h-3.5 w-3.5 text-primary shrink-0" />
+                {{
+                  isZh
+                    ? `第 ${selectedAlmanac.weekOfYear} 周 · 今年第 ${selectedAlmanac.dayOfYear}/${selectedAlmanac.daysInYear} 天`
+                    : `Week ${selectedAlmanac.weekOfYear} · Day ${selectedAlmanac.dayOfYear}/${selectedAlmanac.daysInYear}`
+                }}
+              </span>
+              <span class="font-mono font-semibold text-primary">{{ selectedAlmanac.yearProgressPercent }}%</span>
+            </div>
+            <progress class="progress progress-primary h-1.5 w-full" :value="selectedAlmanac.yearProgressPercent" max="100" />
+            <div class="flex items-center justify-between opacity-75">
+              <span>
+                {{
+                  selectedAlmanac.daysToWeekend === 0
+                    ? isZh ? '今天是周末' : 'Weekend!'
+                    : isZh ? `距离周末还有 ${selectedAlmanac.daysToWeekend} 天` : `${selectedAlmanac.daysToWeekend}d to weekend`
+                }}
+              </span>
+              <span>
+                {{ isZh ? `距新年 ${selectedAlmanac.daysToNewYear} 天` : `${selectedAlmanac.daysToNewYear}d to New Year` }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </Teleport>
+
+      <!-- Teleported Clock, Timezones, Weather, Almanac & Card Stack Settings Popover -->
+      <Teleport to="body">
+        <div
+          v-if="clockSettingsOpen"
+          class="fixed inset-0 z-[65]"
+          @click="clockSettingsOpen = false"
+        />
+        <div
+          v-if="clockSettingsOpen"
+          class="fixed z-[70] max-h-[82vh] w-[21.5rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+          :style="clockPopoverPos"
+          @click.stop
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold">{{ isZh ? '时钟、天气与叠卡设置' : 'Clock & Stack Settings' }}</span>
+            <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="clockSettingsOpen = false">
+              <X class="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <!-- 1. Format Toggles -->
+          <div class="space-y-2">
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span>{{ isZh ? '显示秒数' : 'Show seconds' }}</span>
+              <input v-model="settings.clockShowSeconds" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span>{{ isZh ? '24 小时制（关为 12 小时制）' : '24-Hour Format' }}</span>
+              <input v-model="settings.clockUse24Hour" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span>{{ isZh ? '日历显示农历与宜忌' : 'Lunar & Almanac' }}</span>
+              <input v-model="settings.clockShowLunarAlmanac" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span>{{ isZh ? '日历显示今日特点与年进度' : 'Day Highlights' }}</span>
+              <input v-model="settings.clockShowDayHighlights" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+          </div>
+
+          <!-- 2. Multi-Timezone World Clocks -->
+          <div class="space-y-2 border-t border-base-content/10 pt-2.5">
+            <div class="font-semibold opacity-80">{{ isZh ? '显示时区（多选可卡片内翻页）' : 'Timezones (Flip in Card)' }}</div>
+            <div class="flex flex-wrap gap-1.5">
+              <span
+                v-for="tz in clockTimezones"
+                :key="tz.id"
+                class="badge badge-primary badge-soft badge-md gap-1.5 text-xs"
+              >
+                <span>{{ tz.label }}</span>
                 <button
+                  v-if="clockTimezones.length > 1"
                   type="button"
-                  class="btn btn-xs join-item h-5 min-h-0 px-2"
-                  :class="(settings.clockWeatherUnit || 'c') === 'c' ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-                  @click="settings.clockWeatherUnit = 'c'"
+                  class="hover:text-error"
+                  @click="removeTimezone(tz.id)"
                 >
-                  °C
+                  <X class="h-3 w-3" />
                 </button>
-                <button
-                  type="button"
-                  class="btn btn-xs join-item h-5 min-h-0 px-2"
-                  :class="settings.clockWeatherUnit === 'f' ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-                  @click="settings.clockWeatherUnit = 'f'"
-                >
-                  °F
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-0.5">
+              <button
+                v-for="preset in TIMEZONE_PRESETS"
+                :key="preset.timeZone"
+                type="button"
+                class="btn btn-xs h-7 min-h-0 rounded-full px-2.5 text-xs font-normal"
+                :class="
+                  clockTimezones.some((z) => z.timeZone === preset.timeZone)
+                    ? 'btn-primary btn-soft opacity-60'
+                    : 'btn-ghost bg-base-200/80 hover:btn-primary'
+                "
+                :disabled="clockTimezones.some((z) => z.timeZone === preset.timeZone)"
+                @click="addTimezonePreset(preset)"
+              >
+                + {{ isZh ? preset.labelZh : preset.labelEn }}
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. Weather Settings -->
+          <div class="space-y-2 border-t border-base-content/10 pt-2.5">
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span class="font-semibold opacity-85">{{ isZh ? '时钟内显示天气' : 'Show Weather' }}</span>
+              <input v-model="settings.clockShowWeather" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <div v-if="weatherEnabledAnywhere" class="space-y-2">
+              <div class="join w-full">
+                <input
+                  v-model="weatherCityDraft"
+                  type="text"
+                  class="input input-bordered input-xs join-item flex-1 text-xs"
+                  :placeholder="isZh ? '输入城市（留空自动定位）' : 'City name (blank = auto)'"
+                  @keydown.enter.prevent="applyWeatherCity"
+                />
+                <button type="button" class="btn btn-primary btn-xs join-item text-xs" @click="applyWeatherCity">
+                  {{ isZh ? '确定' : 'Set' }}
                 </button>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="opacity-75">{{ isZh ? '温度单位' : 'Unit' }}</span>
+                <div class="join">
+                  <button
+                    type="button"
+                    class="btn btn-xs join-item h-6 min-h-0 px-2.5 text-xs"
+                    :class="(settings.clockWeatherUnit || 'c') === 'c' ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                    @click="settings.clockWeatherUnit = 'c'"
+                  >
+                    °C
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs join-item h-6 min-h-0 px-2.5 text-xs"
+                    :class="settings.clockWeatherUnit === 'f' ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                    @click="settings.clockWeatherUnit = 'f'"
+                  >
+                    °F
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- 4. Stacked Extra Modules on Clock Card -->
-        <div class="space-y-1.5 border-t border-base-content/10 pt-2.5">
-          <div class="font-semibold opacity-75">
-            {{ isZh ? '叠加子卡片（卡片内翻页切换）' : 'Stack Modules (Flip in Card)' }}
-          </div>
-          <div class="grid grid-cols-3 gap-1">
-            <button
-              type="button"
-              class="btn btn-xs gap-1"
-              :class="stackModules.includes('stopwatch') ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-              @click="toggleStackModule('stopwatch')"
-            >
-              <Timer class="h-3 w-3" />
-              <span>{{ isZh ? '秒表' : 'Watch' }}</span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-xs gap-1"
-              :class="stackModules.includes('countdown') ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-              @click="toggleStackModule('countdown')"
-            >
-              <Hourglass class="h-3 w-3" />
-              <span>{{ isZh ? '倒计时' : 'Timer' }}</span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-xs gap-1"
-              :class="stackModules.includes('weather') ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-              @click="toggleStackModule('weather')"
-            >
-              <CloudSun class="h-3 w-3" />
-              <span>{{ isZh ? '天气卡' : 'Weather' }}</span>
-            </button>
+          <!-- 4. Stacked Extra Modules on Clock Card -->
+          <div class="space-y-2 border-t border-base-content/10 pt-2.5">
+            <div class="font-semibold opacity-80">
+              {{ isZh ? '叠加子卡片（卡片内翻页切换）' : 'Stack Modules (Flip in Card)' }}
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                class="btn btn-xs h-7 gap-1 text-xs"
+                :class="stackModules.includes('stopwatch') ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                @click="toggleStackModule('stopwatch')"
+              >
+                <Timer class="h-3.5 w-3.5" />
+                <span>{{ isZh ? '秒表' : 'Watch' }}</span>
+              </button>
+              <button
+                type="button"
+                class="btn btn-xs h-7 gap-1 text-xs"
+                :class="stackModules.includes('countdown') ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                @click="toggleStackModule('countdown')"
+              >
+                <Hourglass class="h-3.5 w-3.5" />
+                <span>{{ isZh ? '倒计时' : 'Timer' }}</span>
+              </button>
+              <button
+                type="button"
+                class="btn btn-xs h-7 gap-1 text-xs"
+                :class="stackModules.includes('weather') ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                @click="toggleStackModule('weather')"
+              >
+                <CloudSun class="h-3.5 w-3.5" />
+                <span>{{ isZh ? '天气卡' : 'Weather' }}</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </Teleport>
     </div>
 
     <!-- Card 2 (Middle): Multi-Doc Markdown Board Card with Auto-Rotate -->
@@ -1316,7 +1379,7 @@ function onBoardCardClick(e: MouseEvent) {
             >
               <ChevronLeft class="h-3.5 w-3.5" />
             </button>
-            <span class="px-0.5 text-[11px] font-medium tabular-nums opacity-75">
+            <span class="px-1 text-xs font-medium tabular-nums opacity-85">
               {{ activeBoardIndex + 1 }}/{{ boardDocs.length }}
             </span>
             <button

@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
       >
         <!-- Mode 1: Site Item Context Menu -->
         <template v-if="targetSite">
-          <div class="px-2.5 py-1.5 text-[11px] font-semibold opacity-60 truncate border-b border-base-content/10 mb-1">
+          <div class="px-2.5 py-1.5 text-xs font-semibold opacity-60 truncate border-b border-base-content/10 mb-1">
             {{ targetSite.title }}
           </div>
           <ul class="menu menu-sm w-full p-0 gap-0.5">
@@ -266,7 +266,7 @@ onBeforeUnmount(() => {
 
         <!-- Mode 2: Category Context Menu -->
         <template v-else-if="targetCategory">
-          <div class="px-2.5 py-1.5 text-[11px] font-semibold opacity-60 truncate border-b border-base-content/10 mb-1">
+          <div class="px-2.5 py-1.5 text-xs font-semibold opacity-60 truncate border-b border-base-content/10 mb-1">
             {{ targetCategory.name }}
           </div>
           <ul class="menu menu-sm w-full p-0 gap-0.5">
@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
           <!-- Quick View Switcher Strip (Category + Site with compatibility guard) -->
           <div class="mb-1.5 space-y-1 rounded-xl bg-base-200/75 p-1.5">
             <div class="flex items-center gap-1">
-              <span class="w-9 shrink-0 px-1 text-[10px] font-semibold opacity-65">
+              <span class="w-9 shrink-0 px-1 text-xs font-semibold opacity-65">
                 {{ isZh ? '分类' : 'Cat' }}
               </span>
               <button
@@ -339,7 +339,7 @@ onBeforeUnmount(() => {
               </button>
             </div>
             <div class="flex items-center gap-1">
-              <span class="w-9 shrink-0 px-1 text-[10px] font-semibold opacity-65">
+              <span class="w-9 shrink-0 px-1 text-xs font-semibold opacity-65">
                 {{ isZh ? '网址' : 'Site' }}
               </span>
               <button
@@ -448,7 +448,7 @@ onBeforeUnmount(() => {
               </button>
             </li>
           </ul>
-          <div class="mt-1 px-2 pt-1 text-[10px] opacity-45 border-t border-base-content/10 text-center">
+          <div class="mt-1 px-2 pt-1 text-xs opacity-45 border-t border-base-content/10 text-center">
             {{ isZh ? '按住 Shift + 右键打开浏览器原菜单' : 'Shift + Right-click for browser menu' }}
           </div>
         </template>

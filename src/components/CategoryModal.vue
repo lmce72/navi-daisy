@@ -171,7 +171,7 @@ function remove() {
             </button>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-base-content/10 pt-2 text-[11px]">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-base-content/10 pt-2 text-xs">
             <!-- Background Color -->
             <div class="flex items-center gap-1.5">
               <span class="opacity-70">{{ settings.locale === 'zh' ? '背景色' : 'Bg' }}</span>
@@ -205,7 +205,7 @@ function remove() {
               />
               <button
                 type="button"
-                class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 rounded-full border border-base-content/15 px-2 text-[11px]"
+                class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 rounded-full border border-base-content/15 px-2 text-xs"
                 :title="settings.locale === 'zh' ? '根据背景色自动设黑/白色' : 'Auto black/white for background'"
                 @click="autoContrastBw"
               >
@@ -214,7 +214,7 @@ function remove() {
               </button>
               <button
                 type="button"
-                class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 rounded-full border border-base-content/15 px-2 text-[11px]"
+                class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 rounded-full border border-base-content/15 px-2 text-xs"
                 :class="{ 'opacity-45': !iconBg && !iconColor }"
                 :title="settings.locale === 'zh' ? '恢复默认（跟随强调色）' : 'Reset to default (follow accent)'"
                 @click="resetIconColors"

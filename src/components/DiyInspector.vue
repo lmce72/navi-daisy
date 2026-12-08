@@ -302,7 +302,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
         }"
       >
         <div
-          class="absolute -top-6 left-0 flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-content shadow-md whitespace-nowrap"
+          class="absolute -top-6 left-0 flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-content shadow-md whitespace-nowrap"
         >
           <span>{{ hoverBox.label }}</span>
           <span v-if="hoverBox.customized" class="opacity-85">· DIY</span>
@@ -321,7 +321,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
         }"
       >
         <div
-          class="absolute -top-6 right-0 flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-content shadow-md whitespace-nowrap"
+          class="absolute -top-6 right-0 flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-content shadow-md whitespace-nowrap"
         >
           <Paintbrush class="h-2.5 w-2.5" />
           <span>{{ selectedBox.label }}</span>
@@ -381,7 +381,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
               <button
                 v-if="selectedDiyTarget.parentId"
                 type="button"
-                class="mt-0.5 inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                class="mt-0.5 inline-flex items-center gap-1 text-xs text-primary hover:underline"
                 @click="selectParentTarget"
               >
                 <ArrowUpLeft class="h-3 w-3" />
@@ -441,7 +441,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
                   class="h-6 w-full rounded-lg border border-white/20 shadow-xs"
                   :style="{ background: preset.previewBg }"
                 />
-                <span class="w-full truncate text-center text-[10px] font-medium">
+                <span class="w-full truncate text-center text-xs font-medium">
                   {{ isZh ? preset.nameZh : preset.nameEn }}
                 </span>
               </button>
@@ -540,7 +540,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
                     <button
                       v-if="currentCfg.bgColor3"
                       type="button"
-                      class="btn btn-ghost btn-xs h-6 min-h-0 px-1.5 text-[10px]"
+                      class="btn btn-ghost btn-xs h-6 min-h-0 px-1.5 text-xs"
                       @click="patchStyle({ bgColor3: '' })"
                     >
                       {{ isZh ? '去三色' : '-C3' }}
@@ -860,7 +860,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
                 <button
                   v-if="currentCfg.textColor"
                   type="button"
-                  class="btn btn-ghost btn-xs h-5 min-h-0 px-1 text-[10px]"
+                  class="btn btn-ghost btn-xs h-6 min-h-0 px-1 text-xs"
                   @click="patchStyle({ textColor: '' })"
                 >
                   <X class="h-3 w-3" />
@@ -879,7 +879,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
                 <button
                   v-if="currentCfg.accentColor"
                   type="button"
-                  class="btn btn-ghost btn-xs h-5 min-h-0 px-1 text-[10px]"
+                  class="btn btn-ghost btn-xs h-6 min-h-0 px-1 text-xs"
                   @click="patchStyle({ accentColor: '' })"
                 >
                   <X class="h-3 w-3" />
@@ -895,7 +895,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
               </label>
               <textarea
                 rows="2"
-                class="textarea textarea-bordered textarea-xs w-full font-mono text-[11px]"
+                class="textarea textarea-bordered textarea-xs w-full font-mono text-xs"
                 :placeholder="isZh ? '例：letter-spacing: 0.04em; opacity: 0.92;' : 'e.g. letter-spacing: 0.04em; opacity: 0.92;'"
                 :value="currentCfg.customCss || ''"
                 @input="patchStyle({ customCss: ($event.target as HTMLTextAreaElement).value })"

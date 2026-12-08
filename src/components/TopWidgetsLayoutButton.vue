@@ -34,7 +34,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="anchorRef" class="relative flex items-center justify-end -mb-3">
+  <div
+    ref="anchorRef"
+    class="relative flex items-center justify-end -mb-3"
+    :class="open ? 'z-45' : 'z-35'"
+  >
     <button
       type="button"
       class="btn btn-xs relative z-30 h-7 gap-1.5 rounded-full border border-base-content/12 bg-base-100/72 px-2.5 shadow-sm backdrop-blur-xl transition-all hover:border-primary/45 hover:bg-base-100/90"
@@ -100,7 +104,7 @@ onBeforeUnmount(() => {
         <label class="flex cursor-pointer items-center justify-between gap-2">
           <div>
             <div class="font-medium">{{ isZh ? '组件卡片固定等高' : 'Uniform Fixed Height' }}</div>
-            <div class="text-[10.5px] opacity-65">
+            <div class="text-xs opacity-65">
               {{
                 settings.topRowUniformHeight
                   ? isZh ? '开启：所有上方卡片保持相同高度' : 'ON: All top cards share equal height'
@@ -133,7 +137,7 @@ onBeforeUnmount(() => {
               v-for="h in [180, 220, 280, 340]"
               :key="h"
               type="button"
-              class="btn btn-xs h-5 min-h-0 text-[10px]"
+              class="btn btn-xs h-6 min-h-0 text-xs"
               :class="topFixedHeightPx === h ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
               @click="settings.topRowFixedHeight = h"
             >
@@ -145,7 +149,7 @@ onBeforeUnmount(() => {
 
       <!-- Quick Widget Visibility Toggles -->
       <div class="border-t border-base-content/10 pt-2.5 space-y-1.5">
-        <div class="text-[11px] font-semibold opacity-70">
+        <div class="text-xs font-semibold opacity-70">
           {{ isZh ? '显示上方组件' : 'Visible Widgets' }}
         </div>
         <div class="grid grid-cols-2 gap-x-3 gap-y-1.5">
@@ -184,7 +188,7 @@ onBeforeUnmount(() => {
             <div class="font-medium">
               {{ isZh ? '合并最常/最近访问为单卡' : 'Stack Frequent & Recent Card' }}
             </div>
-            <div class="text-[10.5px] opacity-65">
+            <div class="text-xs opacity-65">
               {{
                 settings.mergeFrequentRecentCard !== false
                   ? isZh ? '合并为单张叠卡，卡片内翻页切换' : 'Combined in 1 card with in-card flip'

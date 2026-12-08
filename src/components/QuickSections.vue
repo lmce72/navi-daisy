@@ -217,11 +217,17 @@ onMounted(() => {
     rebindResizeObserver()
   }
   window.addEventListener('resize', recalcAutoCapacities, { passive: true })
+  window.addEventListener('resize', updateCardPopoverPos, { passive: true })
+  window.addEventListener('scroll', updateCardPopoverPos, { passive: true })
+  window.addEventListener('keydown', onQuickEscape)
 })
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   window.removeEventListener('resize', recalcAutoCapacities)
+  window.removeEventListener('resize', updateCardPopoverPos)
+  window.removeEventListener('scroll', updateCardPopoverPos)
+  window.removeEventListener('keydown', onQuickEscape)
 })
 
 watch(
@@ -288,6 +294,50 @@ const pinnedPage = ref(1)
 const frequentPage = ref(1)
 const recentPage = ref(1)
 const openCardSettings = ref<'pinned' | 'frequent' | 'recent' | 'historyStack' | null>(null)
+const settingsTriggerEl = ref<HTMLElement | null>(null)
+const cardPopoverPos = ref<{ top: string; left: string }>({ top: '80px', left: '16px' })
+
+function updateCardPopoverPos() {
+  if (typeof window === 'undefined' || !openCardSettings.value) return
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const panelW = Math.min(256, vw - 24)
+  const rect = settingsTriggerEl.value?.getBoundingClientRect()
+  let left = rect ? rect.right - panelW : 16
+  left = Math.max(12, Math.min(left, vw - panelW - 12))
+  let top = rect ? rect.bottom + 8 : 80
+  top = Math.max(64, Math.min(top, vh - 260))
+  cardPopoverPos.value = {
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+  }
+}
+
+function toggleCardSettings(
+  target: 'pinned' | 'frequent' | 'recent' | 'historyStack',
+  e: MouseEvent,
+) {
+  if (openCardSettings.value === target) {
+    openCardSettings.value = null
+    return
+  }
+  settingsTriggerEl.value = (e.currentTarget as HTMLElement | null) || null
+  openCardSettings.value = target
+  updateCardPopoverPos()
+}
+
+const activeSettingsPageSize = computed(() => {
+  if (openCardSettings.value === 'pinned') return pinnedPageSize.value
+  if (openCardSettings.value === 'frequent') return frequentPageSize.value
+  if (openCardSettings.value === 'recent') return recentPageSize.value
+  return activeHistoryStackTab.value === 'frequent' ? frequentPageSize.value : recentPageSize.value
+})
+
+function onQuickEscape(e: KeyboardEvent) {
+  if (e.key === 'Escape' && openCardSettings.value) {
+    openCardSettings.value = null
+  }
+}
 
 function commitPageInput(target: 'pinned' | 'frequent' | 'recent', e: Event) {
   const input = e.target as HTMLInputElement
@@ -392,8 +442,8 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '固定置顶卡片' : 'Pinned Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-20"
-      :class="[surfaceClass, openCardSettings === 'pinned' ? 'z-30' : '', getDiyHoverClassFor('quick-pinned', 'quick-cards')]"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm"
+      :class="[surfaceClass, openCardSettings === 'pinned' ? 'z-40' : 'hover:z-20', getDiyHoverClassFor('quick-pinned', 'quick-cards')]"
       :style="getDiyStyleFor('quick-pinned', 'quick-cards')"
     >
       <div class="card-body p-4">
@@ -458,80 +508,16 @@ function openUrl(url: string) {
               <Pencil v-else class="h-3.5 w-3.5" />
             </button>
 
-            <!-- Inline Quick Customize Popover for Pinned -->
-            <div class="relative">
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-                :class="openCardSettings === 'pinned' ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
-                :title="settings.locale === 'zh' ? '自定义视图' : 'Customize View'"
-                @click.stop="openCardSettings = openCardSettings === 'pinned' ? null : 'pinned'"
-              >
-                <SlidersHorizontal class="h-3.5 w-3.5" />
-              </button>
-              <div
-                v-if="openCardSettings === 'pinned'"
-                class="fixed inset-0 z-20"
-                @click="openCardSettings = null"
-              />
-              <div
-                v-if="openCardSettings === 'pinned'"
-                class="absolute right-0 top-full z-30 mt-1.5 w-52 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
-                @click.stop
-              >
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show Site Name' }}</span>
-                  <input v-model="settings.showPinnedLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show Count Badge' }}</span>
-                  <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                  <div class="flex items-center gap-1">
-                    <span>{{ settings.locale === 'zh' ? '每行列数' : 'Per Row' }}</span>
-                    <button
-                      v-if="manualCols > 0"
-                      type="button"
-                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
-                      @click="resetAutoCols"
-                    >
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </button>
-                    <span v-else class="badge badge-ghost badge-xs opacity-70">
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-1 tabular-nums">
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(-1)">-</button>
-                    <span class="w-6 text-center font-medium">{{ manualCols > 0 ? manualCols : '-' }}</span>
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(1)">+</button>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                  <div class="flex items-center gap-1">
-                    <span>{{ settings.locale === 'zh' ? '每页条数' : 'Per Page' }}</span>
-                    <button
-                      v-if="isManualPageSize"
-                      type="button"
-                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
-                      :title="settings.locale === 'zh' ? '恢复自动计算 3 行容量' : 'Reset to auto 3-row capacity'"
-                      @click="resetAutoPageSize"
-                    >
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </button>
-                    <span v-else class="badge badge-ghost badge-xs opacity-70">
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-1 tabular-nums">
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-1, pinnedPageSize)">-</button>
-                    <span class="w-6 text-center font-medium">{{ pinnedPageSize }}</span>
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(1, pinnedPageSize)">+</button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <!-- Trigger for Teleported Quick Customize Popover -->
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :class="openCardSettings === 'pinned' ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
+              :title="settings.locale === 'zh' ? '自定义视图' : 'Customize View'"
+              @click.stop="toggleCardSettings('pinned', $event)"
+            >
+              <SlidersHorizontal class="h-3.5 w-3.5" />
+            </button>
         </div>
 
         <!-- Inline Search-to-Pin & Quick-Add Box (visible in edit mode) -->
@@ -563,7 +549,7 @@ function openUrl(url: string) {
             <button
               v-if="pinInputLooksLikeUrl"
               type="button"
-              class="btn btn-primary btn-xs h-5 min-h-0 gap-0.5 rounded-md px-1.5 text-[11px]"
+              class="btn btn-primary btn-xs h-6 min-h-0 gap-0.5 rounded-md px-2 text-xs"
               :title="settings.locale === 'zh' ? '一键添加到 Inbox 并置顶' : 'Quick add to Inbox & pin'"
               @click="quickAddPinnedFromInput"
             >
@@ -588,11 +574,11 @@ function openUrl(url: string) {
               @click="pinCandidate(cand)"
             >
               <SiteIcon :icon="cand.icon" :url="cand.url" img-class="h-3 w-3 rounded object-contain shrink-0" tone="solid" />
-              <span class="max-w-28 truncate text-[11px]">{{ cand.title }}</span>
+              <span class="max-w-28 truncate text-xs">{{ cand.title }}</span>
               <Plus class="h-3 w-3 shrink-0 text-primary" />
             </button>
           </div>
-          <div v-else class="flex items-center justify-between gap-2 px-1 py-0.5 text-[11px] opacity-65">
+          <div v-else class="flex items-center justify-between gap-2 px-1 py-0.5 text-xs opacity-65">
             <span>
               {{
                 pinInputLooksLikeUrl
@@ -680,8 +666,8 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最常/最近访问叠卡' : 'Frequent / Recent Stack Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-20"
-      :class="[surfaceClass, openCardSettings === 'historyStack' ? 'z-30' : '', getDiyHoverClassFor('quick-history-stack', 'quick-cards')]"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm"
+      :class="[surfaceClass, openCardSettings === 'historyStack' ? 'z-40' : 'hover:z-20', getDiyHoverClassFor('quick-history-stack', 'quick-cards')]"
       :style="getDiyStyleFor('quick-history-stack', 'quick-cards')"
     >
       <div class="card-body flex flex-col p-4">
@@ -799,123 +785,16 @@ function openUrl(url: string) {
             </button>
           </div>
 
-          <!-- Inline Quick Customize Popover -->
-          <div class="relative">
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-              :class="openCardSettings === 'historyStack' ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
-              :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
-              @click.stop="openCardSettings = openCardSettings === 'historyStack' ? null : 'historyStack'"
-            >
-              <SlidersHorizontal class="h-3.5 w-3.5" />
-            </button>
-            <div
-              v-if="openCardSettings === 'historyStack'"
-              class="fixed inset-0 z-20"
-              @click="openCardSettings = null"
-            />
-            <div
-              v-if="openCardSettings === 'historyStack'"
-              class="absolute right-0 top-full z-30 mt-1.5 w-56 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
-              @click.stop
-            >
-              <label class="flex cursor-pointer items-center justify-between gap-2">
-                <span class="font-medium">
-                  {{ settings.locale === 'zh' ? '合并最常/最近为单卡' : 'Merge Frequent & Recent' }}
-                </span>
-                <input
-                  v-model="settings.mergeFrequentRecentCard"
-                  type="checkbox"
-                  class="toggle toggle-primary toggle-xs"
-                />
-              </label>
-              <div class="border-t border-base-content/10 pt-2 space-y-2">
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示访问次数' : 'Show visits' }}</span>
-                  <input v-model="settings.showClickCounts" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
-                  <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show count badge' }}</span>
-                  <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示已收录标记' : 'Show saved mark' }}</span>
-                  <input v-model="settings.showCollectedBadge" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-              </div>
-              <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                <div class="flex items-center gap-1">
-                  <span class="opacity-75">{{ settings.locale === 'zh' ? '每行列数' : 'Per row' }}</span>
-                  <button
-                    v-if="manualCols > 0"
-                    type="button"
-                    class="badge badge-primary badge-soft badge-xs cursor-pointer"
-                    @click="resetAutoCols"
-                  >
-                    {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                  </button>
-                  <span v-else class="badge badge-ghost badge-xs">
-                    {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                  </span>
-                </div>
-                <div class="flex items-center gap-1 tabular-nums">
-                  <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(-1)">-</button>
-                  <span class="w-6 text-center font-semibold">{{ manualCols > 0 ? manualCols : '-' }}</span>
-                  <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(1)">+</button>
-                </div>
-              </div>
-              <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                <div class="flex items-center gap-1">
-                  <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
-                  <button
-                    v-if="isManualPageSize"
-                    type="button"
-                    class="badge badge-primary badge-soft badge-xs cursor-pointer"
-                    @click="resetAutoPageSize"
-                  >
-                    {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                  </button>
-                  <span v-else class="badge badge-ghost badge-xs">
-                    {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                  </span>
-                </div>
-                <div class="flex items-center gap-1 tabular-nums">
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-                    @click="
-                      adjustPageSize(
-                        -1,
-                        activeHistoryStackTab === 'frequent' ? frequentPageSize : recentPageSize,
-                      )
-                    "
-                  >
-                    -
-                  </button>
-                  <span class="w-6 text-center font-semibold">
-                    {{ activeHistoryStackTab === 'frequent' ? frequentPageSize : recentPageSize }}
-                  </span>
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-                    @click="
-                      adjustPageSize(
-                        1,
-                        activeHistoryStackTab === 'frequent' ? frequentPageSize : recentPageSize,
-                      )
-                    "
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <!-- Trigger for Teleported Quick Customize Popover -->
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :class="openCardSettings === 'historyStack' ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
+            :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
+            @click.stop="toggleCardSettings('historyStack', $event)"
+          >
+            <SlidersHorizontal class="h-3.5 w-3.5" />
+          </button>
         </div>
 
         <!-- Stacked Body (Flips smoothly between Frequent & Recent) -->
@@ -1146,8 +1025,8 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最常访问卡片' : 'Most Frequent Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-20"
-      :class="[surfaceClass, openCardSettings === 'frequent' ? 'z-30' : '', getDiyHoverClassFor('quick-frequent', 'quick-cards')]"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm"
+      :class="[surfaceClass, openCardSettings === 'frequent' ? 'z-40' : 'hover:z-20', getDiyHoverClassFor('quick-frequent', 'quick-cards')]"
       :style="getDiyStyleFor('quick-frequent', 'quick-cards')"
     >
       <div class="card-body p-4">
@@ -1210,97 +1089,16 @@ function openUrl(url: string) {
               </button>
             </div>
 
-            <!-- Inline Quick Customize Popover -->
-            <div class="relative">
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-                :class="openCardSettings === 'frequent' ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
-                :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
-                @click.stop="openCardSettings = openCardSettings === 'frequent' ? null : 'frequent'"
-              >
-                <SlidersHorizontal class="h-3.5 w-3.5" />
-              </button>
-              <div
-                v-if="openCardSettings === 'frequent'"
-                class="fixed inset-0 z-20"
-                @click="openCardSettings = null"
-              />
-              <div
-                v-if="openCardSettings === 'frequent'"
-                class="absolute right-0 top-full z-30 mt-1.5 w-56 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
-                @click.stop
-              >
-                <label v-if="settings.showRecent" class="flex cursor-pointer items-center justify-between gap-2 border-b border-base-content/10 pb-2">
-                  <span class="font-medium">
-                    {{ settings.locale === 'zh' ? '合并最常/最近为单卡' : 'Merge Frequent & Recent' }}
-                  </span>
-                  <input
-                    v-model="settings.mergeFrequentRecentCard"
-                    type="checkbox"
-                    class="toggle toggle-primary toggle-xs"
-                  />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示访问次数' : 'Show visits' }}</span>
-                  <input v-model="settings.showClickCounts" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
-                  <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show count badge' }}</span>
-                  <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示已收录标记' : 'Show saved mark' }}</span>
-                  <input v-model="settings.showCollectedBadge" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                  <div class="flex items-center gap-1">
-                    <span class="opacity-75">{{ settings.locale === 'zh' ? '每行列数' : 'Per row' }}</span>
-                    <button
-                      v-if="manualCols > 0"
-                      type="button"
-                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
-                      @click="resetAutoCols"
-                    >
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </button>
-                    <span v-else class="badge badge-ghost badge-xs">
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-1 tabular-nums">
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(-1)">-</button>
-                    <span class="w-6 text-center font-semibold">{{ manualCols > 0 ? manualCols : '-' }}</span>
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(1)">+</button>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                  <div class="flex items-center gap-1">
-                    <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
-                    <button
-                      v-if="isManualPageSize"
-                      type="button"
-                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
-                      @click="resetAutoPageSize"
-                    >
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </button>
-                    <span v-else class="badge badge-ghost badge-xs">
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-1 tabular-nums">
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-1, frequentPageSize)">-</button>
-                    <span class="w-6 text-center font-semibold">{{ frequentPageSize }}</span>
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(1, frequentPageSize)">+</button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <!-- Trigger for Teleported Quick Customize Popover -->
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :class="openCardSettings === 'frequent' ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
+              :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
+              @click.stop="toggleCardSettings('frequent', $event)"
+            >
+              <SlidersHorizontal class="h-3.5 w-3.5" />
+            </button>
         </div>
 
         <div ref="frequentBodyRef">
@@ -1406,8 +1204,8 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最近访问卡片' : 'Recently Visited Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-20"
-      :class="[surfaceClass, openCardSettings === 'recent' ? 'z-30' : '', getDiyHoverClassFor('quick-recent', 'quick-cards')]"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm"
+      :class="[surfaceClass, openCardSettings === 'recent' ? 'z-40' : 'hover:z-20', getDiyHoverClassFor('quick-recent', 'quick-cards')]"
       :style="getDiyStyleFor('quick-recent', 'quick-cards')"
     >
       <div class="card-body p-4">
@@ -1470,93 +1268,16 @@ function openUrl(url: string) {
               </button>
             </div>
 
-            <!-- Inline Quick Customize Popover -->
-            <div class="relative">
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-                :class="openCardSettings === 'recent' ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
-                :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
-                @click.stop="openCardSettings = openCardSettings === 'recent' ? null : 'recent'"
-              >
-                <SlidersHorizontal class="h-3.5 w-3.5" />
-              </button>
-              <div
-                v-if="openCardSettings === 'recent'"
-                class="fixed inset-0 z-20"
-                @click="openCardSettings = null"
-              />
-              <div
-                v-if="openCardSettings === 'recent'"
-                class="absolute right-0 top-full z-30 mt-1.5 w-56 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
-                @click.stop
-              >
-                <label v-if="settings.showFrequent" class="flex cursor-pointer items-center justify-between gap-2 border-b border-base-content/10 pb-2">
-                  <span class="font-medium">
-                    {{ settings.locale === 'zh' ? '合并最常/最近为单卡' : 'Merge Frequent & Recent' }}
-                  </span>
-                  <input
-                    v-model="settings.mergeFrequentRecentCard"
-                    type="checkbox"
-                    class="toggle toggle-primary toggle-xs"
-                  />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
-                  <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show count badge' }}</span>
-                  <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <label class="flex cursor-pointer items-center justify-between gap-2">
-                  <span>{{ settings.locale === 'zh' ? '显示已收录标记' : 'Show saved mark' }}</span>
-                  <input v-model="settings.showCollectedBadge" type="checkbox" class="toggle toggle-primary toggle-xs" />
-                </label>
-                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                  <div class="flex items-center gap-1">
-                    <span class="opacity-75">{{ settings.locale === 'zh' ? '每行列数' : 'Per row' }}</span>
-                    <button
-                      v-if="manualCols > 0"
-                      type="button"
-                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
-                      @click="resetAutoCols"
-                    >
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </button>
-                    <span v-else class="badge badge-ghost badge-xs">
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-1 tabular-nums">
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(-1)">-</button>
-                    <span class="w-6 text-center font-semibold">{{ manualCols > 0 ? manualCols : '-' }}</span>
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(1)">+</button>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                  <div class="flex items-center gap-1">
-                    <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
-                    <button
-                      v-if="isManualPageSize"
-                      type="button"
-                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
-                      @click="resetAutoPageSize"
-                    >
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </button>
-                    <span v-else class="badge badge-ghost badge-xs">
-                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-1 tabular-nums">
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-1, recentPageSize)">-</button>
-                    <span class="w-6 text-center font-semibold">{{ recentPageSize }}</span>
-                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(1, recentPageSize)">+</button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <!-- Trigger for Teleported Quick Customize Popover -->
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :class="openCardSettings === 'recent' ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+              :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
+              @click.stop="toggleCardSettings('recent', $event)"
+            >
+              <SlidersHorizontal class="h-3.5 w-3.5" />
+            </button>
         </div>
 
         <div ref="recentBodyRef">
@@ -1652,6 +1373,116 @@ function openUrl(url: string) {
         </div>
       </div>
     </div>
+
+    <!-- Unified Teleported Quick-Card Customize Popover (never clipped or buried behind nav bar) -->
+    <Teleport to="body">
+      <div
+        v-if="openCardSettings"
+        class="fixed inset-0 z-[65]"
+        @click="openCardSettings = null"
+      />
+      <div
+        v-if="openCardSettings"
+        class="fixed z-[70] w-64 max-w-[calc(100vw-24px)] space-y-2.5 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+        :style="cardPopoverPos"
+        @click.stop
+      >
+        <label
+          v-if="
+            openCardSettings !== 'pinned' &&
+            settings.showFrequent &&
+            settings.showRecent
+          "
+          class="flex cursor-pointer items-center justify-between gap-2 border-b border-base-content/10 pb-2"
+        >
+          <span class="font-medium">
+            {{ settings.locale === 'zh' ? '合并最常/最近为单卡' : 'Merge Frequent & Recent' }}
+          </span>
+          <input
+            v-model="settings.mergeFrequentRecentCard"
+            type="checkbox"
+            class="toggle toggle-primary toggle-xs"
+          />
+        </label>
+
+        <template v-if="openCardSettings === 'pinned'">
+          <label class="flex cursor-pointer items-center justify-between gap-2">
+            <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show Site Name' }}</span>
+            <input v-model="settings.showPinnedLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-2">
+            <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show Count Badge' }}</span>
+            <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+        </template>
+
+        <template v-else>
+          <label
+            v-if="openCardSettings === 'frequent' || openCardSettings === 'historyStack'"
+            class="flex cursor-pointer items-center justify-between gap-2"
+          >
+            <span>{{ settings.locale === 'zh' ? '显示访问次数' : 'Show visits' }}</span>
+            <input v-model="settings.showClickCounts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-2">
+            <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
+            <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-2">
+            <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show count badge' }}</span>
+            <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-2">
+            <span>{{ settings.locale === 'zh' ? '显示已收录标记' : 'Show saved mark' }}</span>
+            <input v-model="settings.showCollectedBadge" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+        </template>
+
+        <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+          <div class="flex items-center gap-1.5">
+            <span class="opacity-80">{{ settings.locale === 'zh' ? '每行列数' : 'Per row' }}</span>
+            <button
+              v-if="manualCols > 0"
+              type="button"
+              class="badge badge-primary badge-soft badge-sm cursor-pointer text-xs"
+              @click="resetAutoCols"
+            >
+              {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+            </button>
+            <span v-else class="badge badge-ghost badge-sm text-xs opacity-75">
+              {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+            </span>
+          </div>
+          <div class="flex items-center gap-1 tabular-nums">
+            <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(-1)">-</button>
+            <span class="w-6 text-center font-semibold">{{ manualCols > 0 ? manualCols : '-' }}</span>
+            <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(1)">+</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+          <div class="flex items-center gap-1.5">
+            <span class="opacity-80">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
+            <button
+              v-if="isManualPageSize"
+              type="button"
+              class="badge badge-primary badge-soft badge-sm cursor-pointer text-xs"
+              @click="resetAutoPageSize"
+            >
+              {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+            </button>
+            <span v-else class="badge badge-ghost badge-sm text-xs opacity-75">
+              {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+            </span>
+          </div>
+          <div class="flex items-center gap-1 tabular-nums">
+            <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(-1, activeSettingsPageSize)">-</button>
+            <span class="w-6 text-center font-semibold">{{ activeSettingsPageSize }}</span>
+            <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustPageSize(1, activeSettingsPageSize)">+</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 

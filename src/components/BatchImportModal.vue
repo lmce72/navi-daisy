@@ -688,7 +688,7 @@ async function handleBidirectionalSync() {
                     {{ settings.locale === 'zh' ? '还原前备份' : 'Pre-restore' }}
                   </span>
                 </div>
-                <div class="mt-0.5 truncate text-[11px] opacity-65">
+                <div class="mt-0.5 truncate text-xs opacity-65">
                   {{ snap.activeProfileName }} · {{ snap.itemCount }} {{ settings.locale === 'zh' ? '个站点' : 'sites' }} · {{ formatCacheBytes(snap.bytes) }}
                 </div>
               </div>
@@ -704,7 +704,7 @@ async function handleBidirectionalSync() {
               </button>
             </div>
           </div>
-          <div v-else class="py-2 text-center text-[11px] opacity-60">
+          <div v-else class="py-2 text-center text-xs opacity-60">
             {{
               settings.locale === 'zh'
                 ? '每次推送云端同步前会自动归档旧版本，方便随时一键回滚。'
@@ -733,7 +733,7 @@ async function handleBidirectionalSync() {
               class="toggle toggle-primary toggle-xs"
             />
           </label>
-          <p class="text-[11px] opacity-65">
+          <p class="text-xs opacity-65">
             {{
               settings.locale === 'zh'
                 ? '页面静态资源、站点配置、壁纸与云端字体均自动保存在本地，下次打开秒开且支持离线访问。'
