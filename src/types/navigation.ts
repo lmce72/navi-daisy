@@ -141,6 +141,16 @@ export type BrowserShortcutId =
   | 'passwords'
   | 'devtools'
 
+export type NavbarButtonId =
+  | 'addSite'
+  | 'addCategory'
+  | 'installExt'
+  | 'cloudSync'
+  | 'tools'
+  | 'language'
+  | 'colorMode'
+  | 'diyMode'
+
 export type BrowserScheme = 'auto' | 'chrome' | 'brave' | 'edge'
 
 export interface AppSettings {
@@ -198,6 +208,7 @@ export interface AppSettings {
   showBrowserShortcuts: boolean
   browserScheme: BrowserScheme
   browserShortcuts: Record<BrowserShortcutId, boolean>
+  navbarButtons: Record<NavbarButtonId, boolean>
   floatingIconLabels: boolean
   showClickCounts: boolean
   showSiteUrl: boolean

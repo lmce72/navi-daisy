@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {
+  ChevronLeft,
+  ChevronRight,
   Folder,
   Grid2x2,
   Image,
@@ -15,6 +17,9 @@ import {
   Plus,
   Puzzle,
   RotateCcw,
+  Search,
+  Settings2,
+  SlidersHorizontal,
   Sparkles,
   SquareMousePointer,
   Sun,
@@ -24,7 +29,7 @@ import {
   Upload,
   X,
 } from 'lucide-vue-next'
-import { reactive, ref, watch } from 'vue'
+import { type Component, computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { BORDER_ACCENT_PRESETS, CJK_FONT_PRESETS, LATIN_FONT_PRESETS } from '../data/defaults'
 import type { BgMeshPreset, BgType, CategoryViewMode, ColorMode, SurfaceStyle, ViewMode } from '../types/navigation'
@@ -69,6 +74,136 @@ const {
   removeSearchEngine,
   resetToDefaults,
 } = useNavigationStore()
+
+type SettingsSectionId =
+  | 'theme'
+  | 'background'
+  | 'layout'
+  | 'typography'
+  | 'modules'
+  | 'searchAi'
+  | 'general'
+
+interface SettingsCategoryItem {
+  id: SettingsSectionId
+  icon: Component
+  iconBgClass: string
+  titleZh: string
+  titleEn: string
+  descZh: string
+  descEn: string
+}
+
+const SETTINGS_CATEGORIES: SettingsCategoryItem[] = [
+  {
+    id: 'theme',
+    icon: Palette,
+    iconBgClass: 'bg-primary/15 text-primary',
+    titleZh: '主题与外观',
+    titleEn: 'Theme & Appearance',
+    descZh: '站点标题、氛围方案、深浅色模式、主色调与壁纸取色',
+    descEn: 'Site title, atmosphere profiles, dark/light mode & accent color',
+  },
+  {
+    id: 'background',
+    icon: Image,
+    iconBgClass: 'bg-info/15 text-info',
+    titleZh: '背景与卡片材质',
+    titleEn: 'Background & Surface',
+    descZh: '网格光晕、纯色渐变、自定义壁纸与毛玻璃透明度',
+    descEn: 'Mesh gradients, custom colors, wallpaper blur/dim & card glass',
+  },
+  {
+    id: 'layout',
+    icon: LayoutGrid,
+    iconBgClass: 'bg-secondary/15 text-secondary',
+    titleZh: '视图与排版布局',
+    titleEn: 'Views & Grid Layout',
+    descZh: '默认分类/网址视图、每行卡片数、类内图标列数与磁贴等高',
+    descEn: 'Default views, desktop/mobile cards per row & uniform tile height',
+  },
+  {
+    id: 'typography',
+    icon: Type,
+    iconBgClass: 'bg-accent/15 text-accent',
+    titleZh: '缩放、图标与字体',
+    titleEn: 'Scale, Icons & Fonts',
+    descZh: '界面缩放、基础字号、图标去框样式、中英文字体与云字体',
+    descEn: 'UI scale, base font size, favicon frame style & cloud fonts',
+  },
+  {
+    id: 'modules',
+    icon: SlidersHorizontal,
+    iconBgClass: 'bg-success/15 text-success',
+    titleZh: '首页组件与顶栏按钮',
+    titleEn: 'Widgets & Top Bar',
+    descZh: '顶栏快捷按钮显隐、时钟看板、浏览器快捷入口与置顶/历史叠卡',
+    descEn: 'Top bar buttons, clock, board, shortcuts & pinned/history cards',
+  },
+  {
+    id: 'searchAi',
+    icon: Search,
+    iconBgClass: 'bg-warning/15 text-warning',
+    titleZh: '搜索引擎与 AI 接口',
+    titleEn: 'Search & AI API',
+    descZh: '自定义搜索引擎列表与 OpenAI / DeepSeek / Gemini 接口配置',
+    descEn: 'Custom search engines & OpenAI-compatible AI endpoint settings',
+  },
+  {
+    id: 'general',
+    icon: Settings2,
+    iconBgClass: 'bg-base-content/10 text-base-content',
+    titleZh: '通用、扩展与重置',
+    titleEn: 'General, Extension & Reset',
+    descZh: '语言、手机端列表模式、安装浏览器扩展、开屏页与恢复默认',
+    descEn: 'Language, mobile mode, browser extension, startup & reset',
+  },
+]
+
+const activeSection = ref<SettingsSectionId | null>(null)
+const drawerScrollRef = ref<HTMLElement | null>(null)
+
+const activeCategoryMeta = computed(
+  () => SETTINGS_CATEGORIES.find((c) => c.id === activeSection.value) ?? null,
+)
+
+function openSection(id: SettingsSectionId) {
+  activeSection.value = id
+  nextTick(() => {
+    if (drawerScrollRef.value) drawerScrollRef.value.scrollTop = 0
+  })
+}
+
+function goBackToRoot() {
+  activeSection.value = null
+  nextTick(() => {
+    if (drawerScrollRef.value) drawerScrollRef.value.scrollTop = 0
+  })
+}
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (!isOpen) {
+      activeSection.value = null
+    }
+  },
+)
+
+function onSettingsEsc(e: KeyboardEvent) {
+  if (e.key === 'Escape' && props.open && activeSection.value !== null) {
+    e.stopImmediatePropagation()
+    goBackToRoot()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onSettingsEsc, true)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onSettingsEsc, true)
+})
 
 const uploadingFont = ref<'latin' | 'cjk' | null>(null)
 const wallpaperPalette = ref<string[]>([])
@@ -224,28 +359,83 @@ function handleWallpaperUpload(e: Event) {
     />
 
     <aside
-      class="relative z-10 h-full w-full sm:w-96 overflow-y-auto sm:border-l border-base-content/10 bg-base-100 p-5 text-base-content shadow-2xl space-y-6"
+      class="relative z-10 flex h-full w-full sm:w-[25rem] flex-col sm:border-l border-base-content/10 bg-base-100 text-base-content shadow-2xl"
     >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex min-w-0 items-center gap-2">
-            <h2 class="text-lg font-bold shrink-0">{{ t.settings }}</h2>
-            <button
-              type="button"
-              data-diy-toggle="true"
-              class="btn btn-xs h-7 gap-1 rounded-full px-2.5"
-              :class="diyMode ? 'btn-primary shadow-sm' : 'btn-ghost border border-base-content/15 bg-base-200/75 hover:border-primary/45 hover:text-primary'"
-              :title="settings.locale === 'zh' ? '进入页面 DIY 自定义模式' : 'Toggle Page DIY Customizer Mode'"
-              @click="toggleDiyMode(); emit('close')"
-            >
-              <SquareMousePointer class="h-3.5 w-3.5" />
-              <span>{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
-            </button>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm btn-circle shrink-0" @click="emit('close')">
-            <X class="h-4 w-4" />
+      <!-- Sticky Top Header -->
+      <div class="flex shrink-0 items-center justify-between gap-2 border-b border-base-content/10 px-5 py-4">
+        <div v-if="!activeCategoryMeta" class="flex min-w-0 items-center gap-2">
+          <h2 class="text-lg font-bold shrink-0">{{ t.settings }}</h2>
+          <button
+            type="button"
+            data-diy-toggle="true"
+            class="btn btn-xs h-7 gap-1 rounded-full px-2.5"
+            :class="diyMode ? 'btn-primary shadow-sm' : 'btn-ghost border border-base-content/15 bg-base-200/75 hover:border-primary/45 hover:text-primary'"
+            :title="settings.locale === 'zh' ? '进入页面 DIY 自定义模式' : 'Toggle Page DIY Customizer Mode'"
+            @click="toggleDiyMode(); emit('close')"
+          >
+            <SquareMousePointer class="h-3.5 w-3.5" />
+            <span>{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
           </button>
         </div>
 
+        <div v-else class="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-circle -ml-1.5 shrink-0"
+            :title="settings.locale === 'zh' ? '返回设置目录' : 'Back to Settings'"
+            @click="goBackToRoot"
+          >
+            <ChevronLeft class="h-5 w-5" />
+          </button>
+          <span
+            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+            :class="activeCategoryMeta.iconBgClass"
+          >
+            <component :is="activeCategoryMeta.icon" class="h-4 w-4" />
+          </span>
+          <h2 class="truncate text-base font-bold">
+            {{ settings.locale === 'zh' ? activeCategoryMeta.titleZh : activeCategoryMeta.titleEn }}
+          </h2>
+        </div>
+
+        <button type="button" class="btn btn-ghost btn-sm btn-circle shrink-0" @click="emit('close')">
+          <X class="h-4 w-4" />
+        </button>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div ref="drawerScrollRef" class="flex-1 overflow-y-auto p-5">
+        <!-- Level 1: Phone-Style Settings Category Directory -->
+        <div v-if="activeSection === null" class="space-y-3">
+          <div class="overflow-hidden rounded-2xl border border-base-content/10 bg-base-200/35 divide-y divide-base-content/8">
+            <button
+              v-for="cat in SETTINGS_CATEGORIES"
+              :key="cat.id"
+              type="button"
+              class="group flex w-full items-center gap-3.5 px-3.5 py-3.5 text-left transition-colors hover:bg-base-content/6 active:bg-base-content/10"
+              @click="openSection(cat.id)"
+            >
+              <span
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105"
+                :class="cat.iconBgClass"
+              >
+                <component :is="cat.icon" class="h-5 w-5" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-semibold leading-snug">
+                  {{ settings.locale === 'zh' ? cat.titleZh : cat.titleEn }}
+                </span>
+                <span class="mt-0.5 block line-clamp-2 text-xs leading-snug opacity-65">
+                  {{ settings.locale === 'zh' ? cat.descZh : cat.descEn }}
+                </span>
+              </span>
+              <ChevronRight class="h-4 w-4 shrink-0 opacity-45 transition-all group-hover:translate-x-0.5 group-hover:opacity-85" />
+            </button>
+          </div>
+        </div>
+
+        <!-- Level 2: Theme & Appearance -->
+        <div v-else-if="activeSection === 'theme'" class="space-y-6">
         <!-- 0. Custom Homepage Title (Header Line 1) -->
         <div class="space-y-1.5">
           <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
@@ -449,7 +639,10 @@ function handleWallpaperUpload(e: Event) {
             </div>
           </div>
         </div>
+        </div>
 
+        <!-- Level 2: Background & Surface -->
+        <div v-else-if="activeSection === 'background'" class="space-y-6">
         <!-- 3. Background Layer (None / Mesh / Color / Wallpaper) -->
         <div class="space-y-2.5">
           <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
@@ -625,7 +818,10 @@ function handleWallpaperUpload(e: Event) {
             />
           </div>
         </div>
+        </div>
 
+        <!-- Level 2: Views & Grid Layout -->
+        <div v-else-if="activeSection === 'layout'" class="space-y-6">
         <!-- 5. Default View Settings (Category View × Site View) -->
         <div class="space-y-2.5 rounded-xl bg-base-200/50 p-3 text-xs">
           <div class="flex items-center justify-between gap-2">
@@ -862,7 +1058,10 @@ function handleWallpaperUpload(e: Event) {
             </div>
           </div>
         </div>
+        </div>
 
+        <!-- Level 2: Scale, Icons & Fonts -->
+        <div v-else-if="activeSection === 'typography'" class="space-y-6">
         <!-- 6. UI Scale, Base Font Size & Site Icon Size -->
         <div class="space-y-3 rounded-xl bg-base-200/50 p-3 text-xs">
           <!-- UI Scale -->
@@ -1090,6 +1289,55 @@ function handleWallpaperUpload(e: Event) {
             </div>
           </div>
         </div>
+        </div>
+
+        <!-- Level 2: Homepage Modules & Top Navbar Buttons -->
+        <div v-else-if="activeSection === 'modules'" class="space-y-6">
+        <!-- Top Navbar Action Pill Buttons Visibility -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
+              {{ settings.locale === 'zh' ? '顶栏快捷按钮显隐' : 'Top Bar Action Buttons' }}
+            </h3>
+            <span class="text-xs opacity-55">
+              {{ settings.locale === 'zh' ? '设置按钮常驻' : 'Settings always on' }}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-base-200/50 p-3 text-xs">
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span class="truncate">{{ t.addSite }}</span>
+              <input v-model="settings.navbarButtons.addSite" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span class="truncate">{{ t.addCategory }}</span>
+              <input v-model="settings.navbarButtons.addCategory" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span class="truncate">{{ settings.locale === 'zh' ? '云同步 / 批量' : 'Cloud Sync' }}</span>
+              <input v-model="settings.navbarButtons.cloudSync" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span class="truncate">{{ t.tools.button }}</span>
+              <input v-model="settings.navbarButtons.tools" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span class="truncate">{{ settings.locale === 'zh' ? '切换语言' : 'Language' }}</span>
+              <input v-model="settings.navbarButtons.language" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span class="truncate">{{ settings.locale === 'zh' ? '深浅色切换' : 'Color Mode' }}</span>
+              <input v-model="settings.navbarButtons.colorMode" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <span class="truncate">{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
+              <input v-model="settings.navbarButtons.diyMode" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+            <label v-if="!isExtensionRuntime" class="flex cursor-pointer items-center justify-between gap-2">
+              <span class="truncate">{{ settings.locale === 'zh' ? '安装扩展' : 'Install Ext' }}</span>
+              <input v-model="settings.navbarButtons.installExt" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            </label>
+          </div>
+        </div>
 
         <!-- 6. Homepage Sections Toggles -->
         <div class="space-y-2">
@@ -1217,7 +1465,10 @@ function handleWallpaperUpload(e: Event) {
             </label>
           </div>
         </div>
+        </div>
 
+        <!-- Level 2: Search Engines & AI API -->
+        <div v-else-if="activeSection === 'searchAi'" class="space-y-6">
         <!-- 6. Search Engines Manager -->
         <div class="space-y-2">
           <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
@@ -1311,7 +1562,10 @@ function handleWallpaperUpload(e: Event) {
             </div>
           </div>
         </div>
+        </div>
 
+        <!-- Level 2: General, Extension & Reset -->
+        <div v-else-if="activeSection === 'general'" class="space-y-6">
         <!-- 8. Mobile List Mode & Language -->
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
@@ -1365,6 +1619,8 @@ function handleWallpaperUpload(e: Event) {
             {{ t.drawer.resetAll }}
           </button>
         </div>
+        </div>
+      </div>
     </aside>
   </div>
 </template>

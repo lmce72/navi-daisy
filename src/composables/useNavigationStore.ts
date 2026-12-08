@@ -163,6 +163,10 @@ const settings = ref<AppSettings>({
     ...DEFAULT_SETTINGS.browserShortcuts,
     ...(loadedSettings.browserShortcuts || {}),
   },
+  navbarButtons: {
+    ...DEFAULT_SETTINGS.navbarButtons,
+    ...(loadedSettings.navbarButtons || {}),
+  },
   fonts: {
     ...DEFAULT_SETTINGS.fonts,
     ...(loadedSettings.fonts || {}),
@@ -1125,6 +1129,11 @@ function mergeIncomingSettings(incoming: Partial<AppSettings>) {
       ...DEFAULT_SETTINGS.browserShortcuts,
       ...(settings.value.browserShortcuts || {}),
       ...(incoming.browserShortcuts || {}),
+    },
+    navbarButtons: {
+      ...DEFAULT_SETTINGS.navbarButtons,
+      ...(settings.value.navbarButtons || {}),
+      ...(incoming.navbarButtons || {}),
     },
     fonts: {
       ...DEFAULT_SETTINGS.fonts,

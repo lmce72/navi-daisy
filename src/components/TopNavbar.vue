@@ -342,6 +342,7 @@ onBeforeUnmount(() => {
         <!-- Desktop Actions (md and up) -->
         <div class="hidden md:flex items-center gap-1">
           <div
+            v-if="settings.navbarButtons?.addSite !== false"
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="t.addSite"
           >
@@ -357,6 +358,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div
+            v-if="settings.navbarButtons?.addCategory !== false"
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="t.addCategory"
           >
@@ -370,7 +372,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div
-            v-if="!isExtensionRuntime"
+            v-if="!isExtensionRuntime && settings.navbarButtons?.installExt !== false"
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="settings.locale === 'zh' ? '安装浏览器扩展（自动同步设置）' : 'Install Browser Extension'"
           >
@@ -384,6 +386,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div
+            v-if="settings.navbarButtons?.cloudSync !== false"
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="syncStatusTooltip"
           >
@@ -404,6 +407,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div
+            v-if="settings.navbarButtons?.tools !== false"
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="t.tools.button"
           >
@@ -417,6 +421,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div
+            v-if="settings.navbarButtons?.language !== false"
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="settings.locale === 'zh' ? 'Switch to English' : '切换中文'"
           >
@@ -430,6 +435,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div
+            v-if="settings.navbarButtons?.colorMode !== false"
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="
               activeProfile.colorMode === 'system'
@@ -456,7 +462,7 @@ onBeforeUnmount(() => {
           </div>
           <!-- Page DIY Mode Toggle Button (Inspect-Element style icon) -->
           <div
-            v-if="!settings.pureSearchMode"
+            v-if="!settings.pureSearchMode && settings.navbarButtons?.diyMode !== false"
             :class="{ 'tooltip tooltip-bottom tooltip-left': settings.floatingIconLabels }"
             :data-tip="t.diy.button"
           >
