@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
   Cloud,
@@ -8,11 +9,13 @@ import {
   Folder,
   FolderPlus,
   Grid2x2,
+  Image,
   LayoutGrid,
   LayoutList,
   Lock,
   Monitor,
   Moon,
+  Palette,
   Pencil,
   Pin,
   Plus,
@@ -20,15 +23,18 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Settings2,
+  SlidersHorizontal,
   SquareMousePointer,
   Sun,
   Table2,
   Trash2,
+  Type,
   Wrench,
 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
-import type { CategoryViewMode, NavCategory, NavItem, ViewMode } from '../types/navigation'
+import type { CategoryViewMode, NavCategory, NavItem, SettingsSectionId, ViewMode } from '../types/navigation'
 import { getViewComboBlockedReason, isViewComboAllowed } from '../utils/viewModes'
 
 const emit = defineEmits<{
@@ -38,7 +44,7 @@ const emit = defineEmits<{
   (e: 'open-edit-category', category: NavCategory): void
   (e: 'open-batch-import'): void
   (e: 'open-tools'): void
-  (e: 'open-settings'): void
+  (e: 'open-settings', section?: SettingsSectionId): void
   (e: 'open-install-ext'): void
 }>()
 
@@ -104,8 +110,39 @@ const modeLabel = computed(() => {
   return activeProfile.value.colorMode === 'dark' ? t.value.drawer.modeDark : t.value.drawer.modeLight
 })
 
+const settingsSubmenuOpen = ref(false)
+const submenuOpenLeft = ref(false)
+
+const settingsQuickLinks: Array<{
+  id: SettingsSectionId
+  icon: typeof Palette
+  zh: string
+  en: string
+}> = [
+  { id: 'theme', icon: Palette, zh: '主题与外观', en: 'Theme & Appearance' },
+  { id: 'background', icon: Image, zh: '背景与卡片材质', en: 'Background & Surface' },
+  { id: 'layout', icon: LayoutGrid, zh: '视图与排版布局', en: 'Views & Grid Layout' },
+  { id: 'typography', icon: Type, zh: '缩放、图标与字体', en: 'Scale, Icons & Fonts' },
+  { id: 'modules', icon: SlidersHorizontal, zh: '首页组件与顶栏按钮', en: 'Widgets & Top Bar' },
+  { id: 'searchAi', icon: Search, zh: '搜索引擎与 AI 接口', en: 'Search & AI API' },
+  { id: 'general', icon: Settings2, zh: '通用、扩展与重置', en: 'General & Reset' },
+]
+
+function openSettingsSubmenu() {
+  const menuRect = menuRef.value?.getBoundingClientRect()
+  const vw = document.documentElement.clientWidth || window.innerWidth
+  submenuOpenLeft.value = menuRect ? menuRect.right + 230 > vw : false
+  settingsSubmenuOpen.value = true
+}
+
+function jumpToSettings(section?: SettingsSectionId) {
+  emit('open-settings', section)
+  closeMenu()
+}
+
 function closeMenu() {
   visible.value = false
+  settingsSubmenuOpen.value = false
 }
 
 function isEditableTarget(el: HTMLElement | null): boolean {
@@ -216,7 +253,7 @@ onBeforeUnmount(() => {
         v-if="visible"
         ref="menuRef"
         role="menu"
-        class="fixed z-[1000] w-56 origin-top-left rounded-2xl border border-base-content/15 bg-base-100/95 p-1.5 text-base-content shadow-2xl backdrop-blur-xl"
+        class="fixed z-[1000] w-64 max-w-[calc(100vw-24px)] origin-top-left rounded-2xl border border-base-content/15 bg-base-100/95 p-1.5 text-base-content shadow-2xl backdrop-blur-xl"
         :style="{ left: `${posX}px`, top: `${posY}px` }"
         @contextmenu.prevent
       >
@@ -441,11 +478,37 @@ onBeforeUnmount(() => {
               </button>
             </li>
             <li role="separator" class="my-1 mx-1 h-px bg-base-content/12 pointer-events-none" />
-            <li>
-              <button type="button" @click="emit('open-settings'); closeMenu()">
-                <Settings class="h-3.5 w-3.5" />
-                <span>{{ t.settings }}</span>
+            <li
+              class="relative"
+              @mouseenter="openSettingsSubmenu"
+              @mouseleave="settingsSubmenuOpen = false"
+            >
+              <button
+                type="button"
+                class="flex items-center justify-between"
+                @click="jumpToSettings()"
+              >
+                <span class="flex items-center gap-2">
+                  <Settings class="h-3.5 w-3.5" />
+                  <span>{{ t.settings }}</span>
+                </span>
+                <ChevronRight class="h-3.5 w-3.5 opacity-55" />
               </button>
+
+              <!-- Smart Auto-Flipping Settings Category Submenu -->
+              <ul
+                v-if="settingsSubmenuOpen"
+                class="menu menu-sm absolute bottom-0 z-20 w-56 rounded-2xl border border-base-content/15 bg-base-100/98 p-1.5 text-base-content shadow-2xl backdrop-blur-2xl"
+                :class="submenuOpenLeft ? 'right-full mr-1.5' : 'left-full ml-1.5'"
+                @click.stop
+              >
+                <li v-for="sec in settingsQuickLinks" :key="sec.id">
+                  <button type="button" @click="jumpToSettings(sec.id)">
+                    <component :is="sec.icon" class="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span class="truncate">{{ isZh ? sec.zh : sec.en }}</span>
+                  </button>
+                </li>
+              </ul>
             </li>
           </ul>
           <div class="mt-1 px-2 pt-1 text-xs opacity-45 border-t border-base-content/10 text-center">

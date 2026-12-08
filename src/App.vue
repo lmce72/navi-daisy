@@ -19,7 +19,7 @@ import TopNavbar from './components/TopNavbar.vue'
 import TopWidgetsLayoutButton from './components/TopWidgetsLayoutButton.vue'
 import UndoToast from './components/UndoToast.vue'
 import { useNavigationStore } from './composables/useNavigationStore'
-import type { NavCategory, NavItem } from './types/navigation'
+import type { NavCategory, NavItem, SettingsSectionId } from './types/navigation'
 
 const { settings, surfaceClass, showStartupModal, searchOpen, searchQuery, diyMode, toggleDiyMode } = useNavigationStore()
 
@@ -72,7 +72,13 @@ const editingCategory = ref<NavCategory | null>(null)
 const batchModalOpen = ref(false)
 const toolsOpen = ref(false)
 const settingsOpen = ref(false)
+const settingsInitialSection = ref<SettingsSectionId | null>(null)
 const installExtModalOpen = ref(false)
+
+function openSettings(section?: SettingsSectionId | null) {
+  settingsInitialSection.value = section ?? null
+  settingsOpen.value = true
+}
 
 function openAddSite(categoryId?: string) {
   editingItem.value = null
@@ -117,7 +123,7 @@ function openEditCategory(cat: NavCategory) {
       @open-add-category="openAddCategory"
       @open-batch-import="batchModalOpen = true"
       @open-tools="toolsOpen = true"
-      @open-settings="settingsOpen = true"
+      @open-settings="openSettings()"
       @open-startup="showStartupModal = true"
       @open-install-ext="installExtModalOpen = true"
     />
@@ -195,7 +201,8 @@ function openEditCategory(cat: NavCategory) {
     <SettingsDrawer
       v-if="settingsOpen"
       :open="settingsOpen"
-      @close="settingsOpen = false"
+      :initial-section="settingsInitialSection"
+      @close="settingsOpen = false; settingsInitialSection = null"
       @open-startup="showStartupModal = true"
       @open-install-ext="installExtModalOpen = true"
     />
@@ -246,12 +253,12 @@ function openEditCategory(cat: NavCategory) {
       @open-edit-category="openEditCategory"
       @open-batch-import="batchModalOpen = true"
       @open-tools="toolsOpen = true"
-      @open-settings="settingsOpen = true"
+      @open-settings="openSettings"
       @open-install-ext="installExtModalOpen = true"
     />
 
     <!-- Page-Wide DIY Mode Inspector -->
-    <DiyInspector />
+    <DiyInspector @open-settings="toggleDiyMode(false); openSettings($event)" />
 
     <!-- Theme-adaptive Undo Toast -->
     <UndoToast />

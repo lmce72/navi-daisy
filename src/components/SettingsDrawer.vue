@@ -32,7 +32,15 @@ import {
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { BORDER_ACCENT_PRESETS, CJK_FONT_PRESETS, LATIN_FONT_PRESETS } from '../data/defaults'
-import type { BgMeshPreset, BgType, CategoryViewMode, ColorMode, SurfaceStyle, ViewMode } from '../types/navigation'
+import type {
+  BgMeshPreset,
+  BgType,
+  CategoryViewMode,
+  ColorMode,
+  SettingsSectionId,
+  SurfaceStyle,
+  ViewMode,
+} from '../types/navigation'
 import { buildStyledIcon } from '../utils/iconStyle'
 import { getViewComboBlockedReason, isViewComboAllowed } from '../utils/viewModes'
 import { extractWallpaperPalette } from '../utils/wallpaperColor'
@@ -41,6 +49,7 @@ import IconPicker from './IconPicker.vue'
 
 const props = defineProps<{
   open: boolean
+  initialSection?: SettingsSectionId | null
 }>()
 
 const emit = defineEmits<{
@@ -74,15 +83,6 @@ const {
   removeSearchEngine,
   resetToDefaults,
 } = useNavigationStore()
-
-type SettingsSectionId =
-  | 'theme'
-  | 'background'
-  | 'layout'
-  | 'typography'
-  | 'modules'
-  | 'searchAi'
-  | 'general'
 
 interface SettingsCategoryItem {
   id: SettingsSectionId
@@ -160,7 +160,7 @@ const SETTINGS_CATEGORIES: SettingsCategoryItem[] = [
   },
 ]
 
-const activeSection = ref<SettingsSectionId | null>(null)
+const activeSection = ref<SettingsSectionId | null>(props.initialSection ?? null)
 const drawerScrollRef = ref<HTMLElement | null>(null)
 
 const activeCategoryMeta = computed(
@@ -182,12 +182,18 @@ function goBackToRoot() {
 }
 
 watch(
-  () => props.open,
-  (isOpen) => {
-    if (!isOpen) {
+  () => [props.open, props.initialSection] as const,
+  ([isOpen, initSec]) => {
+    if (isOpen) {
+      activeSection.value = initSec ?? null
+      nextTick(() => {
+        if (drawerScrollRef.value) drawerScrollRef.value.scrollTop = 0
+      })
+    } else {
       activeSection.value = null
     }
   },
+  { immediate: true },
 )
 
 function onSettingsEsc(e: KeyboardEvent) {
@@ -362,23 +368,23 @@ function handleWallpaperUpload(e: Event) {
       class="relative z-10 flex h-full w-full sm:w-[25rem] flex-col sm:border-l border-base-content/10 bg-base-100 text-base-content shadow-2xl"
     >
       <!-- Sticky Top Header -->
-      <div class="flex shrink-0 items-center justify-between gap-2 border-b border-base-content/10 px-5 py-4">
-        <div v-if="!activeCategoryMeta" class="flex min-w-0 items-center gap-2">
-          <h2 class="text-lg font-bold shrink-0">{{ t.settings }}</h2>
+      <div class="flex shrink-0 items-center justify-between gap-2 border-b border-base-content/10 px-5 py-3.5">
+        <div v-if="!activeCategoryMeta" class="flex min-w-0 items-center gap-2.5">
+          <h2 class="shrink-0 text-lg font-bold leading-none">{{ t.settings }}</h2>
           <button
             type="button"
             data-diy-toggle="true"
-            class="btn btn-xs h-7 gap-1 rounded-full px-2.5"
+            class="btn btn-xs h-7 gap-1.5 rounded-full px-2.5"
             :class="diyMode ? 'btn-primary shadow-sm' : 'btn-ghost border border-base-content/15 bg-base-200/75 hover:border-primary/45 hover:text-primary'"
             :title="settings.locale === 'zh' ? '进入页面 DIY 自定义模式' : 'Toggle Page DIY Customizer Mode'"
             @click="toggleDiyMode(); emit('close')"
           >
-            <SquareMousePointer class="h-3.5 w-3.5" />
-            <span>{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
+            <SquareMousePointer class="h-3.5 w-3.5 shrink-0" />
+            <span class="leading-none">{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
           </button>
         </div>
 
-        <div v-else class="flex min-w-0 items-center gap-1.5">
+        <div v-else class="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             class="btn btn-ghost btn-sm btn-circle -ml-1.5 shrink-0"
@@ -388,12 +394,12 @@ function handleWallpaperUpload(e: Event) {
             <ChevronLeft class="h-5 w-5" />
           </button>
           <span
-            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
             :class="activeCategoryMeta.iconBgClass"
           >
             <component :is="activeCategoryMeta.icon" class="h-4 w-4" />
           </span>
-          <h2 class="truncate text-base font-bold">
+          <h2 class="truncate text-base font-bold leading-none">
             {{ settings.locale === 'zh' ? activeCategoryMeta.titleZh : activeCategoryMeta.titleEn }}
           </h2>
         </div>

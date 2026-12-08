@@ -3,24 +3,30 @@ import {
   ArrowLeftRight,
   ArrowUpLeft,
   ClipboardPaste,
+  CloudSun,
   Copy,
+  ExternalLink,
+  Hourglass,
   Layers,
   Paintbrush,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
   SquareMousePointer,
+  Timer,
   Trash2,
   X,
 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { type DiyTargetInfo, useNavigationStore } from '../composables/useNavigationStore'
 import type {
+  ClockStackModule,
   DiyBgMode,
   DiyBorderStyle,
   DiyHoverEffect,
   DiyShadowPreset,
   DiyStyleConfig,
+  SettingsSectionId,
 } from '../types/navigation'
 import {
   DIY_GRADIENT_SWATCHES,
@@ -28,14 +34,21 @@ import {
   hasActiveDiyStyle,
 } from '../utils/diyStyle'
 
+const emit = defineEmits<{
+  (e: 'open-settings', section?: SettingsSectionId): void
+}>()
+
 const {
   settings,
+  activeProfile,
+  isExtensionRuntime,
   diyMode,
   selectedDiyTarget,
   diyScope,
   diyClipboard,
   t,
   toggleDiyMode,
+  updateActiveProfile,
   diyKeyFor,
   getDiyConfig,
   updateDiyStyle,
@@ -47,13 +60,68 @@ const {
 } = useNavigationStore()
 
 const isZh = computed(() => settings.value.locale === 'zh')
-const activeTab = ref<'bg' | 'glass' | 'shape'>('bg')
+const activeTab = ref<'widget' | 'bg' | 'glass' | 'shape'>('widget')
+
+const selectedWidgetKind = computed<
+  | 'navbar-brand'
+  | 'navbar-actions'
+  | 'navbar-search'
+  | 'widget-clock'
+  | 'widget-board'
+  | 'widget-shortcuts'
+  | 'quick-pinned'
+  | 'quick-history'
+  | 'nav-layout'
+  | 'generic'
+>(() => {
+  const target = selectedDiyTarget.value
+  if (!target) return 'generic'
+  const { id, group } = target
+  if (id === 'navbar-brand') return 'navbar-brand'
+  if (id === 'navbar-actions') return 'navbar-actions'
+  if (id === 'navbar-search') return 'navbar-search'
+  if (id === 'widget-clock') return 'widget-clock'
+  if (id === 'widget-board') return 'widget-board'
+  if (id === 'widget-shortcuts') return 'widget-shortcuts'
+  if (id === 'quick-pinned') return 'quick-pinned'
+  if (id === 'quick-history-stack' || id === 'quick-frequent' || id === 'quick-recent') {
+    return 'quick-history'
+  }
+  if (id === 'nav-toolbar' || id.startsWith('cat:') || group === 'category-cards') {
+    return 'nav-layout'
+  }
+  return 'generic'
+})
+
+const matchingSettingsSection = computed<SettingsSectionId>(() => {
+  switch (selectedWidgetKind.value) {
+    case 'navbar-brand':
+      return 'theme'
+    case 'navbar-search':
+      return 'searchAi'
+    case 'nav-layout':
+      return 'layout'
+    default:
+      return 'modules'
+  }
+})
+
+function toggleClockStackMod(mod: ClockStackModule) {
+  const cur = Array.isArray(settings.value.clockStackModules)
+    ? [...settings.value.clockStackModules]
+    : []
+  const idx = cur.indexOf(mod)
+  if (idx >= 0) cur.splice(idx, 1)
+  else cur.push(mod)
+  settings.value.clockStackModules = cur
+}
 
 interface BoxRect {
   top: number
   left: number
   width: number
   height: number
+  borderRadius: string
   label: string
   customized: boolean
 }
@@ -94,6 +162,19 @@ function extractTargetInfo(el: HTMLElement): DiyTargetInfo | null {
   }
 }
 
+function computeConcentricRadius(el: HTMLElement, width: number, height: number): string {
+  const raw = getComputedStyle(el).borderRadius
+  if (!raw || raw === '0px') return '4px'
+  const halfMin = Math.min(width, height) / 2
+  const parts = raw.split(/\s+/).map((tok) => {
+    const px = Number.parseFloat(tok)
+    if (!Number.isFinite(px)) return tok
+    if (px >= halfMin - 0.5) return '9999px'
+    return `${Math.round(px + 2)}px`
+  })
+  return parts.join(' ')
+}
+
 function measureRect(el: HTMLElement | null): BoxRect | null {
   if (!el || !document.contains(el)) return null
   const r = el.getBoundingClientRect()
@@ -103,10 +184,19 @@ function measureRect(el: HTMLElement | null): BoxRect | null {
     left: r.left,
     width: r.width,
     height: r.height,
+    borderRadius: computeConcentricRadius(el, r.width, r.height),
     label: el.dataset.diyLabel || el.dataset.diyId || '',
     customized: hasDiyStyleFor(el.dataset.diyId || '', el.dataset.diyGroup),
   }
 }
+
+watch(
+  currentCfg,
+  () => {
+    nextTick(syncOverlays)
+  },
+  { deep: true },
+)
 
 function syncOverlays() {
   if (!diyMode.value) {
@@ -293,12 +383,13 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
       <!-- 1. Hover Element Inspector Outline -->
       <div
         v-if="hoverBox"
-        class="pointer-events-none fixed z-[70] rounded-2xl border-2 border-dashed border-primary/85 bg-primary/8 transition-all duration-75"
+        class="pointer-events-none fixed z-[70] border-2 border-dashed border-primary/85 bg-primary/8 transition-all duration-75"
         :style="{
           top: `${hoverBox.top - 2}px`,
           left: `${hoverBox.left - 2}px`,
           width: `${hoverBox.width + 4}px`,
           height: `${hoverBox.height + 4}px`,
+          borderRadius: hoverBox.borderRadius,
         }"
       >
         <div
@@ -312,12 +403,13 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
       <!-- 2. Selected Element Solid Ring -->
       <div
         v-if="selectedBox"
-        class="pointer-events-none fixed z-[71] rounded-2xl border-2 border-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_28%,transparent)] transition-all duration-100"
+        class="pointer-events-none fixed z-[71] border-2 border-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_28%,transparent)] transition-all duration-100"
         :style="{
           top: `${selectedBox.top - 2}px`,
           left: `${selectedBox.left - 2}px`,
           width: `${selectedBox.width + 4}px`,
           height: `${selectedBox.height + 4}px`,
+          borderRadius: selectedBox.borderRadius,
         }"
       >
         <div
@@ -366,7 +458,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
       <aside
         v-if="selectedDiyTarget"
         data-diy-ui="true"
-        class="fixed right-3 top-16 z-[78] flex max-h-[calc(100vh-8.5rem)] w-[372px] max-w-[94vw] flex-col overflow-hidden rounded-3xl border border-base-content/15 bg-base-100/96 shadow-2xl backdrop-blur-2xl"
+        class="fixed right-3 top-16 z-[78] flex max-h-[calc(100vh-8.5rem)] w-[26.5rem] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl border border-base-content/15 bg-base-100/96 shadow-2xl backdrop-blur-2xl"
       >
         <!-- Header -->
         <div class="border-b border-base-content/10 px-4 py-3 space-y-2">
@@ -449,43 +541,393 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
           </div>
 
           <!-- Category Tabs -->
-          <div class="grid grid-cols-3 gap-1 rounded-xl bg-base-200/80 p-1">
+          <div class="grid grid-cols-4 gap-1 rounded-xl bg-base-200/80 p-1">
             <button
               type="button"
-              class="btn btn-xs border-0 rounded-lg whitespace-nowrap"
+              class="btn btn-xs border-0 rounded-lg whitespace-nowrap px-1"
+              :class="activeTab === 'widget' ? 'btn-primary shadow-xs' : 'btn-ghost opacity-80'"
+              @click="activeTab = 'widget'"
+            >
+              {{ isZh ? '组件设置' : 'Widget' }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-xs border-0 rounded-lg whitespace-nowrap px-1"
               :class="activeTab === 'bg' ? 'btn-neutral shadow-xs' : 'btn-ghost opacity-75'"
               @click="activeTab = 'bg'"
             >
-              {{ isZh ? '背景渐变' : 'Background' }}
+              {{ isZh ? '背景渐变' : 'Fill' }}
             </button>
             <button
               type="button"
-              class="btn btn-xs border-0 rounded-lg whitespace-nowrap"
+              class="btn btn-xs border-0 rounded-lg whitespace-nowrap px-1"
               :class="activeTab === 'glass' ? 'btn-neutral shadow-xs' : 'btn-ghost opacity-75'"
               @click="activeTab = 'glass'"
             >
-              {{ isZh ? '毛玻璃边框' : 'Glass/Border' }}
+              {{ isZh ? '毛玻璃' : 'Glass' }}
             </button>
             <button
               type="button"
-              class="btn btn-xs border-0 rounded-lg whitespace-nowrap"
+              class="btn btn-xs border-0 rounded-lg whitespace-nowrap px-1"
               :class="activeTab === 'shape' ? 'btn-neutral shadow-xs' : 'btn-ghost opacity-75'"
               @click="activeTab = 'shape'"
             >
-              {{ isZh ? '形态高级' : 'Shape/Pro' }}
+              {{ isZh ? '形态高级' : 'Shape' }}
             </button>
           </div>
 
+          <!-- TAB 0: Contextual Component Functional Settings -->
+          <div v-if="activeTab === 'widget'" class="space-y-3 rounded-2xl border border-base-content/10 bg-base-200/45 p-3">
+            <!-- 1. Navbar Brand -->
+            <template v-if="selectedWidgetKind === 'navbar-brand'">
+              <div class="space-y-1.5">
+                <label class="block font-medium opacity-80">{{ t.drawer.siteTitle }}</label>
+                <input
+                  v-model="settings.siteTitle"
+                  type="text"
+                  class="input input-bordered input-xs w-full"
+                  placeholder="AstroScope Navi"
+                />
+              </div>
+              <div class="space-y-1.5">
+                <label class="block font-medium opacity-80">{{ t.drawer.profileName }}</label>
+                <input
+                  :value="activeProfile.name"
+                  type="text"
+                  class="input input-bordered input-xs w-full"
+                  @input="updateActiveProfile({ name: ($event.target as HTMLInputElement).value })"
+                />
+              </div>
+              <div class="space-y-1.5">
+                <span class="block font-medium opacity-80">{{ t.drawer.colorMode }}</span>
+                <div class="grid grid-cols-3 gap-1">
+                  <button
+                    v-for="m in (['system', 'light', 'dark'] as const)"
+                    :key="m"
+                    type="button"
+                    class="btn btn-xs"
+                    :class="activeProfile.colorMode === m ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+                    @click="updateActiveProfile({ colorMode: m })"
+                  >
+                    {{ m === 'system' ? t.drawer.modeSystem : m === 'light' ? t.drawer.modeLight : t.drawer.modeDark }}
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <!-- 2. Navbar Actions Pill -->
+            <template v-else-if="selectedWidgetKind === 'navbar-actions'">
+              <div class="font-semibold opacity-80">
+                {{ isZh ? '顶栏快捷按钮显隐' : 'Top Bar Buttons' }}
+              </div>
+              <div class="grid grid-cols-2 gap-x-3 gap-y-2">
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span class="truncate">{{ t.addSite }}</span>
+                  <input v-model="settings.navbarButtons.addSite" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span class="truncate">{{ t.addCategory }}</span>
+                  <input v-model="settings.navbarButtons.addCategory" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span class="truncate">{{ isZh ? '云同步 / 批量' : 'Cloud Sync' }}</span>
+                  <input v-model="settings.navbarButtons.cloudSync" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span class="truncate">{{ t.tools.button }}</span>
+                  <input v-model="settings.navbarButtons.tools" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span class="truncate">{{ isZh ? '切换语言' : 'Language' }}</span>
+                  <input v-model="settings.navbarButtons.language" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span class="truncate">{{ isZh ? '深浅色切换' : 'Color Mode' }}</span>
+                  <input v-model="settings.navbarButtons.colorMode" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span class="truncate">{{ isZh ? '自定义模式' : 'DIY Mode' }}</span>
+                  <input v-model="settings.navbarButtons.diyMode" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label v-if="!isExtensionRuntime" class="flex cursor-pointer items-center justify-between gap-2">
+                  <span class="truncate">{{ isZh ? '安装扩展' : 'Install Ext' }}</span>
+                  <input v-model="settings.navbarButtons.installExt" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+              </div>
+              <label class="flex cursor-pointer items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                <span>{{ t.sections.floatingIconLabels }}</span>
+                <input v-model="settings.floatingIconLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+            </template>
+
+            <!-- 3. Navbar Search -->
+            <template v-else-if="selectedWidgetKind === 'navbar-search'">
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ t.directAI }}</span>
+                <input v-model="settings.showAIBar" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ t.pureSearch }}</span>
+                <input v-model="settings.pureSearchMode" type="checkbox" class="toggle toggle-secondary toggle-xs" />
+              </label>
+            </template>
+
+            <!-- 4. Clock & Calendar Card -->
+            <template v-else-if="selectedWidgetKind === 'widget-clock'">
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '显示秒数' : 'Show seconds' }}</span>
+                <input v-model="settings.clockShowSeconds" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '24 小时制（关为 12 小时）' : '24-Hour Format' }}</span>
+                <input v-model="settings.clockUse24Hour" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '时钟内显示天气' : 'Show Weather' }}</span>
+                <input v-model="settings.clockShowWeather" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '日历显示农历与宜忌' : 'Lunar & Almanac' }}</span>
+                <input v-model="settings.clockShowLunarAlmanac" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '日历显示今日特点与年进度' : 'Day Highlights' }}</span>
+                <input v-model="settings.clockShowDayHighlights" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <div class="space-y-1.5 border-t border-base-content/10 pt-2">
+                <div class="font-medium opacity-80">{{ isZh ? '叠加子卡片（翻页切换）' : 'Stack Modules' }}</div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    class="btn btn-xs gap-1"
+                    :class="(settings.clockStackModules || []).includes('stopwatch') ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+                    @click="toggleClockStackMod('stopwatch')"
+                  >
+                    <Timer class="h-3.5 w-3.5" />
+                    <span>{{ isZh ? '秒表' : 'Watch' }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs gap-1"
+                    :class="(settings.clockStackModules || []).includes('countdown') ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+                    @click="toggleClockStackMod('countdown')"
+                  >
+                    <Hourglass class="h-3.5 w-3.5" />
+                    <span>{{ isZh ? '倒计时' : 'Timer' }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs gap-1"
+                    :class="(settings.clockStackModules || []).includes('weather') ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+                    @click="toggleClockStackMod('weather')"
+                  >
+                    <CloudSun class="h-3.5 w-3.5" />
+                    <span>{{ isZh ? '天气卡' : 'Weather' }}</span>
+                  </button>
+                </div>
+              </div>
+              <label class="flex cursor-pointer items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                <span>{{ isZh ? '显示此组件卡片' : 'Show Clock Card' }}</span>
+                <input v-model="settings.showClockCalendar" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+            </template>
+
+            <!-- 5. Personal Board Card -->
+            <template v-else-if="selectedWidgetKind === 'widget-board'">
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '多文档自动轮播' : 'Auto-Rotate Docs' }}</span>
+                <input v-model="settings.boardAutoRotate" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <div v-if="settings.boardAutoRotate" class="space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="opacity-75">{{ isZh ? '轮播间隔' : 'Interval' }}</span>
+                  <span class="font-mono text-primary">{{ settings.boardRotateInterval }}s</span>
+                </div>
+                <input
+                  v-model.number="settings.boardRotateInterval"
+                  type="range"
+                  min="3"
+                  max="30"
+                  step="1"
+                  class="range range-primary range-xs w-full"
+                />
+              </div>
+              <label class="flex cursor-pointer items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                <span>{{ isZh ? '显示个人看板卡片' : 'Show Board Card' }}</span>
+                <input v-model="settings.showBoardCard" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+            </template>
+
+            <!-- 6. Browser Shortcuts Card -->
+            <template v-else-if="selectedWidgetKind === 'widget-shortcuts'">
+              <div class="flex items-center justify-between gap-2">
+                <span class="opacity-80">{{ t.sections.browserScheme }}</span>
+                <select v-model="settings.browserScheme" class="select select-bordered select-xs w-28">
+                  <option value="auto">Auto</option>
+                  <option value="chrome">chrome://</option>
+                  <option value="brave">brave://</option>
+                  <option value="edge">edge://</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <label
+                  v-for="key in (['bookmarks', 'history', 'downloads', 'extensions', 'settings', 'passwords', 'devtools'] as const)"
+                  :key="key"
+                  class="flex cursor-pointer items-center gap-1.5"
+                >
+                  <input
+                    v-model="settings.browserShortcuts[key]"
+                    type="checkbox"
+                    class="checkbox checkbox-primary checkbox-xs"
+                  />
+                  <span class="truncate">{{ t.sections.browserItems[key] }}</span>
+                </label>
+              </div>
+              <label class="flex cursor-pointer items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                <span>{{ isZh ? '显示浏览器快捷卡片' : 'Show Shortcuts Card' }}</span>
+                <input v-model="settings.showBrowserShortcuts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+            </template>
+
+            <!-- 7. Pinned Quick Card -->
+            <template v-else-if="selectedWidgetKind === 'quick-pinned'">
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '显示网站名称' : 'Show Site Name' }}</span>
+                <input v-model="settings.showPinnedLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '显示数量徽章' : 'Show Count Badge' }}</span>
+                <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                <span>{{ isZh ? '显示固定置顶卡片' : 'Show Pinned Card' }}</span>
+                <input v-model="settings.showPinned" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+            </template>
+
+            <!-- 8. Frequent / Recent History Card -->
+            <template v-else-if="selectedWidgetKind === 'quick-history'">
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span class="font-medium">{{ isZh ? '合并最常/最近为单卡' : 'Merge Frequent & Recent' }}</span>
+                <input v-model="settings.mergeFrequentRecentCard" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '显示访问次数' : 'Show Visits' }}</span>
+                <input v-model="settings.showClickCounts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '显示网站名称' : 'Show Site Name' }}</span>
+                <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '显示数量徽章' : 'Show Count Badge' }}</span>
+                <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '显示已收录标记' : 'Show Saved Mark' }}</span>
+                <input v-model="settings.showCollectedBadge" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+            </template>
+
+            <!-- 9. Navigation Toolbar & Category Cards -->
+            <template v-else-if="selectedWidgetKind === 'nav-layout'">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="opacity-80">{{ isZh ? '每行分类卡片（桌面 2–5）' : 'Cards / Row (PC)' }}</span>
+                  <span class="font-mono font-semibold text-primary">{{ settings.navGridColsDesktop }}</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1">
+                  <button
+                    v-for="n in [2, 3, 4, 5]"
+                    :key="`diy-nav-${n}`"
+                    type="button"
+                    class="btn btn-xs"
+                    :class="settings.navGridColsDesktop === n ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+                    @click="settings.navGridColsDesktop = n"
+                  >
+                    {{ n }}
+                  </button>
+                </div>
+              </div>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '显示分类右侧数量' : 'Show Category Counts' }}</span>
+                <input v-model="settings.showCategoryCounts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span>{{ isZh ? '多行磁贴每行等高' : 'Uniform Tile Height' }}</span>
+                <input v-model="settings.categoryTileUniformHeight" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              </label>
+              <div class="space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="opacity-80">{{ t.drawer.iconSize }}</span>
+                  <span class="font-mono text-primary">{{ settings.iconSize }}px</span>
+                </div>
+                <input
+                  v-model.number="settings.iconSize"
+                  type="range"
+                  min="16"
+                  max="56"
+                  step="2"
+                  class="range range-primary range-xs w-full"
+                />
+              </div>
+              <div class="grid grid-cols-3 gap-1">
+                <button
+                  type="button"
+                  class="btn btn-xs"
+                  :class="settings.iconBoxStyle === 'frameless' ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+                  @click="settings.iconBoxStyle = 'frameless'"
+                >
+                  {{ isZh ? '透明去框' : 'Frameless' }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-xs"
+                  :class="settings.iconBoxStyle === 'card' ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+                  @click="settings.iconBoxStyle = 'card'"
+                >
+                  {{ isZh ? '默认底框' : 'Card' }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-xs"
+                  :class="settings.iconBoxStyle === 'light-pad' ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+                  @click="settings.iconBoxStyle = 'light-pad'"
+                >
+                  {{ isZh ? '浅色柔底' : 'Light' }}
+                </button>
+              </div>
+            </template>
+
+            <!-- Fallback -->
+            <template v-else>
+              <div class="text-xs opacity-70">
+                {{ isZh ? '请切换到「背景渐变 / 毛玻璃 / 形态高级」自定义该组件外观，或直达完整设置。' : 'Switch to Fill / Glass / Shape tabs to style this element, or open full settings.' }}
+              </div>
+            </template>
+
+            <div class="border-t border-base-content/10 pt-2">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs w-full justify-between rounded-xl bg-base-100/75 hover:bg-primary/15 hover:text-primary"
+                @click="emit('open-settings', matchingSettingsSection)"
+              >
+                <span>{{ isZh ? '打开完整设置项' : 'Open Full Settings' }}</span>
+                <ExternalLink class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
           <!-- TAB 1: Background & Gradients -->
-          <div v-if="activeTab === 'bg'" class="space-y-3">
+          <div v-else-if="activeTab === 'bg'" class="space-y-3">
             <div class="space-y-1.5">
               <div class="font-semibold opacity-75">{{ isZh ? '填充模式' : 'Fill Mode' }}</div>
-              <div class="grid grid-cols-5 gap-1">
+              <div class="flex flex-wrap gap-1.5">
                 <button
                   v-for="bm in bgModes"
                   :key="bm.id"
                   type="button"
-                  class="btn btn-xs px-1 border"
+                  class="btn btn-xs flex-1 min-w-[4.25rem] whitespace-nowrap px-2 border"
                   :class="
                     (currentCfg.bgMode || 'default') === bm.id
                       ? 'btn-primary border-primary'

@@ -395,13 +395,13 @@ onBeforeUnmount(() => {
           <div class="space-y-2">
             <div class="flex flex-col gap-2 sm:flex-row">
               <div class="join flex-1">
-                <div class="relative flex-1 join-item">
-                  <Search class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 opacity-55" />
+                <label class="input input-bordered input-sm join-item flex flex-1 items-center gap-2 rounded-r-none px-2.5">
+                  <Search class="h-3.5 w-3.5 shrink-0 opacity-60" />
                   <input
                     ref="inputRef"
                     v-model="query"
                     type="text"
-                    class="input input-bordered input-sm w-full rounded-r-none pl-8 pr-7"
+                    class="min-w-0 grow bg-transparent outline-none"
                     :placeholder="
                       isZh
                         ? '搜英文图标，或输中文点 AI 推荐…'
@@ -412,12 +412,12 @@ onBeforeUnmount(() => {
                   <button
                     v-if="query"
                     type="button"
-                    class="btn btn-ghost btn-xs btn-circle absolute top-1/2 right-1 h-5 w-5 min-h-0 -translate-y-1/2 opacity-60 hover:opacity-100"
+                    class="btn btn-ghost btn-xs btn-circle h-5 w-5 min-h-0 shrink-0 opacity-60 hover:opacity-100"
                     @click="query = ''; results = []; aiKeywords = []"
                   >
                     <X class="h-3 w-3" />
                   </button>
-                </div>
+                </label>
                 <button
                   type="button"
                   class="btn btn-primary btn-sm join-item gap-1.5 shrink-0"

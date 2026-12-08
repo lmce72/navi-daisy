@@ -1079,7 +1079,7 @@ function onBoardCardClick(e: MouseEvent) {
         <div
           v-if="calendarOpen"
           ref="calendarPanelRef"
-          class="fixed z-[60] w-[23rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-base-content shadow-2xl backdrop-blur-2xl"
+          class="fixed z-[60] w-[23.5rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-base-content shadow-2xl backdrop-blur-2xl"
           :style="clockPopoverPos"
           @click.stop
         >
@@ -1214,7 +1214,7 @@ function onBoardCardClick(e: MouseEvent) {
         <div
           v-if="clockSettingsOpen"
           ref="clockSettingsPanelRef"
-          class="fixed z-[60] w-[21.5rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+          class="fixed z-[60] w-[23.5rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
           :style="clockPopoverPos"
           @click.stop
         >
@@ -1382,7 +1382,7 @@ function onBoardCardClick(e: MouseEvent) {
     >
       <div class="card-body p-4">
         <div class="mb-2 flex min-w-0 items-center">
-          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-none">
             <AppIcon
               :name="activeBoardDoc?.icon || 'lucide:layout-dashboard'"
               size-class="h-3.5 w-3.5 text-primary shrink-0"

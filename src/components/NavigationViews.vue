@@ -610,7 +610,7 @@ function hostOf(url: string): string {
               </span>
               <span
                 v-if="!activeTagFilter"
-                class="badge badge-ghost badge-xs h-4 min-h-0 px-1 text-xs"
+                class="badge badge-ghost badge-xs"
               >
                 {{ allTags.length }}
               </span>
@@ -636,19 +636,30 @@ function hostOf(url: string): string {
               <div
                 v-if="tagMenuOpen"
                 ref="tagPanelRef"
-                class="fixed z-[60] w-64 max-w-[calc(100vw-24px)] overflow-y-auto space-y-2 rounded-2xl border border-base-content/15 bg-base-100/98 p-2.5 text-base-content shadow-2xl backdrop-blur-2xl"
+                class="fixed z-[60] w-72 max-w-[calc(100vw-24px)] overflow-y-auto space-y-2 rounded-2xl border border-base-content/15 bg-base-100/98 p-2.5 text-base-content shadow-2xl backdrop-blur-2xl"
                 :style="toolbarMenuPos"
                 @click.stop
               >
-                <div v-if="allTags.length > 6" class="relative">
-                  <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 opacity-55" />
+                <label
+                  v-if="allTags.length > 6"
+                  class="input input-bordered input-xs flex w-full items-center gap-1.5 px-2.5"
+                >
+                  <Search class="h-3.5 w-3.5 shrink-0 opacity-60" />
                   <input
                     v-model="tagSearchQuery"
                     type="text"
-                    class="input input-bordered input-xs w-full pl-7"
+                    class="min-w-0 grow bg-transparent text-xs outline-none"
                     :placeholder="isZh ? '筛选标签…' : 'Filter tags…'"
                   />
-                </div>
+                  <button
+                    v-if="tagSearchQuery"
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle h-4 w-4 min-h-0 opacity-60 hover:opacity-100"
+                    @click="tagSearchQuery = ''"
+                  >
+                    <X class="h-3 w-3" />
+                  </button>
+                </label>
 
                 <div class="max-h-60 overflow-y-auto flex flex-wrap gap-1.5 pr-0.5">
                   <button
@@ -712,7 +723,7 @@ function hostOf(url: string): string {
               <div
                 v-if="layoutMenuOpen"
                 ref="layoutPanelRef"
-                class="fixed z-[60] w-72 max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+                class="fixed z-[60] w-80 max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
                 :style="toolbarMenuPos"
                 @click.stop
               >

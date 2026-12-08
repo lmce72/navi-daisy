@@ -151,6 +151,15 @@ export type NavbarButtonId =
   | 'colorMode'
   | 'diyMode'
 
+export type SettingsSectionId =
+  | 'theme'
+  | 'background'
+  | 'layout'
+  | 'typography'
+  | 'modules'
+  | 'searchAi'
+  | 'general'
+
 export type BrowserScheme = 'auto' | 'chrome' | 'brave' | 'edge'
 
 export interface AppSettings {
