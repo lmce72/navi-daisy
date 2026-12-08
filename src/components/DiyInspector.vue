@@ -293,7 +293,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
       <!-- 1. Hover Element Inspector Outline -->
       <div
         v-if="hoverBox"
-        class="pointer-events-none fixed z-[60] rounded-2xl border-2 border-dashed border-primary/85 bg-primary/8 transition-all duration-75"
+        class="pointer-events-none fixed z-[70] rounded-2xl border-2 border-dashed border-primary/85 bg-primary/8 transition-all duration-75"
         :style="{
           top: `${hoverBox.top - 2}px`,
           left: `${hoverBox.left - 2}px`,
@@ -312,7 +312,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
       <!-- 2. Selected Element Solid Ring -->
       <div
         v-if="selectedBox"
-        class="pointer-events-none fixed z-[61] rounded-2xl border-2 border-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_28%,transparent)] transition-all duration-100"
+        class="pointer-events-none fixed z-[71] rounded-2xl border-2 border-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_28%,transparent)] transition-all duration-100"
         :style="{
           top: `${selectedBox.top - 2}px`,
           left: `${selectedBox.left - 2}px`,
@@ -331,7 +331,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
       <!-- 3. Bottom-Center Floating DIY Mode HUD -->
       <div
         data-diy-ui="true"
-        class="fixed bottom-4 left-1/2 z-[70] flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full border border-primary/40 bg-base-100/95 px-3.5 py-2 shadow-2xl backdrop-blur-xl"
+        class="fixed bottom-4 left-1/2 z-[75] flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full border border-primary/40 bg-base-100/95 px-3.5 py-2 shadow-2xl backdrop-blur-xl"
       >
         <span class="flex items-center gap-1.5 text-xs font-semibold text-primary">
           <SquareMousePointer class="h-4 w-4 shrink-0" />
@@ -366,7 +366,7 @@ const hoverEffects: Array<{ id: DiyHoverEffect; zh: string; en: string }> = [
       <aside
         v-if="selectedDiyTarget"
         data-diy-ui="true"
-        class="fixed right-3 top-16 z-[72] flex max-h-[calc(100vh-8.5rem)] w-[372px] max-w-[94vw] flex-col overflow-hidden rounded-3xl border border-base-content/15 bg-base-100/96 shadow-2xl backdrop-blur-2xl"
+        class="fixed right-3 top-16 z-[78] flex max-h-[calc(100vh-8.5rem)] w-[372px] max-w-[94vw] flex-col overflow-hidden rounded-3xl border border-base-content/15 bg-base-100/96 shadow-2xl backdrop-blur-2xl"
       >
         <!-- Header -->
         <div class="border-b border-base-content/10 px-4 py-3 space-y-2">

@@ -19,7 +19,7 @@ function alertClass(type: 'info' | 'success' | 'warning' | 'error') {
 </script>
 
 <template>
-  <div class="toast toast-end toast-bottom z-50">
+  <div class="toast toast-end toast-bottom z-[1050]">
     <div
       v-for="notice in toasts"
       :key="notice.id"

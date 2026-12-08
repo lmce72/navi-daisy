@@ -139,7 +139,7 @@ function openEditCategory(cat: NavCategory) {
             settings.showFrequent ||
             settings.showRecent
           "
-          class="top-widgets-grid relative z-30"
+          class="top-widgets-grid"
           :class="{ 'top-widgets-uniform': settings.topRowUniformHeight }"
         >
           <ClockCalendarBar
@@ -223,7 +223,7 @@ function openEditCategory(cat: NavCategory) {
     >
       <div
         v-if="showBackToTop"
-        class="fixed right-5 bottom-5 z-30"
+        class="fixed right-5 bottom-5 z-20"
         :class="{ 'tooltip tooltip-left': settings.floatingIconLabels }"
         :data-tip="settings.locale === 'zh' ? '返回顶部' : 'Back to Top'"
       >

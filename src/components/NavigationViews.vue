@@ -463,8 +463,11 @@ function hostOf(url: string): string {
       data-diy-group="toolbar"
       :data-diy-label="isZh ? '浮动排序与标签栏' : 'Floating Sort & Tag Bar'"
       :data-diy-group-label="isZh ? '工具栏' : 'Toolbar'"
-      class="sticky top-15 z-20 rounded-2xl border border-base-content/12 bg-base-100/72 px-2.5 py-1.5 shadow-sm backdrop-blur-xl transition-all"
-      :class="getDiyHoverClassFor('nav-toolbar', 'toolbar')"
+      class="sticky top-15 rounded-2xl border border-base-content/12 bg-base-100/72 px-2.5 py-1.5 shadow-sm backdrop-blur-xl transition-all"
+      :class="[
+        sortMenuOpen || tagMenuOpen || layoutMenuOpen ? 'z-30' : 'z-20',
+        getDiyHoverClassFor('nav-toolbar', 'toolbar'),
+      ]"
       :style="getDiyStyleFor('nav-toolbar', 'toolbar')"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1066,7 +1069,7 @@ function hostOf(url: string): string {
             :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
             :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
             :draggable="settings.sortMode === 'manual' && !selectionMode"
-            class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-20 hover:border-primary/30 hover:bg-base-content/10"
+            class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-10 hover:border-primary/30 hover:bg-base-content/10"
             :class="[
               {
                 'ring-2 ring-primary/60': dragOverItemId === item.id,
@@ -1251,7 +1254,7 @@ function hostOf(url: string): string {
         >
         <div
           class="card-body p-4"
-          :class="{ 'h-full flex flex-col overflow-hidden': settings.categoryTileUniformHeight && !cat.collapsed }"
+          :class="{ 'h-full flex flex-col': settings.categoryTileUniformHeight && !cat.collapsed }"
         >
           <div class="flex min-w-0 items-center" :class="{ 'mb-1.5': !cat.collapsed }">
             <button
@@ -1355,7 +1358,10 @@ function hostOf(url: string): string {
           <div v-if="!cat.collapsed" class="flex min-h-0 flex-1 flex-col">
             <div class="divider my-0.5" />
 
-            <div class="min-h-0 flex-1 overflow-hidden">
+            <div
+              class="min-h-0 flex-1"
+              :class="{ 'overflow-hidden': settings.categoryTileUniformHeight }"
+            >
               <div
                 v-if="itemsForCategory(cat.id).length === 0"
                 class="py-4 text-center text-xs opacity-55"
@@ -1378,7 +1384,7 @@ function hostOf(url: string): string {
                   :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
                   :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
                   :draggable="settings.sortMode === 'manual' && !selectionMode"
-                  class="group relative flex flex-col items-center justify-center rounded-xl border border-transparent p-1.5 text-center transition-all hover:z-20 hover:border-primary/35 hover:bg-base-content/10"
+                  class="group relative flex flex-col items-center justify-center rounded-xl border border-transparent p-1.5 text-center transition-all hover:z-10 hover:border-primary/35 hover:bg-base-content/10"
                   :class="[
                     {
                       'ring-2 ring-primary/60': dragOverItemId === item.id,
@@ -1790,7 +1796,7 @@ function hostOf(url: string): string {
                   :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
                   :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
                   :draggable="settings.sortMode === 'manual' && !selectionMode"
-                  class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-20 hover:border-primary/30 hover:bg-base-content/10"
+                  class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-10 hover:border-primary/30 hover:bg-base-content/10"
                   :class="[
                     {
                       'ring-2 ring-primary/60': dragOverItemId === item.id,

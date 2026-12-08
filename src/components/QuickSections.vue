@@ -299,19 +299,29 @@ const cardPopoverPos = ref<{ top: string; left: string }>({ top: '80px', left: '
 
 function updateCardPopoverPos() {
   if (typeof window === 'undefined' || !openCardSettings.value) return
+  if (!settingsTriggerEl.value || !settingsTriggerEl.value.isConnected) return
   const vw = window.innerWidth
   const vh = window.innerHeight
   const panelW = Math.min(256, vw - 24)
-  const rect = settingsTriggerEl.value?.getBoundingClientRect()
-  let left = rect ? rect.right - panelW : 16
+  const rect = settingsTriggerEl.value.getBoundingClientRect()
+  let left = rect.right - panelW
   left = Math.max(12, Math.min(left, vw - panelW - 12))
-  let top = rect ? rect.bottom + 8 : 80
-  top = Math.max(64, Math.min(top, vh - 260))
+  const maxTop = Math.max(64, vh - 300)
+  const top = Math.max(64, Math.min(rect.bottom + 8, maxTop))
   cardPopoverPos.value = {
     top: `${Math.round(top)}px`,
     left: `${Math.round(left)}px`,
   }
 }
+
+watch(showMergedHistoryCard, (merged) => {
+  if (!openCardSettings.value || openCardSettings.value === 'pinned') return
+  openCardSettings.value = merged
+    ? 'historyStack'
+    : activeHistoryStackTab.value === 'recent'
+      ? 'recent'
+      : 'frequent'
+})
 
 function toggleCardSettings(
   target: 'pinned' | 'frequent' | 'recent' | 'historyStack',
@@ -442,8 +452,8 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '固定置顶卡片' : 'Pinned Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="[surfaceClass, openCardSettings === 'pinned' ? 'z-40' : 'hover:z-20', getDiyHoverClassFor('quick-pinned', 'quick-cards')]"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-10"
+      :class="[surfaceClass, getDiyHoverClassFor('quick-pinned', 'quick-cards')]"
       :style="getDiyStyleFor('quick-pinned', 'quick-cards')"
     >
       <div class="card-body p-4">
@@ -666,8 +676,8 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最常/最近访问叠卡' : 'Frequent / Recent Stack Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="[surfaceClass, openCardSettings === 'historyStack' ? 'z-40' : 'hover:z-20', getDiyHoverClassFor('quick-history-stack', 'quick-cards')]"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-10"
+      :class="[surfaceClass, getDiyHoverClassFor('quick-history-stack', 'quick-cards')]"
       :style="getDiyStyleFor('quick-history-stack', 'quick-cards')"
     >
       <div class="card-body flex flex-col p-4">
@@ -1025,8 +1035,8 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最常访问卡片' : 'Most Frequent Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="[surfaceClass, openCardSettings === 'frequent' ? 'z-40' : 'hover:z-20', getDiyHoverClassFor('quick-frequent', 'quick-cards')]"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-10"
+      :class="[surfaceClass, getDiyHoverClassFor('quick-frequent', 'quick-cards')]"
       :style="getDiyStyleFor('quick-frequent', 'quick-cards')"
     >
       <div class="card-body p-4">
@@ -1204,8 +1214,8 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最近访问卡片' : 'Recently Visited Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm"
-      :class="[surfaceClass, openCardSettings === 'recent' ? 'z-40' : 'hover:z-20', getDiyHoverClassFor('quick-recent', 'quick-cards')]"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-10"
+      :class="[surfaceClass, getDiyHoverClassFor('quick-recent', 'quick-cards')]"
       :style="getDiyStyleFor('quick-recent', 'quick-cards')"
     >
       <div class="card-body p-4">
@@ -1378,12 +1388,12 @@ function openUrl(url: string) {
     <Teleport to="body">
       <div
         v-if="openCardSettings"
-        class="fixed inset-0 z-[65]"
+        class="fixed inset-0 z-[58]"
         @click="openCardSettings = null"
       />
       <div
         v-if="openCardSettings"
-        class="fixed z-[70] w-64 max-w-[calc(100vw-24px)] space-y-2.5 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+        class="fixed z-[60] max-h-[82vh] w-64 max-w-[calc(100vw-24px)] overflow-y-auto space-y-2.5 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
         :style="cardPopoverPos"
         @click.stop
       >

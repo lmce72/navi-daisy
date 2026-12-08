@@ -610,6 +610,24 @@ kbd,
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
 }
 
+/* ============================================================================
+   Unified Z-Index Layer Scale
+   -10 : AmbientBackground
+     0 : Isolated cards (.card) & page flow (hovered cards: z-10)
+    20 : Sticky NavigationViews toolbar (z-30 when menu open) & BackToTop
+    40 : Sticky TopNavbar (dropdowns/search: z-50 within header)
+  58/60: Teleported floating popovers (Clock, QuickSections, TopWidgetsLayout)
+  70-78: DiyInspector overlay & inspector panel
+    85 : SettingsDrawer
+   999 : daisyUI <dialog class="modal">
+  1000 : ContextMenu
+  1050 : UndoToast
+  1100 : IconPicker modal
+   ============================================================================ */
+main .card {
+  isolation: isolate;
+}
+
 /* Comfortable rem-based minimum legibility for compact buttons & badges (scales cleanly with root font-size) */
 .btn-xs {
   --fontsize: 0.75rem;

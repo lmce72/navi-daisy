@@ -430,7 +430,7 @@ let timer: number | null = null
 const clockCardRef = ref<HTMLElement | null>(null)
 const clockPopoverPos = ref<{ top: string; left: string }>({ top: '80px', left: '16px' })
 
-function updateClockPopoverPos(panelWidthPx: number) {
+function updateClockPopoverPos(panelWidthPx: number, estimatedHeightPx = 420) {
   if (typeof window === 'undefined') return
   const vw = window.innerWidth
   const vh = window.innerHeight
@@ -439,8 +439,9 @@ function updateClockPopoverPos(panelWidthPx: number) {
   const actualW = Math.min(panelWidthPx, vw - margin * 2)
   let left = rect ? rect.right - actualW : margin
   left = Math.max(margin, Math.min(left, vw - actualW - margin))
-  let top = rect ? rect.top + 48 : 80
-  top = Math.max(64, Math.min(top, vh - 220))
+  const desiredTop = rect ? rect.top + 48 : 80
+  const maxTop = Math.max(64, vh - Math.min(estimatedHeightPx, vh - 80) - margin)
+  const top = Math.max(64, Math.min(desiredTop, maxTop))
   clockPopoverPos.value = {
     top: `${Math.round(top)}px`,
     left: `${Math.round(left)}px`,
@@ -451,7 +452,7 @@ function toggleCalendarPopover() {
   clockSettingsOpen.value = false
   calendarOpen.value = !calendarOpen.value
   if (calendarOpen.value) {
-    updateClockPopoverPos(368)
+    updateClockPopoverPos(368, 480)
   }
 }
 
@@ -460,13 +461,13 @@ function toggleClockSettingsPopover() {
   clockSettingsOpen.value = !clockSettingsOpen.value
   if (clockSettingsOpen.value) {
     weatherCityDraft.value = settings.value.clockWeatherCity || ''
-    updateClockPopoverPos(340)
+    updateClockPopoverPos(344, 460)
   }
 }
 
 function syncOpenPopoverPos() {
-  if (calendarOpen.value) updateClockPopoverPos(368)
-  else if (clockSettingsOpen.value) updateClockPopoverPos(340)
+  if (calendarOpen.value) updateClockPopoverPos(368, 480)
+  else if (clockSettingsOpen.value) updateClockPopoverPos(344, 460)
 }
 
 function onClockEscape(e: KeyboardEvent) {
@@ -736,10 +737,9 @@ function onBoardCardClick(e: MouseEvent) {
       data-diy-group="widgets"
       :data-diy-label="isZh ? '时钟与日历卡片' : 'Clock & Calendar Card'"
       :data-diy-group-label="isZh ? '顶部小组件卡片' : 'Top Widget Cards'"
-      class="card relative overflow-visible border border-base-content/10 shadow-sm"
+      class="card relative overflow-visible border border-base-content/10 shadow-sm hover:z-10"
       :class="[
         surfaceClass,
-        calendarOpen || clockSettingsOpen ? 'z-40' : 'hover:z-20',
         getDiyHoverClassFor('widget-clock', 'widgets'),
       ]"
       :style="getDiyStyleFor('widget-clock', 'widgets')"
@@ -1049,12 +1049,12 @@ function onBoardCardClick(e: MouseEvent) {
       <Teleport to="body">
         <div
           v-if="calendarOpen"
-          class="fixed inset-0 z-[65]"
+          class="fixed inset-0 z-[58]"
           @click="calendarOpen = false"
         />
         <div
           v-if="calendarOpen"
-          class="fixed z-[70] max-h-[82vh] w-[23rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-base-content shadow-2xl backdrop-blur-2xl"
+          class="fixed z-[60] max-h-[82vh] w-[23rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-base-content shadow-2xl backdrop-blur-2xl"
           :style="clockPopoverPos"
           @click.stop
         >
@@ -1183,12 +1183,12 @@ function onBoardCardClick(e: MouseEvent) {
       <Teleport to="body">
         <div
           v-if="clockSettingsOpen"
-          class="fixed inset-0 z-[65]"
+          class="fixed inset-0 z-[58]"
           @click="clockSettingsOpen = false"
         />
         <div
           v-if="clockSettingsOpen"
-          class="fixed z-[70] max-h-[82vh] w-[21.5rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+          class="fixed z-[60] max-h-[82vh] w-[21.5rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
           :style="clockPopoverPos"
           @click.stop
         >

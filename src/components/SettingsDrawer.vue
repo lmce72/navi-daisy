@@ -214,7 +214,7 @@ function handleWallpaperUpload(e: Event) {
 </script>
 
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex justify-end">
+  <div v-if="open" class="fixed inset-0 z-[85] flex justify-end">
     <div
       class="fixed inset-0 bg-black/45 backdrop-blur-xs"
       @click="emit('close')"

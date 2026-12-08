@@ -216,7 +216,7 @@ onBeforeUnmount(() => {
         v-if="visible"
         ref="menuRef"
         role="menu"
-        class="fixed z-50 w-56 origin-top-left rounded-2xl border border-base-content/15 bg-base-100/95 p-1.5 text-base-content shadow-2xl backdrop-blur-xl"
+        class="fixed z-[1000] w-56 origin-top-left rounded-2xl border border-base-content/15 bg-base-100/95 p-1.5 text-base-content shadow-2xl backdrop-blur-xl"
         :style="{ left: `${posX}px`, top: `${posY}px` }"
         @contextmenu.prevent
       >

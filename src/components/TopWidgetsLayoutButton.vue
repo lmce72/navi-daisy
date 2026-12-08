@@ -7,15 +7,31 @@ const { settings, t } = useNavigationStore()
 const isZh = computed(() => settings.value.locale === 'zh')
 const open = ref(false)
 const anchorRef = ref<HTMLElement | null>(null)
+const panelPos = ref<{ top: string; left: string }>({ top: '80px', left: '16px' })
 
 const topFixedHeightPx = computed(() =>
   Math.min(480, Math.max(130, Math.round(Number(settings.value.topRowFixedHeight) || 220))),
 )
 
-function onDocClick(e: MouseEvent) {
-  if (!open.value) return
-  if (anchorRef.value && anchorRef.value.contains(e.target as Node)) return
-  open.value = false
+function updatePanelPos() {
+  if (typeof window === 'undefined' || !open.value) return
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const panelW = Math.min(288, vw - 24)
+  const rect = anchorRef.value?.getBoundingClientRect()
+  let left = rect ? rect.right - panelW : vw - panelW - 12
+  left = Math.max(12, Math.min(left, vw - panelW - 12))
+  let top = rect ? rect.bottom + 8 : 80
+  top = Math.max(64, Math.min(top, vh - 320))
+  panelPos.value = {
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+  }
+}
+
+function toggleOpen() {
+  open.value = !open.value
+  if (open.value) updatePanelPos()
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -23,28 +39,27 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => {
-  window.addEventListener('mousedown', onDocClick)
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('resize', updatePanelPos, { passive: true })
+  window.addEventListener('scroll', updatePanelPos, { passive: true })
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('mousedown', onDocClick)
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('resize', updatePanelPos)
+  window.removeEventListener('scroll', updatePanelPos)
 })
 </script>
 
 <template>
-  <div
-    ref="anchorRef"
-    class="relative flex items-center justify-end -mb-3"
-    :class="open ? 'z-45' : 'z-35'"
-  >
+  <div class="relative flex items-center justify-end -mb-3">
     <button
+      ref="anchorRef"
       type="button"
-      class="btn btn-xs relative z-30 h-7 gap-1.5 rounded-full border border-base-content/12 bg-base-100/72 px-2.5 shadow-sm backdrop-blur-xl transition-all hover:border-primary/45 hover:bg-base-100/90"
+      class="btn btn-xs h-7 gap-1.5 rounded-full border border-base-content/12 bg-base-100/72 px-2.5 shadow-sm backdrop-blur-xl transition-all hover:border-primary/45 hover:bg-base-100/90"
       :class="open ? 'border-primary/60 text-primary' : 'opacity-80 hover:opacity-100'"
       :title="isZh ? '上方组件排版与显隐设置' : 'Top widgets layout & visibility'"
-      @click="open = !open"
+      @click="toggleOpen"
     >
       <SlidersHorizontal class="h-3.5 w-3.5" />
       <span>{{ isZh ? '组件排版' : 'Widgets Layout' }}</span>
@@ -54,12 +69,15 @@ onBeforeUnmount(() => {
       />
     </button>
 
-    <div v-if="open" class="fixed inset-0 z-20" @click="open = false" />
+    <Teleport to="body">
+      <div v-if="open" class="fixed inset-0 z-[58]" @click="open = false" />
 
-    <div
-      v-if="open"
-      class="absolute right-0 top-full z-30 mt-1.5 w-72 space-y-3 rounded-2xl border border-base-content/15 bg-base-100 p-3 text-xs shadow-2xl"
-    >
+      <div
+        v-if="open"
+        class="fixed z-[60] max-h-[82vh] w-72 max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+        :style="panelPos"
+        @click.stop
+      >
       <!-- Desktop Columns 2-5 -->
       <div class="space-y-1">
         <div class="flex items-center justify-between">
@@ -203,6 +221,7 @@ onBeforeUnmount(() => {
           />
         </label>
       </div>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>

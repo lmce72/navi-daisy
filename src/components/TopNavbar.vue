@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
 <template>
   <header
     ref="headerRef"
-    class="sticky top-0 z-30 border-b border-transparent bg-transparent transition-all duration-300"
+    class="sticky top-0 z-40 border-b border-transparent bg-transparent transition-all duration-300"
   >
     <div class="navbar min-h-14 px-2.5 sm:px-6 gap-1.5 sm:gap-2">
       <!-- Left: Brand Pill + Standalone Circular Radar Search Button -->
