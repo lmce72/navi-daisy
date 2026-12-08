@@ -1,10 +1,20 @@
 <script setup lang="ts">
-import { ChevronDown, SlidersHorizontal } from 'lucide-vue-next'
+import {
+  ChevronDown,
+  Clock,
+  Compass,
+  Flame,
+  History,
+  LayoutDashboard,
+  Layers,
+  Pin,
+  SlidersHorizontal,
+} from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { computeFloatingStyle, type FloatingStyle } from '../utils/floatingPosition'
 
-const { settings, t } = useNavigationStore()
+const { settings, surfaceClass, t, getDiyStyleFor, getDiyHoverClassFor } = useNavigationStore()
 const isZh = computed(() => settings.value.locale === 'zh')
 const open = ref(false)
 const anchorRef = ref<HTMLElement | null>(null)
@@ -74,22 +84,41 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative flex items-center justify-end -mb-3">
-    <button
-      ref="anchorRef"
-      type="button"
-      class="btn btn-xs h-7 gap-1.5 rounded-full border border-base-content/12 bg-base-100/72 px-2.5 shadow-sm backdrop-blur-xl transition-all hover:border-primary/45 hover:bg-base-100/90"
-      :class="open ? 'border-primary/60 text-primary' : 'opacity-80 hover:opacity-100'"
-      :title="isZh ? '上方组件排版与显隐设置' : 'Top widgets layout & visibility'"
-      @click="toggleOpen"
-    >
-      <SlidersHorizontal class="h-3.5 w-3.5" />
-      <span>{{ isZh ? '组件排版' : 'Widgets Layout' }}</span>
-      <ChevronDown
-        class="h-3 w-3 opacity-65 transition-transform"
-        :class="{ 'rotate-180': open }"
-      />
-    </button>
+  <div
+    data-diy-id="quick-toolbar"
+    data-diy-group="toolbar"
+    :data-diy-label="isZh ? '快速访问顶栏' : 'Quick Access Bar'"
+    :data-diy-group-label="isZh ? '工具栏' : 'Toolbar'"
+    class="rounded-2xl border border-base-content/10 px-3 py-1.5 shadow-sm transition-all"
+    :class="[surfaceClass, getDiyHoverClassFor('quick-toolbar', 'toolbar')]"
+    :style="getDiyStyleFor('quick-toolbar', 'toolbar')"
+  >
+    <div class="flex items-center justify-between gap-2">
+      <!-- Left: Compass Icon + Quick Access Title -->
+      <div class="flex min-w-0 items-center gap-2">
+        <Compass class="h-4 w-4 shrink-0 text-primary" />
+        <span class="truncate text-sm font-semibold tracking-tight leading-normal">
+          {{ isZh ? '快速访问' : 'Quick Access' }}
+        </span>
+      </div>
+
+      <!-- Right: Widgets Layout Trigger -->
+      <button
+        ref="anchorRef"
+        type="button"
+        class="btn btn-xs h-7 gap-1.5 rounded-xl"
+        :class="open ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
+        :title="isZh ? '上方组件排版与显隐设置' : 'Top widgets layout & visibility'"
+        @click="toggleOpen"
+      >
+        <SlidersHorizontal class="h-3.5 w-3.5" />
+        <span>{{ isZh ? '组件排版' : 'Widgets Layout' }}</span>
+        <ChevronDown
+          class="h-3 w-3 opacity-65 transition-transform"
+          :class="{ 'rotate-180': open }"
+        />
+      </button>
+    </div>
 
     <Teleport to="body">
       <div v-if="open" class="fixed inset-0 z-[58]" @click="open = false" />
@@ -193,30 +222,48 @@ onBeforeUnmount(() => {
         <div class="text-xs font-semibold opacity-70">
           {{ isZh ? '显示上方组件' : 'Visible Widgets' }}
         </div>
-        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5">
-          <label class="flex cursor-pointer items-center justify-between gap-1">
-            <span class="truncate">{{ t.sections.clockCalendar }}</span>
-            <input v-model="settings.showClockCalendar" type="checkbox" class="toggle toggle-primary toggle-xs" />
+        <div class="grid grid-cols-2 gap-x-3 gap-y-2">
+          <label class="flex cursor-pointer items-center justify-between gap-1.5">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <Clock class="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span class="truncate">{{ t.sections.clockCalendar }}</span>
+            </span>
+            <input v-model="settings.showClockCalendar" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
           </label>
-          <label class="flex cursor-pointer items-center justify-between gap-1">
-            <span class="truncate">{{ t.sections.boardCard }}</span>
-            <input v-model="settings.showBoardCard" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          <label class="flex cursor-pointer items-center justify-between gap-1.5">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <LayoutDashboard class="h-3.5 w-3.5 shrink-0 text-secondary" />
+              <span class="truncate">{{ t.sections.boardCard }}</span>
+            </span>
+            <input v-model="settings.showBoardCard" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
           </label>
-          <label class="flex cursor-pointer items-center justify-between gap-1">
-            <span class="truncate">{{ t.sections.browserShortcuts }}</span>
-            <input v-model="settings.showBrowserShortcuts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          <label class="flex cursor-pointer items-center justify-between gap-1.5">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <Compass class="h-3.5 w-3.5 shrink-0 text-info" />
+              <span class="truncate">{{ t.sections.browserShortcuts }}</span>
+            </span>
+            <input v-model="settings.showBrowserShortcuts" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
           </label>
-          <label class="flex cursor-pointer items-center justify-between gap-1">
-            <span class="truncate">{{ t.sections.pinned }}</span>
-            <input v-model="settings.showPinned" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          <label class="flex cursor-pointer items-center justify-between gap-1.5">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <Pin class="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span class="truncate">{{ t.sections.pinned }}</span>
+            </span>
+            <input v-model="settings.showPinned" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
           </label>
-          <label class="flex cursor-pointer items-center justify-between gap-1">
-            <span class="truncate">{{ t.sections.frequent }}</span>
-            <input v-model="settings.showFrequent" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          <label class="flex cursor-pointer items-center justify-between gap-1.5">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <Flame class="h-3.5 w-3.5 shrink-0 text-accent" />
+              <span class="truncate">{{ t.sections.frequent }}</span>
+            </span>
+            <input v-model="settings.showFrequent" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
           </label>
-          <label class="flex cursor-pointer items-center justify-between gap-1">
-            <span class="truncate">{{ t.sections.recent }}</span>
-            <input v-model="settings.showRecent" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          <label class="flex cursor-pointer items-center justify-between gap-1.5">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <History class="h-3.5 w-3.5 shrink-0 text-secondary" />
+              <span class="truncate">{{ t.sections.recent }}</span>
+            </span>
+            <input v-model="settings.showRecent" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
           </label>
         </div>
 
@@ -225,22 +272,25 @@ onBeforeUnmount(() => {
           v-if="settings.showFrequent && settings.showRecent"
           class="flex cursor-pointer items-center justify-between gap-2 border-t border-base-content/10 pt-2"
         >
-          <div>
-            <div class="font-medium">
-              {{ isZh ? '合并最常/最近访问为单卡' : 'Stack Frequent & Recent Card' }}
-            </div>
-            <div class="text-xs opacity-65">
-              {{
-                settings.mergeFrequentRecentCard !== false
-                  ? isZh ? '合并为单张叠卡，卡片内翻页切换' : 'Combined in 1 card with in-card flip'
-                  : isZh ? '拆分为两张独立卡片显示' : 'Shown as two separate cards'
-              }}
+          <div class="flex min-w-0 items-start gap-1.5">
+            <Layers class="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+            <div class="min-w-0">
+              <div class="font-medium">
+                {{ isZh ? '合并最常/最近访问为单卡' : 'Stack Frequent & Recent Card' }}
+              </div>
+              <div class="text-xs opacity-65">
+                {{
+                  settings.mergeFrequentRecentCard !== false
+                    ? isZh ? '合并为单张叠卡，卡片内翻页切换' : 'Combined in 1 card with in-card flip'
+                    : isZh ? '拆分为两张独立卡片显示' : 'Shown as two separate cards'
+                }}
+              </div>
             </div>
           </div>
           <input
             v-model="settings.mergeFrequentRecentCard"
             type="checkbox"
-            class="toggle toggle-primary toggle-xs"
+            class="toggle toggle-primary toggle-xs shrink-0"
           />
         </label>
       </div>

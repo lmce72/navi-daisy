@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, Contrast, Globe, Loader2, Pin, Plus, RotateCcw, Sparkles, Tag, Wand2, X } from 'lucide-vue-next'
+import { ChevronDown, Contrast, FolderTree, Globe, Loader2, Pin, Plus, RotateCcw, Sparkles, Tag, Wand2, X } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import { faviconForUrl } from '../data/defaults'
@@ -19,6 +19,7 @@ export interface SiteDraftPreset {
   url?: string
   pinned?: boolean
   categoryId?: string
+  subcategoryId?: string
 }
 
 const props = defineProps<{
@@ -44,13 +45,27 @@ const {
   addItem,
   updateItem,
   deleteItem,
+  addSubcategory,
   aiParseSiteDraft,
 } = useNavigationStore()
 
 const categoryMenuOpen = ref(false)
+const quickSubName = ref('')
 const selectedCategory = computed(
   () => sortedCategories.value.find((c) => c.id === form.categoryId) ?? sortedCategories.value[0],
 )
+const availableSubcategories = computed(() => selectedCategory.value?.subcategories || [])
+
+function quickCreateSubcategory() {
+  const catId = form.categoryId
+  const name = quickSubName.value.trim()
+  if (!catId || !name) return
+  const created = addSubcategory(catId, name)
+  if (created) {
+    form.subcategoryId = created.id
+  }
+  quickSubName.value = ''
+}
 
 const showIconPicker = ref(false)
 const iconColor = ref<string>('')
@@ -217,6 +232,7 @@ const form = reactive({
   title: '',
   url: '',
   categoryId: '',
+  subcategoryId: '',
   description: '',
   icon: '',
   tags: [] as string[],
@@ -224,15 +240,28 @@ const form = reactive({
 })
 
 watch(
+  () => form.categoryId,
+  (nextCatId) => {
+    if (!form.subcategoryId) return
+    const cat = sortedCategories.value.find((c) => c.id === nextCatId)
+    if (!(cat?.subcategories || []).some((s) => s.id === form.subcategoryId)) {
+      form.subcategoryId = ''
+    }
+  },
+)
+
+watch(
   () => [props.open, props.editingItem, props.defaultCategoryId, props.initialDraft] as const,
   ([isOpen, item, defaultCat, draft]) => {
     if (!isOpen) return
     tagInput.value = ''
+    quickSubName.value = ''
     categoryMenuOpen.value = false
     if (item) {
       form.title = item.title
       form.url = item.url
       form.categoryId = item.categoryId
+      form.subcategoryId = item.subcategoryId || ''
       form.description = item.description
       form.icon = item.icon
       form.tags = [...(item.tags || [])]
@@ -251,6 +280,7 @@ watch(
         resolvedDefaultCategoryId.value ||
         sortedCategories.value[0]?.id ||
         ''
+      form.subcategoryId = draft?.subcategoryId || ''
       form.description = ''
       form.icon = ''
       form.tags = []
@@ -288,6 +318,7 @@ function submit() {
       title: form.title.trim() || form.url.trim(),
       url: form.url.trim(),
       categoryId: form.categoryId,
+      subcategoryId: form.subcategoryId || undefined,
       description: form.description.trim(),
       icon: form.icon.trim(),
       tags,
@@ -298,6 +329,7 @@ function submit() {
       title: form.title.trim(),
       url: form.url.trim(),
       categoryId: form.categoryId,
+      subcategoryId: form.subcategoryId || undefined,
       description: form.description.trim(),
       icon: form.icon.trim(),
       tags,
@@ -497,6 +529,53 @@ function remove() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Secondary Subcategory Selector + Quick Inline Add -->
+        <div class="space-y-1.5 rounded-xl border border-base-content/12 bg-base-200/35 px-3 py-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5 font-medium opacity-80">
+              <FolderTree class="h-3.5 w-3.5 text-primary" />
+              {{ settings.locale === 'zh' ? '二级分类（可选）' : 'Subcategory (Optional)' }}
+            </span>
+            <div class="join">
+              <input
+                v-model="quickSubName"
+                type="text"
+                class="input input-bordered input-xs join-item w-32"
+                :placeholder="settings.locale === 'zh' ? '新建子分类…' : 'New sub…'"
+                @keydown.enter.prevent="quickCreateSubcategory"
+              />
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs join-item bg-base-100/80 hover:btn-primary"
+                :disabled="!quickSubName.trim()"
+                @click="quickCreateSubcategory"
+              >
+                <Plus class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              class="btn btn-xs h-6 min-h-0 rounded-full px-2.5 font-normal"
+              :class="!form.subcategoryId ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+              @click="form.subcategoryId = ''"
+            >
+              {{ settings.locale === 'zh' ? '默认（不分组）' : 'None' }}
+            </button>
+            <button
+              v-for="sub in availableSubcategories"
+              :key="sub.id"
+              type="button"
+              class="btn btn-xs h-6 min-h-0 rounded-full px-2.5 font-normal"
+              :class="form.subcategoryId === sub.id ? 'btn-primary' : 'btn-ghost bg-base-100/75'"
+              @click="form.subcategoryId = sub.id"
+            >
+              {{ sub.name }}
+            </button>
           </div>
         </div>
 

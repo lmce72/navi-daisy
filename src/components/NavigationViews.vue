@@ -13,6 +13,8 @@ import {
   ExternalLink,
   Flame,
   Folder,
+  FolderTree,
+  Globe,
   Grid2x2,
   GripVertical,
   LayoutGrid,
@@ -117,7 +119,7 @@ const currentNavViewIcon = computed(
 
 function categoryTileTotalPages(catId: string): number {
   if (!settings.value.categoryTileUniformHeight) return 1
-  const total = itemsForCategory(catId).length
+  const total = visibleItemsForCategory(catId).length
   if (total === 0) return 1
   return Math.max(1, Math.ceil(total / categoryTilePageSize.value))
 }
@@ -147,7 +149,7 @@ function commitCategoryTilePageInput(catId: string, e: Event) {
 }
 
 function pagedCategoryTileItems(catId: string): NavItem[] {
-  const all = itemsForCategory(catId)
+  const all = visibleItemsForCategory(catId)
   if (!settings.value.categoryTileUniformHeight) return all
   const size = categoryTilePageSize.value
   const page = categoryTileCurrentPage(catId)
@@ -223,7 +225,7 @@ const tileBuckets = computed<NavCategory[][]>(() => {
 const activeIconCatId = ref<string | null>(null)
 
 const emit = defineEmits<{
-  (e: 'add-site', categoryId: string): void
+  (e: 'add-site', categoryId: string, subcategoryId?: string): void
   (e: 'edit-site', item: NavItem): void
   (e: 'edit-category', category: NavCategory): void
 }>()
@@ -242,6 +244,8 @@ const {
   deleteItem,
   batchDeleteItems,
   reorderItem,
+  moveItemToSubcategory,
+  addSubcategory,
   toggleCategoryCollapse,
   setAllCategoriesCollapsed,
   setCategoryViewMode,
@@ -254,6 +258,93 @@ const {
 } = useNavigationStore()
 
 const isZh = computed(() => settings.value.locale === 'zh')
+
+// ============================================================================
+// Secondary Subcategories (类内二级分类) — Filter, Quick Add & Drag-to-Assign
+// ============================================================================
+const activeSubByCat = reactive<Record<string, string>>({})
+const dragOverSubKey = ref<string | null>(null)
+const quickAddSubCatId = ref<string | null>(null)
+const quickAddSubName = ref('')
+
+function validSubIdsFor(catId: string): Set<string> {
+  const cat = sortedCategories.value.find((c) => c.id === catId)
+  return new Set((cat?.subcategories || []).map((s) => s.id))
+}
+
+function visibleItemsForCategory(catId: string): NavItem[] {
+  const all = itemsForCategory(catId)
+  const activeSub = activeSubByCat[catId] || ''
+  if (!activeSub) return all
+  const validIds = validSubIdsFor(catId)
+  if (activeSub === '__ungrouped__') {
+    return all.filter((i) => !i.subcategoryId || !validIds.has(i.subcategoryId))
+  }
+  if (!validIds.has(activeSub)) return all
+  return all.filter((i) => i.subcategoryId === activeSub)
+}
+
+function subItemCount(catId: string, subId: string): number {
+  return itemsForCategory(catId).filter((i) => i.subcategoryId === subId).length
+}
+
+function ungroupedItemCount(catId: string): number {
+  const validIds = validSubIdsFor(catId)
+  return itemsForCategory(catId).filter((i) => !i.subcategoryId || !validIds.has(i.subcategoryId))
+    .length
+}
+
+function selectSubcategoryTab(catId: string, subId: string) {
+  activeSubByCat[catId] = subId
+  catTilePages[catId] = 1
+}
+
+function activeSubIdForAdd(catId: string): string | undefined {
+  const cur = activeSubByCat[catId]
+  if (!cur || cur === '__ungrouped__') return undefined
+  return validSubIdsFor(catId).has(cur) ? cur : undefined
+}
+
+function startQuickAddSub(catId: string) {
+  if (quickAddSubCatId.value === catId) {
+    quickAddSubCatId.value = null
+    quickAddSubName.value = ''
+    return
+  }
+  quickAddSubCatId.value = catId
+  quickAddSubName.value = ''
+}
+
+function submitQuickAddSub(catId: string) {
+  const trimmed = quickAddSubName.value.trim()
+  if (!trimmed) {
+    quickAddSubCatId.value = null
+    return
+  }
+  const created = addSubcategory(catId, trimmed)
+  if (created) {
+    selectSubcategoryTab(catId, created.id)
+  }
+  quickAddSubCatId.value = null
+  quickAddSubName.value = ''
+}
+
+function onSubPillDragOver(catId: string, subId: string, e: DragEvent) {
+  if (!draggedItemId.value) return
+  e.preventDefault()
+  dragOverSubKey.value = `${catId}:${subId}`
+}
+
+function onSubPillDrop(catId: string, subId: string, e: DragEvent) {
+  e.preventDefault()
+  const src = draggedItemId.value || e.dataTransfer?.getData('text/plain')
+  if (src) {
+    moveItemToSubcategory(src, catId, subId === '__ungrouped__' ? undefined : subId)
+  }
+  draggedItemId.value = null
+  dragOverItemId.value = null
+  dragOverSubKey.value = null
+}
 
 // Keep activeIconCatId valid when categories change or entering category icon view
 watch(
@@ -534,18 +625,27 @@ function hostOf(url: string): string {
       ref="toolbarRef"
       data-diy-id="nav-toolbar"
       data-diy-group="toolbar"
-      :data-diy-label="isZh ? '浮动排序与标签栏' : 'Floating Sort & Tag Bar'"
+      :data-diy-label="isZh ? '导航索引工具栏' : 'Navigation Index Bar'"
       :data-diy-group-label="isZh ? '工具栏' : 'Toolbar'"
-      class="sticky top-15 rounded-2xl border border-base-content/12 bg-base-100/72 px-2.5 py-1.5 shadow-sm backdrop-blur-xl transition-all"
+      class="sticky top-15 rounded-2xl border border-base-content/10 px-3 py-1.5 shadow-sm transition-all"
       :class="[
+        surfaceClass,
         sortMenuOpen || tagMenuOpen || layoutMenuOpen ? 'z-30' : 'z-20',
         getDiyHoverClassFor('nav-toolbar', 'toolbar'),
       ]"
       :style="getDiyStyleFor('nav-toolbar', 'toolbar')"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <!-- Left: Sort Dropdown + Tag Filter Dropdown -->
+        <!-- Left: Globe Icon + Navigation Index Title + Sort Dropdown + Tag Filter Dropdown -->
         <div class="flex flex-wrap items-center gap-1.5">
+          <div class="mr-1 flex items-center gap-2">
+            <Globe class="h-4 w-4 shrink-0 text-primary" />
+            <span class="text-sm font-semibold tracking-tight leading-normal">
+              {{ isZh ? '导航索引' : 'Navigation Index' }}
+            </span>
+          </div>
+          <span class="hidden sm:inline-block h-4 w-px bg-base-content/15 mr-0.5" />
+
           <!-- 1. Sort Dropdown -->
           <div class="relative">
             <button
@@ -1127,9 +1227,18 @@ function hostOf(url: string): string {
             type="button"
             class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
             :title="t.addSite"
-            @click="emit('add-site', activeIconCategory.id)"
+            @click="emit('add-site', activeIconCategory.id, activeSubIdForAdd(activeIconCategory.id))"
           >
             <Plus class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :class="quickAddSubCatId === activeIconCategory.id ? 'bg-primary/15 text-primary' : ''"
+            :title="isZh ? '添加二级分类' : 'Add Subcategory'"
+            @click="startQuickAddSub(activeIconCategory.id)"
+          >
+            <FolderTree class="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
@@ -1149,8 +1258,84 @@ function hostOf(url: string): string {
           </button>
         </div>
 
+        <!-- Secondary Subcategories Strip (Icon Drawer) -->
         <div
-          v-if="itemsForCategory(activeIconCategory.id).length === 0"
+          v-if="(activeIconCategory.subcategories?.length || 0) > 0 || quickAddSubCatId === activeIconCategory.id"
+          class="mb-3 flex flex-wrap items-center gap-1.5"
+        >
+          <template v-if="(activeIconCategory.subcategories?.length || 0) > 0">
+            <button
+              type="button"
+              class="btn btn-xs h-6 min-h-0 rounded-full px-2.5 font-normal transition-all"
+              :class="!(activeSubByCat[activeIconCategory.id]) ? 'btn-primary shadow-xs' : 'btn-ghost bg-base-content/7 hover:bg-base-content/14'"
+              @click="selectSubcategoryTab(activeIconCategory.id, '')"
+            >
+              {{ isZh ? '全部' : 'All' }}
+            </button>
+            <button
+              v-for="sub in activeIconCategory.subcategories"
+              :key="sub.id"
+              type="button"
+              class="btn btn-xs h-6 min-h-0 gap-1 rounded-full px-2.5 font-normal transition-all"
+              :class="[
+                activeSubByCat[activeIconCategory.id] === sub.id
+                  ? 'btn-primary shadow-xs'
+                  : 'btn-ghost bg-base-content/7 hover:bg-base-content/14',
+                dragOverSubKey === `${activeIconCategory.id}:${sub.id}` ? 'ring-2 ring-primary' : '',
+              ]"
+              @click="selectSubcategoryTab(activeIconCategory.id, sub.id)"
+              @dragover="onSubPillDragOver(activeIconCategory.id, sub.id, $event)"
+              @dragleave="dragOverSubKey = null"
+              @drop="onSubPillDrop(activeIconCategory.id, sub.id, $event)"
+            >
+              <span>{{ sub.name }}</span>
+              <span class="opacity-65">{{ subItemCount(activeIconCategory.id, sub.id) }}</span>
+            </button>
+            <button
+              v-if="ungroupedItemCount(activeIconCategory.id) > 0"
+              type="button"
+              class="btn btn-xs h-6 min-h-0 gap-1 rounded-full px-2.5 font-normal transition-all"
+              :class="[
+                activeSubByCat[activeIconCategory.id] === '__ungrouped__'
+                  ? 'btn-primary shadow-xs'
+                  : 'btn-ghost bg-base-content/7 hover:bg-base-content/14',
+                dragOverSubKey === `${activeIconCategory.id}:__ungrouped__` ? 'ring-2 ring-primary' : '',
+              ]"
+              @click="selectSubcategoryTab(activeIconCategory.id, '__ungrouped__')"
+              @dragover="onSubPillDragOver(activeIconCategory.id, '__ungrouped__', $event)"
+              @dragleave="dragOverSubKey = null"
+              @drop="onSubPillDrop(activeIconCategory.id, '__ungrouped__', $event)"
+            >
+              <span>{{ isZh ? '未分组' : 'Other' }}</span>
+              <span class="opacity-65">{{ ungroupedItemCount(activeIconCategory.id) }}</span>
+            </button>
+          </template>
+          <div v-if="quickAddSubCatId === activeIconCategory.id" class="join">
+            <input
+              v-model="quickAddSubName"
+              type="text"
+              class="input input-bordered input-xs join-item h-6 w-28"
+              :placeholder="isZh ? '子分类名…' : 'Subcategory…'"
+              @keydown.enter.prevent="submitQuickAddSub(activeIconCategory.id)"
+              @keydown.esc="quickAddSubCatId = null"
+            />
+            <button type="button" class="btn btn-primary btn-xs join-item h-6 min-h-0 px-2" @click="submitQuickAddSub(activeIconCategory.id)">
+              <Check class="h-3 w-3" />
+            </button>
+          </div>
+          <button
+            v-else
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 bg-base-content/6 opacity-70 hover:opacity-100"
+            :title="isZh ? '新增二级分类' : 'New subcategory'"
+            @click="startQuickAddSub(activeIconCategory.id)"
+          >
+            <Plus class="h-3 w-3" />
+          </button>
+        </div>
+
+        <div
+          v-if="visibleItemsForCategory(activeIconCategory.id).length === 0"
           class="py-6 text-center text-xs opacity-55"
         >
           {{ t.sections.empty }}
@@ -1163,7 +1348,7 @@ function hostOf(url: string): string {
           :style="navIconGridStyle"
         >
           <div
-            v-for="item in itemsForCategory(activeIconCategory.id)"
+            v-for="item in visibleItemsForCategory(activeIconCategory.id)"
             :key="item.id"
             :data-ctx-site-id="item.id"
             :data-diy-id="`site:${item.id}`"
@@ -1249,7 +1434,7 @@ function hostOf(url: string): string {
         <!-- Site List View inside Category Icon Panel -->
         <ul v-else class="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
           <li
-            v-for="item in itemsForCategory(activeIconCategory.id)"
+            v-for="item in visibleItemsForCategory(activeIconCategory.id)"
             :key="item.id"
             :data-ctx-site-id="item.id"
             :data-diy-id="`site:${item.id}`"
@@ -1403,9 +1588,18 @@ function hostOf(url: string): string {
                 type="button"
                 class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
                 :title="t.addSite"
-                @click="emit('add-site', cat.id)"
+                @click="emit('add-site', cat.id, activeSubIdForAdd(cat.id))"
               >
                 <Plus class="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :class="quickAddSubCatId === cat.id ? 'bg-primary/15 text-primary' : ''"
+                :title="isZh ? '添加二级分类' : 'Add Subcategory'"
+                @click="startQuickAddSub(cat.id)"
+              >
+                <FolderTree class="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
@@ -1460,12 +1654,88 @@ function hostOf(url: string): string {
           <div v-if="!cat.collapsed" class="flex min-h-0 flex-1 flex-col">
             <div class="divider my-0.5" />
 
+            <!-- Secondary Subcategories Pill Strip (Category Tile Card) -->
+            <div
+              v-if="(cat.subcategories?.length || 0) > 0 || quickAddSubCatId === cat.id"
+              class="mb-1.5 flex flex-wrap items-center gap-1 pt-0.5"
+            >
+              <template v-if="(cat.subcategories?.length || 0) > 0">
+                <button
+                  type="button"
+                  class="btn btn-xs h-6 min-h-0 rounded-full px-2 font-normal transition-all"
+                  :class="!(activeSubByCat[cat.id]) ? 'btn-primary shadow-xs' : 'btn-ghost bg-base-content/7 hover:bg-base-content/14'"
+                  @click="selectSubcategoryTab(cat.id, '')"
+                >
+                  {{ isZh ? '全部' : 'All' }}
+                </button>
+                <button
+                  v-for="sub in cat.subcategories"
+                  :key="sub.id"
+                  type="button"
+                  class="btn btn-xs h-6 min-h-0 gap-1 rounded-full px-2 font-normal transition-all"
+                  :class="[
+                    activeSubByCat[cat.id] === sub.id
+                      ? 'btn-primary shadow-xs'
+                      : 'btn-ghost bg-base-content/7 hover:bg-base-content/14',
+                    dragOverSubKey === `${cat.id}:${sub.id}` ? 'ring-2 ring-primary' : '',
+                  ]"
+                  @click="selectSubcategoryTab(cat.id, sub.id)"
+                  @dragover="onSubPillDragOver(cat.id, sub.id, $event)"
+                  @dragleave="dragOverSubKey = null"
+                  @drop="onSubPillDrop(cat.id, sub.id, $event)"
+                >
+                  <span class="max-w-24 truncate">{{ sub.name }}</span>
+                  <span class="opacity-65">{{ subItemCount(cat.id, sub.id) }}</span>
+                </button>
+                <button
+                  v-if="ungroupedItemCount(cat.id) > 0"
+                  type="button"
+                  class="btn btn-xs h-6 min-h-0 gap-1 rounded-full px-2 font-normal transition-all"
+                  :class="[
+                    activeSubByCat[cat.id] === '__ungrouped__'
+                      ? 'btn-primary shadow-xs'
+                      : 'btn-ghost bg-base-content/7 hover:bg-base-content/14',
+                    dragOverSubKey === `${cat.id}:__ungrouped__` ? 'ring-2 ring-primary' : '',
+                  ]"
+                  @click="selectSubcategoryTab(cat.id, '__ungrouped__')"
+                  @dragover="onSubPillDragOver(cat.id, '__ungrouped__', $event)"
+                  @dragleave="dragOverSubKey = null"
+                  @drop="onSubPillDrop(cat.id, '__ungrouped__', $event)"
+                >
+                  <span>{{ isZh ? '未分组' : 'Other' }}</span>
+                  <span class="opacity-65">{{ ungroupedItemCount(cat.id) }}</span>
+                </button>
+              </template>
+              <div v-if="quickAddSubCatId === cat.id" class="join">
+                <input
+                  v-model="quickAddSubName"
+                  type="text"
+                  class="input input-bordered input-xs join-item h-6 w-24"
+                  :placeholder="isZh ? '子分类名…' : 'Sub…'"
+                  @keydown.enter.prevent="submitQuickAddSub(cat.id)"
+                  @keydown.esc="quickAddSubCatId = null"
+                />
+                <button type="button" class="btn btn-primary btn-xs join-item h-6 min-h-0 px-1.5" @click="submitQuickAddSub(cat.id)">
+                  <Check class="h-3 w-3" />
+                </button>
+              </div>
+              <button
+                v-else
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 bg-base-content/6 opacity-70 hover:opacity-100"
+                :title="isZh ? '新增二级分类' : 'New subcategory'"
+                @click="startQuickAddSub(cat.id)"
+              >
+                <Plus class="h-3 w-3" />
+              </button>
+            </div>
+
             <div
               class="min-h-0 flex-1"
               :class="{ 'overflow-hidden': settings.categoryTileUniformHeight }"
             >
               <div
-                v-if="itemsForCategory(cat.id).length === 0"
+                v-if="visibleItemsForCategory(cat.id).length === 0"
                 class="py-4 text-center text-xs opacity-55"
               >
                 {{ t.sections.empty }}
@@ -1720,10 +1990,19 @@ function hostOf(url: string): string {
             type="button"
             class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 rounded-full px-2"
             :title="t.addSite"
-            @click="emit('add-site', cat.id)"
+            @click="emit('add-site', cat.id, activeSubIdForAdd(cat.id))"
           >
             <Plus class="h-3.5 w-3.5" />
             <span class="hidden sm:inline text-xs">{{ t.addSite }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :class="quickAddSubCatId === cat.id ? 'bg-primary/15 text-primary' : ''"
+            :title="isZh ? '添加二级分类' : 'Add Subcategory'"
+            @click="startQuickAddSub(cat.id)"
+          >
+            <FolderTree class="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
@@ -1739,8 +2018,84 @@ function hostOf(url: string): string {
         <div class="accordion-grid" :data-collapsed="cat.collapsed">
           <div class="accordion-inner">
             <div class="pt-3">
+              <!-- Secondary Subcategories Pill Strip (Single-Row List Category) -->
               <div
-                v-if="itemsForCategory(cat.id).length === 0"
+                v-if="(cat.subcategories?.length || 0) > 0 || quickAddSubCatId === cat.id"
+                class="mb-2.5 flex flex-wrap items-center gap-1.5"
+              >
+                <template v-if="(cat.subcategories?.length || 0) > 0">
+                  <button
+                    type="button"
+                    class="btn btn-xs h-6 min-h-0 rounded-full px-2.5 font-normal transition-all"
+                    :class="!(activeSubByCat[cat.id]) ? 'btn-primary shadow-xs' : 'btn-ghost bg-base-content/7 hover:bg-base-content/14'"
+                    @click="selectSubcategoryTab(cat.id, '')"
+                  >
+                    {{ isZh ? '全部' : 'All' }}
+                  </button>
+                  <button
+                    v-for="sub in cat.subcategories"
+                    :key="sub.id"
+                    type="button"
+                    class="btn btn-xs h-6 min-h-0 gap-1 rounded-full px-2.5 font-normal transition-all"
+                    :class="[
+                      activeSubByCat[cat.id] === sub.id
+                        ? 'btn-primary shadow-xs'
+                        : 'btn-ghost bg-base-content/7 hover:bg-base-content/14',
+                      dragOverSubKey === `${cat.id}:${sub.id}` ? 'ring-2 ring-primary' : '',
+                    ]"
+                    @click="selectSubcategoryTab(cat.id, sub.id)"
+                    @dragover="onSubPillDragOver(cat.id, sub.id, $event)"
+                    @dragleave="dragOverSubKey = null"
+                    @drop="onSubPillDrop(cat.id, sub.id, $event)"
+                  >
+                    <span>{{ sub.name }}</span>
+                    <span class="opacity-65">{{ subItemCount(cat.id, sub.id) }}</span>
+                  </button>
+                  <button
+                    v-if="ungroupedItemCount(cat.id) > 0"
+                    type="button"
+                    class="btn btn-xs h-6 min-h-0 gap-1 rounded-full px-2.5 font-normal transition-all"
+                    :class="[
+                      activeSubByCat[cat.id] === '__ungrouped__'
+                        ? 'btn-primary shadow-xs'
+                        : 'btn-ghost bg-base-content/7 hover:bg-base-content/14',
+                      dragOverSubKey === `${cat.id}:__ungrouped__` ? 'ring-2 ring-primary' : '',
+                    ]"
+                    @click="selectSubcategoryTab(cat.id, '__ungrouped__')"
+                    @dragover="onSubPillDragOver(cat.id, '__ungrouped__', $event)"
+                    @dragleave="dragOverSubKey = null"
+                    @drop="onSubPillDrop(cat.id, '__ungrouped__', $event)"
+                  >
+                    <span>{{ isZh ? '未分组' : 'Other' }}</span>
+                    <span class="opacity-65">{{ ungroupedItemCount(cat.id) }}</span>
+                  </button>
+                </template>
+                <div v-if="quickAddSubCatId === cat.id" class="join">
+                  <input
+                    v-model="quickAddSubName"
+                    type="text"
+                    class="input input-bordered input-xs join-item h-6 w-28"
+                    :placeholder="isZh ? '子分类名…' : 'Subcategory…'"
+                    @keydown.enter.prevent="submitQuickAddSub(cat.id)"
+                    @keydown.esc="quickAddSubCatId = null"
+                  />
+                  <button type="button" class="btn btn-primary btn-xs join-item h-6 min-h-0 px-2" @click="submitQuickAddSub(cat.id)">
+                    <Check class="h-3 w-3" />
+                  </button>
+                </div>
+                <button
+                  v-else
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 bg-base-content/6 opacity-70 hover:opacity-100"
+                  :title="isZh ? '新增二级分类' : 'New subcategory'"
+                  @click="startQuickAddSub(cat.id)"
+                >
+                  <Plus class="h-3 w-3" />
+                </button>
+              </div>
+
+              <div
+                v-if="visibleItemsForCategory(cat.id).length === 0"
                 class="py-6 text-center text-xs opacity-55"
               >
                 {{ t.sections.empty }}
@@ -1752,7 +2107,7 @@ function hostOf(url: string): string {
                 class="tile-view-grid"
               >
                 <article
-                  v-for="item in itemsForCategory(cat.id)"
+                  v-for="item in visibleItemsForCategory(cat.id)"
                   :key="item.id"
                   :data-ctx-site-id="item.id"
                   :data-diy-id="`site:${item.id}`"
@@ -1890,7 +2245,7 @@ function hostOf(url: string): string {
                 :style="navIconGridStyle"
               >
                 <div
-                  v-for="item in itemsForCategory(cat.id)"
+                  v-for="item in visibleItemsForCategory(cat.id)"
                   :key="item.id"
                   :data-ctx-site-id="item.id"
                   :data-diy-id="`site:${item.id}`"
@@ -2046,7 +2401,7 @@ function hostOf(url: string): string {
                   </thead>
                   <tbody>
                     <tr
-                      v-for="item in itemsForCategory(cat.id)"
+                      v-for="item in visibleItemsForCategory(cat.id)"
                       :key="item.id"
                       :data-ctx-site-id="item.id"
                       :data-diy-id="`site:${item.id}`"

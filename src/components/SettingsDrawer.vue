@@ -1,12 +1,25 @@
 <script setup lang="ts">
 import {
+  Bookmark,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Cloud,
+  Code2,
+  Compass,
+  Download,
+  Flame,
   Folder,
+  FolderPlus,
   Grid2x2,
+  History,
   Image,
+  KeyRound,
+  Languages,
+  LayoutDashboard,
   LayoutGrid,
   LayoutList,
+  Layers,
   Loader2,
   Lock,
   Monitor,
@@ -18,15 +31,18 @@ import {
   Puzzle,
   RotateCcw,
   Search,
+  Settings,
   Settings2,
   SlidersHorizontal,
   Sparkles,
   SquareMousePointer,
   Sun,
   Table2,
+  Tag,
   Trash2,
   Type,
   Upload,
+  Wrench,
   X,
 } from 'lucide-vue-next'
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -210,6 +226,16 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onSettingsEsc, true)
 })
+
+const BROWSER_SHORTCUT_ICONS = {
+  bookmarks: Bookmark,
+  history: History,
+  downloads: Download,
+  extensions: Puzzle,
+  settings: Settings,
+  passwords: KeyRound,
+  devtools: Code2,
+} as const
 
 const uploadingFont = ref<'latin' | 'cjk' | null>(null)
 const wallpaperPalette = ref<string[]>([])
@@ -1311,36 +1337,60 @@ function handleWallpaperUpload(e: Event) {
           </div>
           <div class="grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-base-200/50 p-3 text-xs">
             <label class="flex cursor-pointer items-center justify-between gap-2">
-              <span class="truncate">{{ t.addSite }}</span>
-              <input v-model="settings.navbarButtons.addSite" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              <span class="flex min-w-0 items-center gap-1.5">
+                <Plus class="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span class="truncate">{{ t.addSite }}</span>
+              </span>
+              <input v-model="settings.navbarButtons.addSite" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <label class="flex cursor-pointer items-center justify-between gap-2">
-              <span class="truncate">{{ t.addCategory }}</span>
-              <input v-model="settings.navbarButtons.addCategory" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              <span class="flex min-w-0 items-center gap-1.5">
+                <FolderPlus class="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span class="truncate">{{ t.addCategory }}</span>
+              </span>
+              <input v-model="settings.navbarButtons.addCategory" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <label class="flex cursor-pointer items-center justify-between gap-2">
-              <span class="truncate">{{ settings.locale === 'zh' ? '云同步 / 批量' : 'Cloud Sync' }}</span>
-              <input v-model="settings.navbarButtons.cloudSync" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              <span class="flex min-w-0 items-center gap-1.5">
+                <Cloud class="h-3.5 w-3.5 shrink-0 text-info" />
+                <span class="truncate">{{ settings.locale === 'zh' ? '云同步 / 批量' : 'Cloud Sync' }}</span>
+              </span>
+              <input v-model="settings.navbarButtons.cloudSync" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <label class="flex cursor-pointer items-center justify-between gap-2">
-              <span class="truncate">{{ t.tools.button }}</span>
-              <input v-model="settings.navbarButtons.tools" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              <span class="flex min-w-0 items-center gap-1.5">
+                <Wrench class="h-3.5 w-3.5 shrink-0 text-secondary" />
+                <span class="truncate">{{ t.tools.button }}</span>
+              </span>
+              <input v-model="settings.navbarButtons.tools" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <label class="flex cursor-pointer items-center justify-between gap-2">
-              <span class="truncate">{{ settings.locale === 'zh' ? '切换语言' : 'Language' }}</span>
-              <input v-model="settings.navbarButtons.language" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              <span class="flex min-w-0 items-center gap-1.5">
+                <Languages class="h-3.5 w-3.5 shrink-0 text-accent" />
+                <span class="truncate">{{ settings.locale === 'zh' ? '切换语言' : 'Language' }}</span>
+              </span>
+              <input v-model="settings.navbarButtons.language" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <label class="flex cursor-pointer items-center justify-between gap-2">
-              <span class="truncate">{{ settings.locale === 'zh' ? '深浅色切换' : 'Color Mode' }}</span>
-              <input v-model="settings.navbarButtons.colorMode" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              <span class="flex min-w-0 items-center gap-1.5">
+                <Moon class="h-3.5 w-3.5 shrink-0 text-warning" />
+                <span class="truncate">{{ settings.locale === 'zh' ? '深浅色切换' : 'Color Mode' }}</span>
+              </span>
+              <input v-model="settings.navbarButtons.colorMode" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <label class="flex cursor-pointer items-center justify-between gap-2">
-              <span class="truncate">{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
-              <input v-model="settings.navbarButtons.diyMode" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              <span class="flex min-w-0 items-center gap-1.5">
+                <SquareMousePointer class="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span class="truncate">{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
+              </span>
+              <input v-model="settings.navbarButtons.diyMode" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <label v-if="!isExtensionRuntime" class="flex cursor-pointer items-center justify-between gap-2">
-              <span class="truncate">{{ settings.locale === 'zh' ? '安装扩展' : 'Install Ext' }}</span>
-              <input v-model="settings.navbarButtons.installExt" type="checkbox" class="toggle toggle-primary toggle-xs" />
+              <span class="flex min-w-0 items-center gap-1.5">
+                <Puzzle class="h-3.5 w-3.5 shrink-0 text-success" />
+                <span class="truncate">{{ settings.locale === 'zh' ? '安装扩展' : 'Install Ext' }}</span>
+              </span>
+              <input v-model="settings.navbarButtons.installExt" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
           </div>
         </div>
@@ -1350,18 +1400,27 @@ function handleWallpaperUpload(e: Event) {
           <h3 class="text-xs font-semibold uppercase tracking-wider opacity-65">
             {{ t.drawer.sections }}
           </h3>
-          <div class="space-y-1.5 rounded-xl bg-base-200/50 p-3">
-            <label class="flex cursor-pointer items-center justify-between text-sm">
-              <span>{{ t.sections.clockCalendar }}</span>
-              <input v-model="settings.showClockCalendar" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          <div class="space-y-2 rounded-xl bg-base-200/50 p-3">
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <Clock class="h-4 w-4 shrink-0 text-primary" />
+                <span class="truncate">{{ t.sections.clockCalendar }}</span>
+              </span>
+              <input v-model="settings.showClockCalendar" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
-            <label class="flex cursor-pointer items-center justify-between text-sm">
-              <span>{{ t.sections.boardCard }}</span>
-              <input v-model="settings.showBoardCard" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <LayoutDashboard class="h-4 w-4 shrink-0 text-secondary" />
+                <span class="truncate">{{ t.sections.boardCard }}</span>
+              </span>
+              <input v-model="settings.showBoardCard" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
-            <label class="flex cursor-pointer items-center justify-between text-sm">
-              <span>{{ t.sections.browserShortcuts }}</span>
-              <input v-model="settings.showBrowserShortcuts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <Compass class="h-4 w-4 shrink-0 text-info" />
+                <span class="truncate">{{ t.sections.browserShortcuts }}</span>
+              </span>
+              <input v-model="settings.showBrowserShortcuts" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
 
             <!-- Individual Browser Shortcut Toggles & Protocol -->
@@ -1387,48 +1446,70 @@ function handleWallpaperUpload(e: Event) {
                   <input
                     v-model="settings.browserShortcuts[key]"
                     type="checkbox"
-                    class="checkbox checkbox-primary checkbox-xs"
+                    class="checkbox checkbox-primary checkbox-xs shrink-0"
                   />
+                  <component :is="BROWSER_SHORTCUT_ICONS[key]" class="h-3.5 w-3.5 shrink-0 text-primary/80" />
                   <span class="truncate">{{ t.sections.browserItems[key] }}</span>
                 </label>
               </div>
             </div>
 
-            <label class="flex cursor-pointer items-center justify-between text-sm">
-              <span>{{ t.sections.floatingIconLabels }}</span>
-              <input v-model="settings.floatingIconLabels" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <Tag class="h-4 w-4 shrink-0 opacity-75" />
+                <span class="truncate">{{ t.sections.floatingIconLabels }}</span>
+              </span>
+              <input v-model="settings.floatingIconLabels" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <div class="divider my-0.5" />
-            <label class="flex cursor-pointer items-center justify-between text-sm">
-              <span>{{ t.sections.pinned }}</span>
-              <input v-model="settings.showPinned" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <Pin class="h-4 w-4 shrink-0 text-primary" />
+                <span class="truncate">{{ t.sections.pinned }}</span>
+              </span>
+              <input v-model="settings.showPinned" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
-            <label class="flex cursor-pointer items-center justify-between text-sm">
-              <span>{{ t.sections.recent }}</span>
-              <input v-model="settings.showRecent" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <Clock class="h-4 w-4 shrink-0 text-secondary" />
+                <span class="truncate">{{ t.sections.recent }}</span>
+              </span>
+              <input v-model="settings.showRecent" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
-            <label class="flex cursor-pointer items-center justify-between text-sm">
-              <span>{{ t.sections.frequent }}</span>
-              <input v-model="settings.showFrequent" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <Flame class="h-4 w-4 shrink-0 text-accent" />
+                <span class="truncate">{{ t.sections.frequent }}</span>
+              </span>
+              <input v-model="settings.showFrequent" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <label
               v-if="settings.showFrequent && settings.showRecent"
               class="flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-base-100/60 px-2.5 py-1.5 text-xs"
             >
-              <span>{{ settings.locale === 'zh' ? '合并最常与最近访问为单卡（翻页切换）' : 'Stack Frequent & Recent into 1 card' }}</span>
+              <span class="flex min-w-0 items-center gap-1.5">
+                <Layers class="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span class="truncate">{{ settings.locale === 'zh' ? '合并最常与最近访问为单卡（翻页切换）' : 'Stack Frequent & Recent into 1 card' }}</span>
+              </span>
               <input
                 v-model="settings.mergeFrequentRecentCard"
                 type="checkbox"
-                class="toggle toggle-primary toggle-xs"
+                class="toggle toggle-primary toggle-xs shrink-0"
               />
             </label>
-            <label class="flex cursor-pointer items-center justify-between text-sm">
-              <span>{{ t.directAI }}</span>
-              <input v-model="settings.showAIBar" type="checkbox" class="toggle toggle-primary toggle-xs" />
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <Sparkles class="h-4 w-4 shrink-0 text-warning" />
+                <span class="truncate">{{ t.directAI }}</span>
+              </span>
+              <input v-model="settings.showAIBar" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
-            <label class="flex cursor-pointer items-center justify-between text-sm">
-              <span>{{ t.pureSearch }}</span>
-              <input v-model="settings.pureSearchMode" type="checkbox" class="toggle toggle-secondary toggle-xs" />
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <Search class="h-4 w-4 shrink-0 text-secondary" />
+                <span class="truncate">{{ t.pureSearch }}</span>
+              </span>
+              <input v-model="settings.pureSearchMode" type="checkbox" class="toggle toggle-secondary toggle-xs shrink-0" />
             </label>
 
             <div class="divider my-0.5" />

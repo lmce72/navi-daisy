@@ -1829,6 +1829,7 @@ export function useNavigationStore() {
 
   function addItem(payload: {
     categoryId: string
+    subcategoryId?: string
     title: string
     url: string
     description: string
@@ -1844,9 +1845,11 @@ export function useNavigationStore() {
       fallbackHost = url || 'Site'
     }
     const categoryItems = items.value.filter((i) => i.categoryId === payload.categoryId)
+    const subId = payload.subcategoryId?.trim() || undefined
     const newItem: NavItem = {
       id: uid('site'),
       categoryId: payload.categoryId,
+      ...(subId ? { subcategoryId: subId } : {}),
       title: payload.title.trim() || fallbackHost,
       url,
       description: payload.description.trim(),
@@ -1871,7 +1874,16 @@ export function useNavigationStore() {
         patch.icon = faviconForUrl(patch.url)
       }
     }
+    const nextCatId = patch.categoryId ?? target.categoryId
+    if ('subcategoryId' in patch) {
+      patch.subcategoryId = patch.subcategoryId?.trim() || undefined
+    } else if (patch.categoryId && patch.categoryId !== target.categoryId) {
+      const nextCat = categories.value.find((c) => c.id === nextCatId)
+      const validSub = (nextCat?.subcategories || []).some((s) => s.id === target.subcategoryId)
+      if (!validSub) patch.subcategoryId = undefined
+    }
     Object.assign(target, patch)
+    if (!target.subcategoryId) delete target.subcategoryId
     pushToast(`${t.value.toast.updated}: ${target.title}`, 'success', true)
   }
 
@@ -1906,6 +1918,11 @@ export function useNavigationStore() {
     if (!source || !target) return
 
     source.categoryId = target.categoryId
+    if (target.subcategoryId) {
+      source.subcategoryId = target.subcategoryId
+    } else {
+      delete source.subcategoryId
+    }
     const siblings = items.value
       .filter((i) => i.categoryId === target.categoryId && i.id !== source.id)
       .sort((a, b) => a.order - b.order)
@@ -1916,26 +1933,120 @@ export function useNavigationStore() {
     })
   }
 
-  function addCategory(name: string, icon: string) {
+  function moveItemToSubcategory(itemId: string, categoryId: string, subcategoryId?: string) {
+    const item = items.value.find((i) => i.id === itemId)
+    if (!item) return
+    item.categoryId = categoryId
+    if (subcategoryId) {
+      item.subcategoryId = subcategoryId
+    } else {
+      delete item.subcategoryId
+    }
+  }
+
+  function addCategory(name: string, icon: string, subcategories?: Array<{ id?: string; name: string; icon?: string }>) {
+    const normalizedSubs = (subcategories || [])
+      .map((s, idx) => ({
+        id: s.id?.trim() || uid('sub'),
+        name: s.name.trim(),
+        ...(s.icon?.trim() ? { icon: s.icon.trim() } : {}),
+        order: idx,
+        collapsed: false,
+      }))
+      .filter((s) => s.name.length > 0)
     const cat: NavCategory = {
       id: uid('cat'),
       name: name.trim(),
       icon: icon.trim() || 'folder',
       collapsed: false,
       order: categories.value.length,
+      ...(normalizedSubs.length > 0 ? { subcategories: normalizedSubs } : {}),
     }
     categories.value.push(cat)
     pushToast(`${t.value.addCategory}: ${cat.name}`, 'success')
     return cat
   }
 
-  function updateCategory(id: string, name: string, icon: string) {
+  function updateCategory(
+    id: string,
+    name: string,
+    icon: string,
+    subcategories?: Array<{ id?: string; name: string; icon?: string; collapsed?: boolean }>,
+  ) {
     const target = categories.value.find((c) => c.id === id)
     if (!target) return
     pushUndoSnapshot(`edit-cat:${target.name}`)
     target.name = name.trim()
     target.icon = icon.trim() || 'folder'
+    if (subcategories !== undefined) {
+      const nextSubs = subcategories
+        .map((s, idx) => ({
+          id: s.id?.trim() || uid('sub'),
+          name: s.name.trim(),
+          ...(s.icon?.trim() ? { icon: s.icon.trim() } : {}),
+          order: idx,
+          collapsed: Boolean(s.collapsed),
+        }))
+        .filter((s) => s.name.length > 0)
+      const validIds = new Set(nextSubs.map((s) => s.id))
+      target.subcategories = nextSubs
+      // Gracefully unassign sites whose subcategory was removed
+      for (const it of items.value) {
+        if (it.categoryId === id && it.subcategoryId && !validIds.has(it.subcategoryId)) {
+          delete it.subcategoryId
+        }
+      }
+    }
     pushToast(`${t.value.editCategory}: ${target.name}`, 'success', true)
+  }
+
+  function addSubcategory(categoryId: string, name: string, icon?: string) {
+    const cat = categories.value.find((c) => c.id === categoryId)
+    const trimmed = name.trim()
+    if (!cat || !trimmed) return null
+    if (!Array.isArray(cat.subcategories)) cat.subcategories = []
+    const existing = cat.subcategories.find((s) => s.name.toLowerCase() === trimmed.toLowerCase())
+    if (existing) return existing
+    const sub = {
+      id: uid('sub'),
+      name: trimmed,
+      ...(icon?.trim() ? { icon: icon.trim() } : {}),
+      order: cat.subcategories.length,
+      collapsed: false,
+    }
+    cat.subcategories.push(sub)
+    pushToast(
+      settings.value.locale === 'zh'
+        ? `已添加二级分类：${sub.name}`
+        : `Added subcategory: ${sub.name}`,
+      'success',
+    )
+    return sub
+  }
+
+  function deleteSubcategory(categoryId: string, subId: string) {
+    const cat = categories.value.find((c) => c.id === categoryId)
+    if (!cat || !Array.isArray(cat.subcategories)) return
+    const target = cat.subcategories.find((s) => s.id === subId)
+    if (!target) return
+    pushUndoSnapshot(`delete-sub:${target.name}`)
+    cat.subcategories = cat.subcategories
+      .filter((s) => s.id !== subId)
+      .map((s, idx) => ({ ...s, order: idx }))
+    for (const it of items.value) {
+      if (it.categoryId === categoryId && it.subcategoryId === subId) {
+        delete it.subcategoryId
+      }
+    }
+    pushToast(`${t.value.toast.deleted}: ${target.name}`, 'warning', true)
+  }
+
+  function toggleSubcategoryCollapse(categoryId: string, subId: string) {
+    const cat = categories.value.find((c) => c.id === categoryId)
+    const sub = cat?.subcategories?.find((s) => s.id === subId)
+    if (sub) {
+      sub.collapsed = !sub.collapsed
+    }
   }
 
   function deleteCategory(id: string) {
@@ -2848,9 +2959,13 @@ export function useNavigationStore() {
     batchDeleteItems,
     togglePin,
     reorderItem,
+    moveItemToSubcategory,
     addCategory,
     updateCategory,
     deleteCategory,
+    addSubcategory,
+    deleteSubcategory,
+    toggleSubcategoryCollapse,
     resolvedDefaultCategoryId,
     setDefaultCategory,
     isUrlCollected,

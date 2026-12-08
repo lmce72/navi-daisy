@@ -493,10 +493,54 @@ watch([calendarOpen, clockSettingsOpen], ([calOpen, setOpen]) => {
   }
 })
 
+const browserSettingsOpen = ref(false)
+const browserTriggerEl = ref<HTMLElement | null>(null)
+const browserPanelRef = ref<HTMLElement | null>(null)
+const browserPopoverPos = ref<FloatingStyle>({
+  top: '72px',
+  left: '12px',
+  maxHeight: '82vh',
+  visibility: 'hidden',
+})
+let browserPopoverRo: ResizeObserver | null = null
+
+function syncBrowserPopoverPos() {
+  if (!browserSettingsOpen.value || !browserPanelRef.value) return
+  browserPopoverPos.value = computeFloatingStyle(browserTriggerEl.value, browserPanelRef.value, {
+    preferAlign: 'end',
+    preferSide: 'bottom',
+    gap: 8,
+    margin: 12,
+  })
+}
+
+function toggleBrowserSettings(e: MouseEvent) {
+  browserSettingsOpen.value = !browserSettingsOpen.value
+  if (browserSettingsOpen.value) {
+    browserTriggerEl.value = (e.currentTarget as HTMLElement | null) || null
+    browserPopoverPos.value = { ...browserPopoverPos.value, visibility: 'hidden' }
+  }
+}
+
+watch(browserSettingsOpen, (isOpen) => {
+  browserPopoverRo?.disconnect()
+  if (isOpen) {
+    nextTick(() => {
+      syncBrowserPopoverPos()
+      requestAnimationFrame(syncBrowserPopoverPos)
+      if (typeof ResizeObserver !== 'undefined' && browserPanelRef.value) {
+        browserPopoverRo = new ResizeObserver(syncBrowserPopoverPos)
+        browserPopoverRo.observe(browserPanelRef.value)
+      }
+    })
+  }
+})
+
 function onClockEscape(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     if (calendarOpen.value) calendarOpen.value = false
     if (clockSettingsOpen.value) clockSettingsOpen.value = false
+    if (browserSettingsOpen.value) browserSettingsOpen.value = false
   }
 }
 
@@ -506,16 +550,21 @@ onMounted(() => {
   }, 1000)
   window.addEventListener('resize', syncOpenPopoverPos, { passive: true })
   window.addEventListener('scroll', syncOpenPopoverPos, { passive: true })
+  window.addEventListener('resize', syncBrowserPopoverPos, { passive: true })
+  window.addEventListener('scroll', syncBrowserPopoverPos, { passive: true })
   window.addEventListener('keydown', onClockEscape)
 })
 
 onBeforeUnmount(() => {
   clockPopoverRo?.disconnect()
+  browserPopoverRo?.disconnect()
   if (timer !== null) clearInterval(timer)
   if (swRaf !== null) window.cancelAnimationFrame(swRaf)
   if (cdInterval !== null) window.clearInterval(cdInterval)
   window.removeEventListener('resize', syncOpenPopoverPos)
   window.removeEventListener('scroll', syncOpenPopoverPos)
+  window.removeEventListener('resize', syncBrowserPopoverPos)
+  window.removeEventListener('scroll', syncBrowserPopoverPos)
   window.removeEventListener('keydown', onClockEscape)
 })
 
@@ -1507,17 +1556,37 @@ function onBoardCardClick(e: MouseEvent) {
       data-diy-group="widgets"
       :data-diy-label="isZh ? '浏览器快捷卡片' : 'Browser Shortcuts Card'"
       :data-diy-group-label="isZh ? '顶部小组件卡片' : 'Top Widget Cards'"
-      class="card border border-base-content/10 shadow-sm"
+      class="card relative overflow-visible border border-base-content/10 shadow-sm hover:z-10"
       :class="[surfaceClass, getDiyHoverClassFor('widget-browser', 'widgets')]"
       :style="getDiyStyleFor('widget-browser', 'widgets')"
     >
       <div class="card-body p-4">
         <div class="mb-2.5 flex items-center justify-between gap-2">
-          <h2 class="flex items-center gap-1.5 text-sm font-semibold">
-            <Compass class="h-3.5 w-3.5 text-primary" />
-            <span>{{ t.sections.browserShortcuts }}</span>
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-normal">
+            <Compass class="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span class="truncate">{{ t.sections.browserShortcuts }}</span>
           </h2>
-          <span class="badge badge-ghost badge-xs font-mono">{{ resolvedScheme }}://</span>
+          <span class="badge badge-ghost badge-xs shrink-0 font-mono">{{ resolvedScheme }}://</span>
+        </div>
+
+        <!-- Zero-footprint Floating Hover Action Pill for Browser Shortcuts -->
+        <div
+          class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150"
+          :class="
+            browserSettingsOpen
+              ? 'opacity-100'
+              : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100'
+          "
+        >
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :class="browserSettingsOpen ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
+            :title="isZh ? '开关浏览器快捷按钮' : 'Toggle browser shortcut buttons'"
+            @click.stop="toggleBrowserSettings($event)"
+          >
+            <SlidersHorizontal class="h-3.5 w-3.5" />
+          </button>
         </div>
 
         <div v-if="enabledShortcuts.length > 0" class="flex flex-wrap gap-2">
@@ -1546,6 +1615,63 @@ function onBoardCardClick(e: MouseEvent) {
         </div>
         <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
       </div>
+
+      <!-- Teleported Browser Shortcuts Toggle Popover -->
+      <Teleport to="body">
+        <div
+          v-if="browserSettingsOpen"
+          class="fixed inset-0 z-[58]"
+          @click="browserSettingsOpen = false"
+        />
+        <div
+          v-if="browserSettingsOpen"
+          ref="browserPanelRef"
+          class="fixed z-[60] w-72 max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+          :style="browserPopoverPos"
+          @click.stop
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-sm leading-snug">
+              {{ isZh ? '浏览器快捷按钮设置' : 'Browser Shortcuts' }}
+            </span>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              @click="browserSettingsOpen = false"
+            >
+              <X class="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <span class="opacity-80">{{ t.sections.browserScheme }}</span>
+            <select v-model="settings.browserScheme" class="select select-bordered select-xs w-28">
+              <option value="auto">Auto</option>
+              <option value="chrome">chrome://</option>
+              <option value="brave">brave://</option>
+              <option value="edge">edge://</option>
+            </select>
+          </div>
+
+          <div class="space-y-1.5 border-t border-base-content/10 pt-2.5">
+            <label
+              v-for="def in SHORTCUT_DEFS"
+              :key="`bs-toggle-${def.id}`"
+              class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-1.5 py-1 hover:bg-base-content/5"
+            >
+              <span class="flex items-center gap-2 min-w-0">
+                <component :is="def.icon" class="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span class="truncate">{{ t.sections.browserItems[def.id] }}</span>
+              </span>
+              <input
+                v-model="settings.browserShortcuts[def.id]"
+                type="checkbox"
+                class="toggle toggle-primary toggle-xs shrink-0"
+              />
+            </label>
+          </div>
+        </div>
+      </Teleport>
     </div>
   </div>
 

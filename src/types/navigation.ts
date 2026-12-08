@@ -58,9 +58,18 @@ export interface AtmosphereProfile {
   isBuiltin?: boolean
 }
 
+export interface NavSubcategory {
+  id: string
+  name: string
+  icon?: string
+  order: number
+  collapsed?: boolean
+}
+
 export interface NavItem {
   id: string
   categoryId: string
+  subcategoryId?: string
   title: string
   url: string
   description: string
@@ -79,6 +88,7 @@ export interface NavCategory {
   collapsed: boolean
   order: number
   isSystem?: boolean
+  subcategories?: NavSubcategory[]
 }
 
 export interface SearchEngine {

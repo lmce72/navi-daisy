@@ -80,10 +80,10 @@ function openSettings(section?: SettingsSectionId | null) {
   settingsOpen.value = true
 }
 
-function openAddSite(categoryId?: string) {
+function openAddSite(categoryId?: string, subcategoryId?: string) {
   editingItem.value = null
   defaultCategoryId.value = categoryId
-  siteInitialDraft.value = null
+  siteInitialDraft.value = subcategoryId ? { categoryId, subcategoryId } : null
   siteModalOpen.value = true
 }
 

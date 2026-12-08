@@ -638,3 +638,10 @@ main .card {
   font-size: 0.72rem;
   padding-inline: 0.42rem;
 }
+
+/* Optical vertical centering for CJK + Latin text paired with Lucide SVG icons
+   (compensates for extra descender padding in CJK serif/sans font metrics without clipping) */
+:is(.items-center, .btn) > svg.lucide + :is(span, h1, h2, h3, h4),
+.items-center > span:has(> svg.lucide) + :is(span, h2, h3) {
+  transform: translateY(0.065em);
+}

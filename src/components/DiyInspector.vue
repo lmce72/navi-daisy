@@ -82,7 +82,7 @@ const selectedWidgetKind = computed<
   if (id === 'navbar-search') return 'navbar-search'
   if (id === 'widget-clock') return 'widget-clock'
   if (id === 'widget-board') return 'widget-board'
-  if (id === 'widget-shortcuts') return 'widget-shortcuts'
+  if (id === 'widget-browser' || id === 'widget-shortcuts') return 'widget-shortcuts'
   if (id === 'quick-pinned') return 'quick-pinned'
   if (id === 'quick-history-stack' || id === 'quick-frequent' || id === 'quick-recent') {
     return 'quick-history'

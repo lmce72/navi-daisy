@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Contrast, RotateCcw, Sparkles, X } from 'lucide-vue-next'
+import { Contrast, FolderTree, Plus, RotateCcw, Sparkles, X } from 'lucide-vue-next'
 import { reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { NavCategory } from '../types/navigation'
@@ -82,21 +82,46 @@ function selectBaseIcon(nextIcon: string) {
 const form = reactive({
   name: '',
   icon: 'folder',
+  subcategories: [] as Array<{ id?: string; name: string; icon?: string; collapsed?: boolean }>,
 })
+const newSubName = ref('')
+
+function addDraftSubcategory() {
+  const trimmed = newSubName.value.trim()
+  if (!trimmed) return
+  if (form.subcategories.some((s) => s.name.toLowerCase() === trimmed.toLowerCase())) {
+    newSubName.value = ''
+    return
+  }
+  form.subcategories.push({ name: trimmed, collapsed: false })
+  newSubName.value = ''
+}
+
+function removeDraftSubcategory(idx: number) {
+  form.subcategories.splice(idx, 1)
+}
 
 watch(
   () => [props.open, props.editingCategory] as const,
   ([isOpen, cat]) => {
     if (!isOpen) return
+    newSubName.value = ''
     if (cat) {
       form.name = cat.name
       form.icon = cat.icon
+      form.subcategories = (cat.subcategories || []).map((s) => ({
+        id: s.id,
+        name: s.name,
+        icon: s.icon,
+        collapsed: s.collapsed,
+      }))
       const parsed = parseIconSpec(cat.icon)
       iconBg.value = parsed.bg
       iconColor.value = parsed.fg
     } else {
       form.name = ''
       form.icon = 'folder'
+      form.subcategories = []
       iconBg.value = ''
       iconColor.value = ''
     }
@@ -107,10 +132,13 @@ watch(
 
 function submit() {
   if (!form.name.trim()) return
+  if (newSubName.value.trim()) {
+    addDraftSubcategory()
+  }
   if (props.editingCategory) {
-    updateCategory(props.editingCategory.id, form.name, form.icon)
+    updateCategory(props.editingCategory.id, form.name, form.icon, form.subcategories)
   } else {
-    addCategory(form.name, form.icon)
+    addCategory(form.name, form.icon, form.subcategories)
   }
   emit('close')
 }
@@ -247,6 +275,62 @@ function remove() {
           @select="selectBaseIcon($event)"
           @close="showIconPicker = false"
         />
+
+        <!-- Secondary Subcategories Manager (二级分类) -->
+        <div class="space-y-2 rounded-xl border border-base-content/15 bg-base-200/40 p-3">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="flex items-center gap-1.5 font-semibold opacity-80">
+              <FolderTree class="h-3.5 w-3.5 text-primary" />
+              {{ settings.locale === 'zh' ? '二级分类（类内分组，可选）' : 'Subcategories (Optional)' }}
+            </span>
+            <span v-if="form.subcategories.length > 0" class="badge badge-ghost badge-xs">
+              {{ form.subcategories.length }}
+            </span>
+          </div>
+
+          <div class="join w-full">
+            <input
+              v-model="newSubName"
+              type="text"
+              class="input input-bordered input-xs join-item flex-1"
+              :placeholder="settings.locale === 'zh' ? '输入二级分类名，如：AI 绘画 / 常用文档…' : 'New subcategory name…'"
+              @keydown.enter.prevent="addDraftSubcategory"
+            />
+            <button
+              type="button"
+              class="btn btn-primary btn-xs join-item gap-1"
+              @click="addDraftSubcategory"
+            >
+              <Plus class="h-3.5 w-3.5" />
+              <span>{{ settings.locale === 'zh' ? '添加' : 'Add' }}</span>
+            </button>
+          </div>
+
+          <div v-if="form.subcategories.length > 0" class="max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+            <div
+              v-for="(sub, idx) in form.subcategories"
+              :key="sub.id || `draft-sub-${idx}`"
+              class="flex items-center gap-1.5 rounded-lg border border-base-content/10 bg-base-100/80 px-2 py-1"
+            >
+              <input
+                v-model="sub.name"
+                type="text"
+                class="min-w-0 flex-1 bg-transparent text-xs font-medium outline-none"
+              />
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-5 w-5 min-h-0 text-error opacity-70 hover:opacity-100"
+                :title="settings.locale === 'zh' ? '删除二级分类（网址将保留在主分类中）' : 'Delete subcategory (sites stay in parent)'"
+                @click="removeDraftSubcategory(idx)"
+              >
+                <X class="h-3 w-3" />
+              </button>
+            </div>
+          </div>
+          <div v-else class="text-xs opacity-55">
+            {{ settings.locale === 'zh' ? '可按主题在类内再细分子分组，支持标签筛选与折叠。' : 'Group bookmarks cleanly inside this category.' }}
+          </div>
+        </div>
 
         <div class="modal-action mt-5 flex items-center justify-between">
           <div>
