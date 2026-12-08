@@ -33,9 +33,10 @@ import {
   Timer,
   X,
 } from 'lucide-vue-next'
-import { type Component, computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { BrowserShortcutId, ClockStackModule, ClockTimezoneItem } from '../types/navigation'
+import { computeFloatingStyle, type FloatingStyle } from '../utils/floatingPosition'
 import { getLunarAlmanacInfo } from '../utils/lunarAlmanac'
 import { renderMarkdown, toggleMarkdownTask } from '../utils/markdown'
 import {
@@ -428,47 +429,69 @@ const cdProgress = computed(() => {
 let timer: number | null = null
 
 const clockCardRef = ref<HTMLElement | null>(null)
-const clockPopoverPos = ref<{ top: string; left: string }>({ top: '80px', left: '16px' })
+const clockTriggerEl = ref<HTMLElement | null>(null)
+const calendarPanelRef = ref<HTMLElement | null>(null)
+const clockSettingsPanelRef = ref<HTMLElement | null>(null)
+const clockPopoverPos = ref<FloatingStyle>({
+  top: '72px',
+  left: '12px',
+  maxHeight: '82vh',
+  visibility: 'hidden',
+})
+let clockPopoverRo: ResizeObserver | null = null
 
-function updateClockPopoverPos(panelWidthPx: number, estimatedHeightPx = 420) {
-  if (typeof window === 'undefined') return
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-  const margin = 12
-  const rect = clockCardRef.value?.getBoundingClientRect()
-  const actualW = Math.min(panelWidthPx, vw - margin * 2)
-  let left = rect ? rect.right - actualW : margin
-  left = Math.max(margin, Math.min(left, vw - actualW - margin))
-  const desiredTop = rect ? rect.top + 48 : 80
-  const maxTop = Math.max(64, vh - Math.min(estimatedHeightPx, vh - 80) - margin)
-  const top = Math.max(64, Math.min(desiredTop, maxTop))
-  clockPopoverPos.value = {
-    top: `${Math.round(top)}px`,
-    left: `${Math.round(left)}px`,
-  }
+function syncOpenPopoverPos() {
+  const panelEl = calendarOpen.value
+    ? calendarPanelRef.value
+    : clockSettingsOpen.value
+      ? clockSettingsPanelRef.value
+      : null
+  if (!panelEl) return
+  const anchorEl =
+    clockTriggerEl.value && clockTriggerEl.value.isConnected
+      ? clockTriggerEl.value
+      : clockCardRef.value
+  clockPopoverPos.value = computeFloatingStyle(anchorEl, panelEl, {
+    preferAlign: 'end',
+    preferSide: 'bottom',
+    gap: 8,
+    margin: 12,
+  })
 }
 
-function toggleCalendarPopover() {
+function toggleCalendarPopover(e?: MouseEvent) {
   clockSettingsOpen.value = false
   calendarOpen.value = !calendarOpen.value
   if (calendarOpen.value) {
-    updateClockPopoverPos(368, 480)
+    clockTriggerEl.value = (e?.currentTarget as HTMLElement | null) || clockCardRef.value
+    clockPopoverPos.value = { ...clockPopoverPos.value, visibility: 'hidden' }
   }
 }
 
-function toggleClockSettingsPopover() {
+function toggleClockSettingsPopover(e?: MouseEvent) {
   calendarOpen.value = false
   clockSettingsOpen.value = !clockSettingsOpen.value
   if (clockSettingsOpen.value) {
     weatherCityDraft.value = settings.value.clockWeatherCity || ''
-    updateClockPopoverPos(344, 460)
+    clockTriggerEl.value = (e?.currentTarget as HTMLElement | null) || clockCardRef.value
+    clockPopoverPos.value = { ...clockPopoverPos.value, visibility: 'hidden' }
   }
 }
 
-function syncOpenPopoverPos() {
-  if (calendarOpen.value) updateClockPopoverPos(368, 480)
-  else if (clockSettingsOpen.value) updateClockPopoverPos(344, 460)
-}
+watch([calendarOpen, clockSettingsOpen], ([calOpen, setOpen]) => {
+  clockPopoverRo?.disconnect()
+  if (calOpen || setOpen) {
+    nextTick(() => {
+      syncOpenPopoverPos()
+      requestAnimationFrame(syncOpenPopoverPos)
+      const panelEl = calOpen ? calendarPanelRef.value : clockSettingsPanelRef.value
+      if (typeof ResizeObserver !== 'undefined' && panelEl) {
+        clockPopoverRo = new ResizeObserver(syncOpenPopoverPos)
+        clockPopoverRo.observe(panelEl)
+      }
+    })
+  }
+})
 
 function onClockEscape(e: KeyboardEvent) {
   if (e.key === 'Escape') {
@@ -487,6 +510,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clockPopoverRo?.disconnect()
   if (timer !== null) clearInterval(timer)
   if (swRaf !== null) window.cancelAnimationFrame(swRaf)
   if (cdInterval !== null) window.clearInterval(cdInterval)
@@ -781,7 +805,7 @@ function onBoardCardClick(e: MouseEvent) {
             class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
             :class="calendarOpen ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
             :title="t.sections.clockCalendar"
-            @click.stop="toggleCalendarPopover"
+            @click.stop="toggleCalendarPopover($event)"
           >
             <Calendar class="h-3.5 w-3.5" />
           </button>
@@ -791,7 +815,7 @@ function onBoardCardClick(e: MouseEvent) {
             class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
             :class="clockSettingsOpen ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
             :title="isZh ? '时钟、天气与叠卡设置' : 'Clock, Weather & Stack Settings'"
-            @click.stop="toggleClockSettingsPopover"
+            @click.stop="toggleClockSettingsPopover($event)"
           >
             <SlidersHorizontal class="h-3.5 w-3.5" />
           </button>
@@ -1054,7 +1078,8 @@ function onBoardCardClick(e: MouseEvent) {
         />
         <div
           v-if="calendarOpen"
-          class="fixed z-[60] max-h-[82vh] w-[23rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-base-content shadow-2xl backdrop-blur-2xl"
+          ref="calendarPanelRef"
+          class="fixed z-[60] w-[23rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-base-content shadow-2xl backdrop-blur-2xl"
           :style="clockPopoverPos"
           @click.stop
         >
@@ -1188,7 +1213,8 @@ function onBoardCardClick(e: MouseEvent) {
         />
         <div
           v-if="clockSettingsOpen"
-          class="fixed z-[60] max-h-[82vh] w-[21.5rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+          ref="clockSettingsPanelRef"
+          class="fixed z-[60] w-[21.5rem] max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-4 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
           :style="clockPopoverPos"
           @click.stop
         >

@@ -1,38 +1,59 @@
 <script setup lang="ts">
 import { ChevronDown, SlidersHorizontal } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
+import { computeFloatingStyle, type FloatingStyle } from '../utils/floatingPosition'
 
 const { settings, t } = useNavigationStore()
 const isZh = computed(() => settings.value.locale === 'zh')
 const open = ref(false)
 const anchorRef = ref<HTMLElement | null>(null)
-const panelPos = ref<{ top: string; left: string }>({ top: '80px', left: '16px' })
+const panelRef = ref<HTMLElement | null>(null)
+const panelPos = ref<FloatingStyle>({
+  top: '72px',
+  left: '12px',
+  maxHeight: '82vh',
+  visibility: 'hidden',
+})
+let panelRo: ResizeObserver | null = null
 
 const topFixedHeightPx = computed(() =>
   Math.min(480, Math.max(130, Math.round(Number(settings.value.topRowFixedHeight) || 220))),
 )
 
 function updatePanelPos() {
-  if (typeof window === 'undefined' || !open.value) return
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-  const panelW = Math.min(288, vw - 24)
-  const rect = anchorRef.value?.getBoundingClientRect()
-  let left = rect ? rect.right - panelW : vw - panelW - 12
-  left = Math.max(12, Math.min(left, vw - panelW - 12))
-  let top = rect ? rect.bottom + 8 : 80
-  top = Math.max(64, Math.min(top, vh - 320))
-  panelPos.value = {
-    top: `${Math.round(top)}px`,
-    left: `${Math.round(left)}px`,
-  }
+  if (!open.value) return
+  panelPos.value = computeFloatingStyle(anchorRef.value, panelRef.value, {
+    preferAlign: 'end',
+    preferSide: 'bottom',
+    gap: 8,
+    margin: 12,
+  })
 }
 
 function toggleOpen() {
   open.value = !open.value
-  if (open.value) updatePanelPos()
+  if (open.value) {
+    panelPos.value = { ...panelPos.value, visibility: 'hidden' }
+    nextTick(() => {
+      updatePanelPos()
+      requestAnimationFrame(updatePanelPos)
+    })
+  }
 }
+
+watch(open, (isOpen) => {
+  panelRo?.disconnect()
+  if (isOpen) {
+    nextTick(() => {
+      updatePanelPos()
+      if (typeof ResizeObserver !== 'undefined' && panelRef.value) {
+        panelRo = new ResizeObserver(updatePanelPos)
+        panelRo.observe(panelRef.value)
+      }
+    })
+  }
+})
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && open.value) open.value = false
@@ -45,6 +66,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  panelRo?.disconnect()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', updatePanelPos)
   window.removeEventListener('scroll', updatePanelPos)
@@ -74,7 +96,8 @@ onBeforeUnmount(() => {
 
       <div
         v-if="open"
-        class="fixed z-[60] max-h-[82vh] w-72 max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+        ref="panelRef"
+        class="fixed z-[60] w-72 max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
         :style="panelPos"
         @click.stop
       >

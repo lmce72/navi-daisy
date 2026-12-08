@@ -21,6 +21,7 @@ import { useNavigationStore } from '../composables/useNavigationStore'
 import { INBOX_CATEGORY_ID } from '../data/defaults'
 import type { NavItem } from '../types/navigation'
 import { parseIconSpec } from '../utils/iconStyle'
+import { computeFloatingStyle, type FloatingStyle } from '../utils/floatingPosition'
 import SiteIcon from './SiteIcon.vue'
 import type { SiteDraftPreset } from './SiteModal.vue'
 
@@ -224,6 +225,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
+  cardPopoverRo?.disconnect()
   window.removeEventListener('resize', recalcAutoCapacities)
   window.removeEventListener('resize', updateCardPopoverPos)
   window.removeEventListener('scroll', updateCardPopoverPos)
@@ -295,24 +297,39 @@ const frequentPage = ref(1)
 const recentPage = ref(1)
 const openCardSettings = ref<'pinned' | 'frequent' | 'recent' | 'historyStack' | null>(null)
 const settingsTriggerEl = ref<HTMLElement | null>(null)
-const cardPopoverPos = ref<{ top: string; left: string }>({ top: '80px', left: '16px' })
+const settingsPanelRef = ref<HTMLElement | null>(null)
+const cardPopoverPos = ref<FloatingStyle>({
+  top: '72px',
+  left: '12px',
+  maxHeight: '82vh',
+  visibility: 'hidden',
+})
+let cardPopoverRo: ResizeObserver | null = null
 
 function updateCardPopoverPos() {
-  if (typeof window === 'undefined' || !openCardSettings.value) return
+  if (!openCardSettings.value || !settingsPanelRef.value) return
   if (!settingsTriggerEl.value || !settingsTriggerEl.value.isConnected) return
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-  const panelW = Math.min(256, vw - 24)
-  const rect = settingsTriggerEl.value.getBoundingClientRect()
-  let left = rect.right - panelW
-  left = Math.max(12, Math.min(left, vw - panelW - 12))
-  const maxTop = Math.max(64, vh - 300)
-  const top = Math.max(64, Math.min(rect.bottom + 8, maxTop))
-  cardPopoverPos.value = {
-    top: `${Math.round(top)}px`,
-    left: `${Math.round(left)}px`,
-  }
+  cardPopoverPos.value = computeFloatingStyle(settingsTriggerEl.value, settingsPanelRef.value, {
+    preferAlign: 'end',
+    preferSide: 'bottom',
+    gap: 8,
+    margin: 12,
+  })
 }
+
+watch(openCardSettings, (val) => {
+  cardPopoverRo?.disconnect()
+  if (val) {
+    nextTick(() => {
+      updateCardPopoverPos()
+      requestAnimationFrame(updateCardPopoverPos)
+      if (typeof ResizeObserver !== 'undefined' && settingsPanelRef.value) {
+        cardPopoverRo = new ResizeObserver(updateCardPopoverPos)
+        cardPopoverRo.observe(settingsPanelRef.value)
+      }
+    })
+  }
+})
 
 watch(showMergedHistoryCard, (merged) => {
   if (!openCardSettings.value || openCardSettings.value === 'pinned') return
@@ -332,8 +349,8 @@ function toggleCardSettings(
     return
   }
   settingsTriggerEl.value = (e.currentTarget as HTMLElement | null) || null
+  cardPopoverPos.value = { ...cardPopoverPos.value, visibility: 'hidden' }
   openCardSettings.value = target
-  updateCardPopoverPos()
 }
 
 const activeSettingsPageSize = computed(() => {
@@ -1393,7 +1410,8 @@ function openUrl(url: string) {
       />
       <div
         v-if="openCardSettings"
-        class="fixed z-[60] max-h-[82vh] w-64 max-w-[calc(100vw-24px)] overflow-y-auto space-y-2.5 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+        ref="settingsPanelRef"
+        class="fixed z-[60] w-64 max-w-[calc(100vw-24px)] overflow-y-auto space-y-2.5 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
         :style="cardPopoverPos"
         @click.stop
       >

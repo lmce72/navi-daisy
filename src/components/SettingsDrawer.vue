@@ -16,6 +16,7 @@ import {
   Puzzle,
   RotateCcw,
   Sparkles,
+  SquareMousePointer,
   Sun,
   Table2,
   Trash2,
@@ -51,7 +52,9 @@ const {
   cloudFonts,
   aiConfig,
   isExtensionRuntime,
+  diyMode,
   t,
+  toggleDiyMode,
   selectProfile,
   updateActiveProfile,
   setDefaultViewCombo,
@@ -223,9 +226,22 @@ function handleWallpaperUpload(e: Event) {
     <aside
       class="relative z-10 h-full w-full sm:w-96 overflow-y-auto sm:border-l border-base-content/10 bg-base-100 p-5 text-base-content shadow-2xl space-y-6"
     >
-        <div class="flex items-center justify-between">
-          <h2 class="text-lg font-bold">{{ t.settings }}</h2>
-          <button type="button" class="btn btn-ghost btn-sm btn-circle" @click="emit('close')">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex min-w-0 items-center gap-2">
+            <h2 class="text-lg font-bold shrink-0">{{ t.settings }}</h2>
+            <button
+              type="button"
+              data-diy-toggle="true"
+              class="btn btn-xs h-7 gap-1 rounded-full px-2.5"
+              :class="diyMode ? 'btn-primary shadow-sm' : 'btn-ghost border border-base-content/15 bg-base-200/75 hover:border-primary/45 hover:text-primary'"
+              :title="settings.locale === 'zh' ? '进入页面 DIY 自定义模式' : 'Toggle Page DIY Customizer Mode'"
+              @click="toggleDiyMode(); emit('close')"
+            >
+              <SquareMousePointer class="h-3.5 w-3.5" />
+              <span>{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
+            </button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm btn-circle shrink-0" @click="emit('close')">
             <X class="h-4 w-4" />
           </button>
         </div>

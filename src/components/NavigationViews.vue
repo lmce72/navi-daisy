@@ -28,9 +28,10 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { CategoryViewMode, NavCategory, NavItem, SortMode, ViewMode } from '../types/navigation'
+import { computeFloatingStyle, type FloatingStyle } from '../utils/floatingPosition'
 import { parseIconSpec } from '../utils/iconStyle'
 import { getViewComboBlockedReason, isViewComboAllowed } from '../utils/viewModes'
 import AppIcon from './AppIcon.vue'
@@ -284,6 +285,65 @@ const filteredTags = computed(() => {
   return allTags.value.filter((entry) => entry.tag.toLowerCase().includes(q))
 })
 
+const sortBtnRef = ref<HTMLElement | null>(null)
+const tagBtnRef = ref<HTMLElement | null>(null)
+const layoutBtnRef = ref<HTMLElement | null>(null)
+const sortPanelRef = ref<HTMLElement | null>(null)
+const tagPanelRef = ref<HTMLElement | null>(null)
+const layoutPanelRef = ref<HTMLElement | null>(null)
+const toolbarMenuPos = ref<FloatingStyle>({
+  top: '72px',
+  left: '12px',
+  maxHeight: '80vh',
+  visibility: 'hidden',
+})
+let toolbarMenuRo: ResizeObserver | null = null
+
+function updateToolbarMenuPos() {
+  if (sortMenuOpen.value && sortPanelRef.value) {
+    toolbarMenuPos.value = computeFloatingStyle(sortBtnRef.value, sortPanelRef.value, {
+      preferAlign: 'start',
+      preferSide: 'bottom',
+      gap: 8,
+      margin: 12,
+    })
+  } else if (tagMenuOpen.value && tagPanelRef.value) {
+    toolbarMenuPos.value = computeFloatingStyle(tagBtnRef.value, tagPanelRef.value, {
+      preferAlign: 'start',
+      preferSide: 'bottom',
+      gap: 8,
+      margin: 12,
+    })
+  } else if (layoutMenuOpen.value && layoutPanelRef.value) {
+    toolbarMenuPos.value = computeFloatingStyle(layoutBtnRef.value, layoutPanelRef.value, {
+      preferAlign: 'end',
+      preferSide: 'bottom',
+      gap: 8,
+      margin: 12,
+    })
+  }
+}
+
+watch([sortMenuOpen, tagMenuOpen, layoutMenuOpen], ([sOpen, tOpen, lOpen]) => {
+  toolbarMenuRo?.disconnect()
+  if (sOpen || tOpen || lOpen) {
+    toolbarMenuPos.value = { ...toolbarMenuPos.value, visibility: 'hidden' }
+    nextTick(() => {
+      updateToolbarMenuPos()
+      requestAnimationFrame(updateToolbarMenuPos)
+      const activePanel = sOpen
+        ? sortPanelRef.value
+        : tOpen
+          ? tagPanelRef.value
+          : layoutPanelRef.value
+      if (typeof ResizeObserver !== 'undefined' && activePanel) {
+        toolbarMenuRo = new ResizeObserver(updateToolbarMenuPos)
+        toolbarMenuRo.observe(activePanel)
+      }
+    })
+  }
+})
+
 function closeToolbarMenus() {
   sortMenuOpen.value = false
   tagMenuOpen.value = false
@@ -292,7 +352,15 @@ function closeToolbarMenus() {
 
 function onGlobalPointerDown(e: MouseEvent) {
   if (!sortMenuOpen.value && !tagMenuOpen.value && !layoutMenuOpen.value) return
-  if (toolbarRef.value && toolbarRef.value.contains(e.target as Node)) return
+  const target = e.target as Node
+  if (
+    toolbarRef.value?.contains(target) ||
+    sortPanelRef.value?.contains(target) ||
+    tagPanelRef.value?.contains(target) ||
+    layoutPanelRef.value?.contains(target)
+  ) {
+    return
+  }
   closeToolbarMenus()
 }
 
@@ -306,13 +374,18 @@ onMounted(() => {
   window.addEventListener('mousedown', onGlobalPointerDown)
   window.addEventListener('keydown', onToolbarKeydown)
   window.addEventListener('resize', onViewportResize, { passive: true })
+  window.addEventListener('resize', updateToolbarMenuPos, { passive: true })
+  window.addEventListener('scroll', updateToolbarMenuPos, { passive: true })
   onViewportResize()
 })
 
 onBeforeUnmount(() => {
+  toolbarMenuRo?.disconnect()
   window.removeEventListener('mousedown', onGlobalPointerDown)
   window.removeEventListener('keydown', onToolbarKeydown)
   window.removeEventListener('resize', onViewportResize)
+  window.removeEventListener('resize', updateToolbarMenuPos)
+  window.removeEventListener('scroll', updateToolbarMenuPos)
 })
 
 const selectionMode = ref(false)
@@ -476,10 +549,11 @@ function hostOf(url: string): string {
           <!-- 1. Sort Dropdown -->
           <div class="relative">
             <button
+              ref="sortBtnRef"
               type="button"
               class="btn btn-xs h-7 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/75 px-2.5 font-medium hover:border-primary/40"
               :class="{ 'border-primary/50 bg-primary/15 text-primary': sortMenuOpen }"
-              @click="sortMenuOpen = !sortMenuOpen; tagMenuOpen = false"
+              @click="sortMenuOpen = !sortMenuOpen; tagMenuOpen = false; layoutMenuOpen = false"
             >
               <component :is="currentSortIcon" class="h-3.5 w-3.5 shrink-0" />
               <span>{{ t.sort[settings.sortMode] }}</span>
@@ -489,30 +563,36 @@ function hostOf(url: string): string {
               />
             </button>
 
-            <div v-if="sortMenuOpen" class="fixed inset-0 z-30" @click="sortMenuOpen = false" />
+            <Teleport to="body">
+              <div v-if="sortMenuOpen" class="fixed inset-0 z-[58]" @click="sortMenuOpen = false" />
 
-            <ul
-              v-if="sortMenuOpen"
-              class="menu absolute left-0 top-full z-40 mt-1.5 w-44 rounded-2xl border border-base-content/15 bg-base-100 p-1.5 shadow-2xl"
-            >
-              <li class="menu-title px-2 py-1 text-xs">{{ t.sort.label }}</li>
-              <li v-for="opt in sortOptions" :key="opt.id">
-                <button
-                  type="button"
-                  :class="{ 'menu-active': settings.sortMode === opt.id }"
-                  @click="setSortMode(opt.id); sortMenuOpen = false"
-                >
-                  <component :is="opt.icon" class="h-3.5 w-3.5" />
-                  <span class="flex-1 text-xs">{{ t.sort[opt.id] }}</span>
-                  <Check v-if="settings.sortMode === opt.id" class="h-3.5 w-3.5" />
-                </button>
-              </li>
-            </ul>
+              <ul
+                v-if="sortMenuOpen"
+                ref="sortPanelRef"
+                class="menu fixed z-[60] w-48 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-base-content/15 bg-base-100/98 p-1.5 text-base-content shadow-2xl backdrop-blur-2xl"
+                :style="toolbarMenuPos"
+                @click.stop
+              >
+                <li class="menu-title px-2 py-1 text-xs">{{ t.sort.label }}</li>
+                <li v-for="opt in sortOptions" :key="opt.id">
+                  <button
+                    type="button"
+                    :class="{ 'menu-active': settings.sortMode === opt.id }"
+                    @click="setSortMode(opt.id); sortMenuOpen = false"
+                  >
+                    <component :is="opt.icon" class="h-3.5 w-3.5" />
+                    <span class="flex-1 text-xs">{{ t.sort[opt.id] }}</span>
+                    <Check v-if="settings.sortMode === opt.id" class="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              </ul>
+            </Teleport>
           </div>
 
           <!-- 2. Tag Filter Dropdown -->
           <div v-if="allTags.length > 0" class="relative flex items-center">
             <button
+              ref="tagBtnRef"
               type="button"
               class="btn btn-xs h-7 gap-1.5 rounded-xl border px-2.5 font-medium"
               :class="
@@ -522,7 +602,7 @@ function hostOf(url: string): string {
                     ? 'border-primary/50 bg-primary/15 text-primary'
                     : 'border-base-content/10 bg-base-200/75 hover:border-primary/40'
               "
-              @click="tagMenuOpen = !tagMenuOpen; sortMenuOpen = false"
+              @click="tagMenuOpen = !tagMenuOpen; sortMenuOpen = false; layoutMenuOpen = false"
             >
               <Tag class="h-3.5 w-3.5 shrink-0" />
               <span class="max-w-28 truncate">
@@ -550,44 +630,49 @@ function hostOf(url: string): string {
               <X class="h-3.5 w-3.5" />
             </button>
 
-            <div v-if="tagMenuOpen" class="fixed inset-0 z-30" @click="tagMenuOpen = false" />
+            <Teleport to="body">
+              <div v-if="tagMenuOpen" class="fixed inset-0 z-[58]" @click="tagMenuOpen = false" />
 
-            <div
-              v-if="tagMenuOpen"
-              class="absolute left-0 top-full z-40 mt-1.5 w-64 space-y-2 rounded-2xl border border-base-content/15 bg-base-100 p-2.5 shadow-2xl"
-            >
-              <div v-if="allTags.length > 6" class="relative">
-                <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 opacity-55" />
-                <input
-                  v-model="tagSearchQuery"
-                  type="text"
-                  class="input input-bordered input-xs w-full pl-7"
-                  :placeholder="isZh ? '筛选标签…' : 'Filter tags…'"
-                />
-              </div>
+              <div
+                v-if="tagMenuOpen"
+                ref="tagPanelRef"
+                class="fixed z-[60] w-64 max-w-[calc(100vw-24px)] overflow-y-auto space-y-2 rounded-2xl border border-base-content/15 bg-base-100/98 p-2.5 text-base-content shadow-2xl backdrop-blur-2xl"
+                :style="toolbarMenuPos"
+                @click.stop
+              >
+                <div v-if="allTags.length > 6" class="relative">
+                  <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 opacity-55" />
+                  <input
+                    v-model="tagSearchQuery"
+                    type="text"
+                    class="input input-bordered input-xs w-full pl-7"
+                    :placeholder="isZh ? '筛选标签…' : 'Filter tags…'"
+                  />
+                </div>
 
-              <div class="max-h-60 overflow-y-auto flex flex-wrap gap-1.5 pr-0.5">
-                <button
-                  type="button"
-                  class="btn btn-xs rounded-full"
-                  :class="!activeTagFilter ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
-                  @click="activeTagFilter = ''; tagMenuOpen = false"
-                >
-                  {{ isZh ? '全部' : 'All' }}
-                </button>
-                <button
-                  v-for="entry in filteredTags"
-                  :key="entry.tag"
-                  type="button"
-                  class="btn btn-xs rounded-full gap-1"
-                  :class="activeTagFilter === entry.tag ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
-                  @click="activeTagFilter = activeTagFilter === entry.tag ? '' : entry.tag; tagMenuOpen = false"
-                >
-                  <span>#{{ entry.tag }}</span>
-                  <span class="opacity-65 text-xs">{{ entry.count }}</span>
-                </button>
+                <div class="max-h-60 overflow-y-auto flex flex-wrap gap-1.5 pr-0.5">
+                  <button
+                    type="button"
+                    class="btn btn-xs rounded-full"
+                    :class="!activeTagFilter ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
+                    @click="activeTagFilter = ''; tagMenuOpen = false"
+                  >
+                    {{ isZh ? '全部' : 'All' }}
+                  </button>
+                  <button
+                    v-for="entry in filteredTags"
+                    :key="entry.tag"
+                    type="button"
+                    class="btn btn-xs rounded-full gap-1"
+                    :class="activeTagFilter === entry.tag ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
+                    @click="activeTagFilter = activeTagFilter === entry.tag ? '' : entry.tag; tagMenuOpen = false"
+                  >
+                    <span>#{{ entry.tag }}</span>
+                    <span class="opacity-65 text-xs">{{ entry.count }}</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            </Teleport>
           </div>
 
           <span
@@ -604,8 +689,9 @@ function hostOf(url: string): string {
           <!-- Unified Navigation View & Layout Popover (moved here from TopNavbar) -->
           <div class="relative">
             <button
+              ref="layoutBtnRef"
               type="button"
-              class="btn btn-xs relative z-40 h-7 gap-1.5 rounded-xl"
+              class="btn btn-xs h-7 gap-1.5 rounded-xl"
               :class="layoutMenuOpen ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
               :title="isZh ? '导航视图与排版设置' : 'Navigation view & layout'"
               @click="layoutMenuOpen = !layoutMenuOpen; sortMenuOpen = false; tagMenuOpen = false"
@@ -620,12 +706,16 @@ function hostOf(url: string): string {
               />
             </button>
 
-            <div v-if="layoutMenuOpen" class="fixed inset-0 z-30" @click="layoutMenuOpen = false" />
+            <Teleport to="body">
+              <div v-if="layoutMenuOpen" class="fixed inset-0 z-[58]" @click="layoutMenuOpen = false" />
 
-            <div
-              v-if="layoutMenuOpen"
-              class="absolute right-0 top-full z-40 mt-1.5 max-h-[78vh] w-72 overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100 p-3 text-xs shadow-2xl"
-            >
+              <div
+                v-if="layoutMenuOpen"
+                ref="layoutPanelRef"
+                class="fixed z-[60] w-72 max-w-[calc(100vw-24px)] overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100/98 p-3.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+                :style="toolbarMenuPos"
+                @click.stop
+              >
               <!-- 1. Category View Switcher -->
               <div>
                 <div class="mb-1.5 flex items-center justify-between text-xs font-semibold opacity-70">
@@ -838,7 +928,8 @@ function hostOf(url: string): string {
                   </div>
                 </div>
               </template>
-            </div>
+              </div>
+            </Teleport>
           </div>
 
           <button
