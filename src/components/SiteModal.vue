@@ -406,20 +406,20 @@ function remove() {
         </div>
 
         <!-- 1. Website URL First + Auto-Fill Name Button -->
-        <div class="join w-full">
-          <label class="floating-label mui-field join-item flex-1">
+        <div class="flex w-full items-stretch gap-2">
+          <label class="floating-label mui-field min-w-0 flex-1">
             <span>{{ t.form.url }}</span>
             <input
               v-model="form.url"
               type="text"
-              class="input input-bordered join-item w-full"
+              class="input input-bordered w-full"
               placeholder="https://example.com"
               required
             />
           </label>
           <button
             type="button"
-            class="btn btn-primary btn-soft join-item gap-1.5 border border-base-content/15 px-3"
+            class="btn btn-primary btn-soft h-auto min-h-0 shrink-0 gap-1.5 self-stretch rounded-field border border-base-content/15 px-3"
             :disabled="fetchingMeta || !form.url.trim()"
             :title="settings.locale === 'zh' ? '根据网址自动获取网站名称' : 'Auto-fill site name from URL'"
             @click="autoFillNameFromUrl"
