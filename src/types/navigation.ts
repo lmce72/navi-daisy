@@ -151,6 +151,7 @@ export interface AppSettings {
   showPinned: boolean
   showPinnedLabels: boolean
   showQuickCardBadges: boolean
+  showCategoryCounts: boolean
   showCollectedBadge: boolean
   showRecent: boolean
   showFrequent: boolean

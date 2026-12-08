@@ -734,6 +734,16 @@ function hostOf(url: string): string {
                   </div>
                 </div>
 
+                <!-- Show/Hide Category Item Count Badge -->
+                <label class="flex cursor-pointer items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                  <span class="opacity-80">{{ isZh ? '显示分类站点数量' : 'Show Category Count' }}</span>
+                  <input
+                    v-model="settings.showCategoryCounts"
+                    type="checkbox"
+                    class="toggle toggle-primary toggle-xs"
+                  />
+                </label>
+
                 <!-- 4. Inner Site Icon Columns (Auto width-adaptive or Manual 2-12) -->
                 <div
                   v-if="settings.viewMode === 'icon'"
@@ -922,6 +932,7 @@ function hostOf(url: string): string {
           @click="toggleIconCategory(cat.id)"
         >
           <span
+            v-if="settings.showCategoryCounts !== false"
             class="badge badge-xs absolute top-2 right-2"
             :class="activeIconCatId === cat.id ? 'badge-primary' : 'badge-ghost'"
           >
@@ -977,10 +988,13 @@ function hostOf(url: string): string {
         :style="getDiyStyleFor(`cat:${activeIconCategory.id}`, 'category-cards')"
       >
         <div class="mb-3 flex min-w-0 items-center border-b border-base-content/10 pb-2.5">
-          <h3 class="flex min-w-0 items-center gap-2 text-base font-bold">
+          <h3 class="flex w-full min-w-0 items-center gap-2 text-base font-bold">
             <AppIcon :name="activeIconCategory.icon" size-class="h-4 w-4 shrink-0 text-primary" />
-            <span class="truncate">{{ activeIconCategory.name }}</span>
-            <span class="badge badge-primary badge-soft badge-sm shrink-0">
+            <span class="min-w-0 flex-1 truncate">{{ activeIconCategory.name }}</span>
+            <span
+              v-if="settings.showCategoryCounts !== false"
+              class="badge badge-primary badge-soft badge-sm ml-auto shrink-0"
+            >
               {{ itemsForCategory(activeIconCategory.id).length }}
             </span>
           </h3>
@@ -1250,8 +1264,11 @@ function hostOf(url: string): string {
                 :class="{ '-rotate-90': cat.collapsed }"
               />
               <AppIcon :name="cat.icon" size-class="h-4 w-4 shrink-0 text-primary" />
-              <span class="truncate text-base font-bold">{{ cat.name }}</span>
-              <span class="badge badge-ghost badge-xs shrink-0">
+              <span class="min-w-0 flex-1 truncate text-base font-bold">{{ cat.name }}</span>
+              <span
+                v-if="settings.showCategoryCounts !== false"
+                class="badge badge-ghost badge-xs ml-auto shrink-0"
+              >
                 {{ itemsForCategory(cat.id).length }}
               </span>
             </button>
@@ -1563,8 +1580,11 @@ function hostOf(url: string): string {
               :class="{ '-rotate-90': cat.collapsed }"
             />
             <AppIcon :name="cat.icon" size-class="h-4 w-4 shrink-0 text-primary" />
-            <h3 class="truncate text-base font-bold">{{ cat.name }}</h3>
-            <span class="badge badge-ghost badge-sm shrink-0">
+            <h3 class="min-w-0 flex-1 truncate text-base font-bold">{{ cat.name }}</h3>
+            <span
+              v-if="settings.showCategoryCounts !== false"
+              class="badge badge-ghost badge-sm ml-auto shrink-0"
+            >
               {{ itemsForCategory(cat.id).length }}
             </span>
           </button>
