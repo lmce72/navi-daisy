@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  Check,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -7,7 +8,9 @@ import {
   Copy,
   ExternalLink,
   Folder,
+  FolderInput,
   FolderPlus,
+  FolderTree,
   Grid2x2,
   Image,
   LayoutGrid,
@@ -50,6 +53,7 @@ const emit = defineEmits<{
 
 const {
   categories,
+  sortedCategories,
   items,
   settings,
   activeProfile,
@@ -59,6 +63,8 @@ const {
   recordVisit,
   togglePin,
   deleteItem,
+  moveItemToSubcategory,
+  addSubcategory,
   toggleCategoryCollapse,
   setAllCategoriesCollapsed,
   setCategoryViewMode,
@@ -111,7 +117,39 @@ const modeLabel = computed(() => {
 })
 
 const settingsSubmenuOpen = ref(false)
+const moveSubmenuOpen = ref(false)
 const submenuOpenLeft = ref(false)
+
+const targetSiteCategory = computed(() =>
+  targetSite.value
+    ? categories.value.find((c) => c.id === targetSite.value?.categoryId) ?? null
+    : null,
+)
+
+function openMoveSubmenu() {
+  const menuRect = menuRef.value?.getBoundingClientRect()
+  const vw = document.documentElement.clientWidth || window.innerWidth
+  submenuOpenLeft.value = menuRect ? menuRect.right + 250 > vw : false
+  moveSubmenuOpen.value = true
+}
+
+function quickMoveTargetSite(categoryId: string, subcategoryId?: string) {
+  if (!targetSite.value) return
+  moveItemToSubcategory(targetSite.value.id, categoryId, subcategoryId)
+  closeMenu()
+}
+
+function promptAddSubcategoryForTarget() {
+  if (!targetCategory.value) return
+  const catId = targetCategory.value.id
+  closeMenu()
+  const name = window.prompt(
+    isZh.value ? '输入新二级分类名称：' : 'Enter new subcategory name:',
+  )
+  if (name && name.trim()) {
+    addSubcategory(catId, name.trim())
+  }
+}
 
 const settingsQuickLinks: Array<{
   id: SettingsSectionId
@@ -143,6 +181,7 @@ function jumpToSettings(section?: SettingsSectionId) {
 function closeMenu() {
   visible.value = false
   settingsSubmenuOpen.value = false
+  moveSubmenuOpen.value = false
 }
 
 function isEditableTarget(el: HTMLElement | null): boolean {
@@ -287,6 +326,95 @@ onBeforeUnmount(() => {
                 <span>{{ t.editSite }}</span>
               </button>
             </li>
+            <!-- Move Site to Category / Subcategory Cascading Submenu -->
+            <li
+              class="relative"
+              @mouseenter="openMoveSubmenu"
+              @mouseleave="moveSubmenuOpen = false"
+            >
+              <button
+                type="button"
+                class="flex items-center justify-between"
+                @click.stop="openMoveSubmenu"
+              >
+                <span class="flex items-center gap-2">
+                  <FolderInput class="h-3.5 w-3.5 text-primary" />
+                  <span>{{ isZh ? '移动到分类 / 子分类' : 'Move to Category / Sub' }}</span>
+                </span>
+                <ChevronRight class="h-3.5 w-3.5 opacity-55" />
+              </button>
+
+              <div
+                v-if="moveSubmenuOpen"
+                class="fixed sm:absolute top-0 z-20 max-h-[65vh] w-60 overflow-y-auto rounded-2xl border border-base-content/15 bg-base-100/98 p-1.5 text-xs text-base-content shadow-2xl backdrop-blur-2xl"
+                :class="submenuOpenLeft ? 'right-full mr-1.5' : 'left-full ml-1.5'"
+                @click.stop
+              >
+                <!-- Current category's subcategories first for 1-click access -->
+                <template v-if="targetSiteCategory && (targetSiteCategory.subcategories?.length || 0) > 0">
+                  <div class="px-2 py-1 text-xs font-semibold opacity-60">
+                    {{ isZh ? `当前类「${targetSiteCategory.name}」二级分类` : `${targetSiteCategory.name} Subcategories` }}
+                  </div>
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
+                    :class="!targetSite.subcategoryId ? 'bg-primary/12 text-primary font-medium' : ''"
+                    @click="quickMoveTargetSite(targetSiteCategory.id, undefined)"
+                  >
+                    <span class="truncate">{{ isZh ? '主分类（未分组）' : 'Main (Ungrouped)' }}</span>
+                    <Check v-if="!targetSite.subcategoryId" class="h-3.5 w-3.5 shrink-0" />
+                  </button>
+                  <button
+                    v-for="sub in targetSiteCategory.subcategories"
+                    :key="`cur-sub-${sub.id}`"
+                    type="button"
+                    class="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
+                    :class="targetSite.subcategoryId === sub.id ? 'bg-primary/12 text-primary font-medium' : ''"
+                    @click="quickMoveTargetSite(targetSiteCategory.id, sub.id)"
+                  >
+                    <span class="flex min-w-0 items-center gap-1.5">
+                      <FolderTree class="h-3 w-3 shrink-0 text-primary/80" />
+                      <span class="truncate">{{ sub.name }}</span>
+                    </span>
+                    <Check v-if="targetSite.subcategoryId === sub.id" class="h-3.5 w-3.5 shrink-0" />
+                  </button>
+                  <div class="my-1.5 h-px bg-base-content/10" />
+                </template>
+
+                <!-- All Categories & Their Subcategories -->
+                <div class="px-2 py-1 text-xs font-semibold opacity-60">
+                  {{ isZh ? '全部分类' : 'All Categories' }}
+                </div>
+                <template v-for="cat in sortedCategories" :key="`mv-cat-${cat.id}`">
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-base-content/8"
+                    :class="targetSite.categoryId === cat.id && !targetSite.subcategoryId ? 'bg-primary/12 text-primary font-medium' : ''"
+                    @click="quickMoveTargetSite(cat.id, undefined)"
+                  >
+                    <span class="flex min-w-0 items-center gap-1.5">
+                      <Folder class="h-3.5 w-3.5 shrink-0 opacity-75" />
+                      <span class="truncate">{{ cat.name }}</span>
+                    </span>
+                    <Check v-if="targetSite.categoryId === cat.id && !targetSite.subcategoryId" class="h-3.5 w-3.5 shrink-0" />
+                  </button>
+                  <button
+                    v-for="sub in cat.subcategories || []"
+                    :key="`mv-sub-${cat.id}-${sub.id}`"
+                    type="button"
+                    class="flex w-full items-center justify-between gap-2 rounded-xl pl-6 pr-2.5 py-1 text-left opacity-85 transition-colors hover:bg-base-content/8 hover:opacity-100"
+                    :class="targetSite.categoryId === cat.id && targetSite.subcategoryId === sub.id ? 'bg-primary/12 text-primary font-medium opacity-100' : ''"
+                    @click="quickMoveTargetSite(cat.id, sub.id)"
+                  >
+                    <span class="flex min-w-0 items-center gap-1.5">
+                      <FolderTree class="h-3 w-3 shrink-0 text-primary/75" />
+                      <span class="truncate">{{ sub.name }}</span>
+                    </span>
+                    <Check v-if="targetSite.categoryId === cat.id && targetSite.subcategoryId === sub.id" class="h-3.5 w-3.5 shrink-0" />
+                  </button>
+                </template>
+              </div>
+            </li>
             <li role="separator" class="my-1 mx-1 h-px bg-base-content/12 pointer-events-none" />
             <li>
               <button
@@ -311,6 +439,12 @@ onBeforeUnmount(() => {
               <button type="button" @click="emit('open-add-site', targetCategory.id); closeMenu()">
                 <Plus class="h-3.5 w-3.5 text-primary" />
                 <span>{{ isZh ? '在此分类添加站点' : 'Add Site Here' }}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" @click="promptAddSubcategoryForTarget">
+                <FolderTree class="h-3.5 w-3.5 text-primary" />
+                <span>{{ isZh ? '新建二级分类' : 'Add Subcategory' }}</span>
               </button>
             </li>
             <li>

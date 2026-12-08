@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Flame,
   Folder,
+  FolderInput,
   FolderTree,
   Globe,
   Grid2x2,
@@ -243,7 +244,9 @@ const {
   updateItem,
   deleteItem,
   batchDeleteItems,
+  batchMoveItems,
   reorderItem,
+  reorderCategory,
   moveItemToSubcategory,
   addSubcategory,
   toggleCategoryCollapse,
@@ -336,14 +339,20 @@ function onSubPillDragOver(catId: string, subId: string, e: DragEvent) {
 }
 
 function onSubPillDrop(catId: string, subId: string, e: DragEvent) {
+  e.stopPropagation()
   e.preventDefault()
-  const src = draggedItemId.value || e.dataTransfer?.getData('text/plain')
+  const raw = e.dataTransfer?.getData('text/plain') || ''
+  const src = draggedItemId.value || (raw.startsWith('item:') ? raw.slice(5) : raw)
   if (src) {
-    moveItemToSubcategory(src, catId, subId === '__ungrouped__' ? undefined : subId)
+    const targetSub = subId === '__ungrouped__' ? undefined : subId
+    if (selectionMode.value && selectedIds.value.has(src) && selectedIds.value.size > 0) {
+      batchMoveItems(Array.from(selectedIds.value), catId, targetSub)
+      selectedIds.value = new Set()
+    } else {
+      moveItemToSubcategory(src, catId, targetSub)
+    }
   }
-  draggedItemId.value = null
-  dragOverItemId.value = null
-  dragOverSubKey.value = null
+  onDragEnd()
 }
 
 // Keep activeIconCatId valid when categories change or entering category icon view
@@ -521,6 +530,45 @@ function clearSelection() {
   selectedIds.value = new Set()
 }
 
+const batchMoveOpen = ref(false)
+const batchMoveBtnRef = ref<HTMLElement | null>(null)
+const batchMovePanelRef = ref<HTMLElement | null>(null)
+const batchMovePos = ref<FloatingStyle>({
+  top: '72px',
+  left: '12px',
+  maxHeight: '75vh',
+  visibility: 'hidden',
+})
+
+function updateBatchMovePos() {
+  if (!batchMoveOpen.value || !batchMovePanelRef.value) return
+  batchMovePos.value = computeFloatingStyle(batchMoveBtnRef.value, batchMovePanelRef.value, {
+    preferAlign: 'end',
+    preferSide: 'bottom',
+    gap: 8,
+    margin: 12,
+  })
+}
+
+function toggleBatchMoveMenu() {
+  batchMoveOpen.value = !batchMoveOpen.value
+  if (batchMoveOpen.value) {
+    batchMovePos.value = { ...batchMovePos.value, visibility: 'hidden' }
+    nextTick(() => {
+      updateBatchMovePos()
+      requestAnimationFrame(updateBatchMovePos)
+    })
+  }
+}
+
+function applyBatchMove(categoryId: string, subcategoryId?: string) {
+  const ids = Array.from(selectedIds.value)
+  if (ids.length === 0) return
+  batchMoveItems(ids, categoryId, subcategoryId)
+  selectedIds.value = new Set()
+  batchMoveOpen.value = false
+}
+
 function confirmBatchDelete() {
   const ids = Array.from(selectedIds.value)
   if (ids.length === 0) return
@@ -538,6 +586,8 @@ function handleItemPrimaryClick(item: NavItem) {
 
 const draggedItemId = ref<string | null>(null)
 const dragOverItemId = ref<string | null>(null)
+const draggedCatId = ref<string | null>(null)
+const dragOverCatId = ref<string | null>(null)
 
 const inlineEditId = ref<string | null>(null)
 const inlineDraft = reactive({
@@ -579,34 +629,105 @@ const currentSortIcon = computed(
 )
 
 function onDragStart(item: NavItem, e: DragEvent) {
-  if (settings.value.sortMode !== 'manual') {
+  const canDragItem =
+    (settings.value.sortMode === 'manual' && !selectionMode.value) ||
+    (selectionMode.value && selectedIds.value.has(item.id))
+  if (!canDragItem) {
     e.preventDefault()
     return
   }
+  e.stopPropagation()
+  draggedCatId.value = null
   draggedItemId.value = item.id
-  e.dataTransfer?.setData('text/plain', item.id)
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', `item:${item.id}`)
+  }
 }
 
 function onDragOver(item: NavItem, e: DragEvent) {
-  if (settings.value.sortMode !== 'manual') return
+  if (settings.value.sortMode !== 'manual' || !draggedItemId.value) return
+  e.stopPropagation()
   e.preventDefault()
   dragOverItemId.value = item.id
+  dragOverCatId.value = null
 }
 
 function onDrop(target: NavItem, e: DragEvent) {
-  if (settings.value.sortMode !== 'manual') return
+  if (settings.value.sortMode !== 'manual' || !draggedItemId.value) return
+  e.stopPropagation()
   e.preventDefault()
-  const sourceId = draggedItemId.value || e.dataTransfer?.getData('text/plain')
+  const raw = e.dataTransfer?.getData('text/plain') || ''
+  const sourceId = draggedItemId.value || (raw.startsWith('item:') ? raw.slice(5) : raw)
   if (sourceId && sourceId !== target.id) {
     reorderItem(sourceId, target.id)
   }
   draggedItemId.value = null
   dragOverItemId.value = null
+  dragOverCatId.value = null
 }
 
 function onDragEnd() {
   draggedItemId.value = null
   dragOverItemId.value = null
+  draggedCatId.value = null
+  dragOverCatId.value = null
+  dragOverSubKey.value = null
+}
+
+function onCategoryDragStart(cat: NavCategory, e: DragEvent) {
+  if (settings.value.sortMode !== 'manual' || selectionMode.value) {
+    e.preventDefault()
+    return
+  }
+  const target = e.target as HTMLElement | null
+  if (draggedItemId.value || target?.closest('input, textarea, select')) {
+    return
+  }
+  draggedCatId.value = cat.id
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', `cat:${cat.id}`)
+  }
+}
+
+function onCategoryDragOver(cat: NavCategory, e: DragEvent) {
+  if (!draggedCatId.value && !draggedItemId.value) return
+  if (draggedCatId.value && (settings.value.sortMode !== 'manual' || selectionMode.value)) return
+  if (draggedCatId.value === cat.id) return
+  e.preventDefault()
+  dragOverCatId.value = cat.id
+}
+
+function onCategoryDragLeave(cat: NavCategory, e: DragEvent) {
+  const current = e.currentTarget as HTMLElement | null
+  const related = e.relatedTarget as Node | null
+  if (current && related && current.contains(related)) return
+  if (dragOverCatId.value === cat.id) {
+    dragOverCatId.value = null
+  }
+}
+
+function onCategoryDrop(targetCat: NavCategory, e: DragEvent) {
+  if (!draggedCatId.value && !draggedItemId.value) return
+  e.preventDefault()
+  const raw = e.dataTransfer?.getData('text/plain') || ''
+  const srcCatId = draggedCatId.value || (raw.startsWith('cat:') ? raw.slice(4) : '')
+  if (srcCatId && srcCatId !== targetCat.id && settings.value.sortMode === 'manual' && !selectionMode.value) {
+    reorderCategory(srcCatId, targetCat.id)
+  } else {
+    const srcItemId = draggedItemId.value || (raw.startsWith('item:') ? raw.slice(5) : '')
+    if (srcItemId) {
+      const targetSub = activeSubIdForAdd(targetCat.id)
+      if (selectionMode.value && selectedIds.value.has(srcItemId) && selectedIds.value.size > 0) {
+        batchMoveItems(Array.from(selectedIds.value), targetCat.id, targetSub)
+        selectedIds.value = new Set()
+      } else {
+        moveItemToSubcategory(srcItemId, targetCat.id, targetSub)
+      }
+    }
+  }
+  onDragEnd()
 }
 
 function hostOf(url: string): string {
@@ -1089,8 +1210,61 @@ function hostOf(url: string): string {
           {{ t.batchSelect.selected }}:
           <strong class="text-primary">{{ selectedIds.size }}</strong>
         </span>
+        <span v-if="selectedIds.size > 0" class="hidden sm:inline opacity-60">
+          · {{ isZh ? '可直接拖动已选项到子分类胶囊，或点击右侧「移动到」' : 'Drag selected items to a subcategory pill or click Move' }}
+        </span>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          ref="batchMoveBtnRef"
+          type="button"
+          class="btn btn-primary btn-soft btn-xs gap-1"
+          :disabled="selectedIds.size === 0"
+          @click="toggleBatchMoveMenu"
+        >
+          <FolderInput class="h-3.5 w-3.5" />
+          <span>{{ isZh ? '移动到' : 'Move to' }} ({{ selectedIds.size }})</span>
+          <ChevronDown class="h-3 w-3 opacity-70" :class="{ 'rotate-180': batchMoveOpen }" />
+        </button>
+
+        <Teleport to="body">
+          <div v-if="batchMoveOpen" class="fixed inset-0 z-[58]" @click="batchMoveOpen = false" />
+          <div
+            v-if="batchMoveOpen"
+            ref="batchMovePanelRef"
+            class="fixed z-[60] w-72 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-base-content/15 bg-base-100/98 p-2 text-xs text-base-content shadow-2xl backdrop-blur-2xl space-y-0.5"
+            :style="batchMovePos"
+            @click.stop
+          >
+            <div class="px-2 py-1 font-semibold opacity-65">
+              {{ isZh ? `将 ${selectedIds.size} 个站点移动到…` : `Move ${selectedIds.size} site(s) to…` }}
+            </div>
+            <template v-for="cat in sortedCategories" :key="`bm-cat-${cat.id}`">
+              <button
+                type="button"
+                class="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-primary/12 hover:text-primary"
+                @click="applyBatchMove(cat.id, undefined)"
+              >
+                <AppIcon :name="cat.icon" size-class="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span class="truncate font-medium">{{ cat.name }}</span>
+                <span v-if="(cat.subcategories?.length || 0) > 0" class="ml-auto text-xs opacity-55">
+                  {{ isZh ? '未分组' : 'Main' }}
+                </span>
+              </button>
+              <button
+                v-for="sub in cat.subcategories || []"
+                :key="`bm-sub-${cat.id}-${sub.id}`"
+                type="button"
+                class="flex w-full items-center gap-1.5 rounded-xl pl-7 pr-2.5 py-1 text-left opacity-85 transition-colors hover:bg-primary/12 hover:text-primary hover:opacity-100"
+                @click="applyBatchMove(cat.id, sub.id)"
+              >
+                <FolderTree class="h-3 w-3 shrink-0 text-primary/75" />
+                <span class="truncate">{{ sub.name }}</span>
+              </button>
+            </template>
+          </div>
+        </Teleport>
+
         <button
           type="button"
           class="btn btn-ghost btn-xs"
@@ -1125,16 +1299,26 @@ function hostOf(url: string): string {
           data-diy-group="category-cards"
           :data-diy-label="`${isZh ? '分类' : 'Category'}: ${cat.name}`"
           :data-diy-group-label="isZh ? '全部分类卡片' : 'All Category Cards'"
-          class="group relative flex cursor-pointer flex-col items-center gap-2 rounded-2xl border p-3 text-center transition-all hover:-translate-y-0.5 hover:shadow-md"
+          :draggable="settings.sortMode === 'manual' && !selectionMode"
+          class="group relative flex flex-col items-center gap-2 rounded-2xl border p-3 text-center transition-all hover:-translate-y-0.5 hover:shadow-md"
           :class="[
             surfaceClass,
-            activeIconCatId === cat.id
-              ? 'border-primary/65 ring-2 ring-primary/35 shadow-md'
-              : 'border-base-content/10 hover:border-primary/40',
+            settings.sortMode === 'manual' && !selectionMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+            draggedCatId === cat.id ? 'opacity-50 scale-[0.98]' : '',
+            dragOverCatId === cat.id
+              ? 'border-primary ring-2 ring-primary shadow-lg'
+              : activeIconCatId === cat.id
+                ? 'border-primary/65 ring-2 ring-primary/35 shadow-md'
+                : 'border-base-content/10 hover:border-primary/40',
             getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards'),
           ]"
           :style="getDiyStyleFor(`cat:${cat.id}`, 'category-cards')"
           @click="toggleIconCategory(cat.id)"
+          @dragstart="onCategoryDragStart(cat, $event)"
+          @dragover="onCategoryDragOver(cat, $event)"
+          @dragleave="onCategoryDragLeave(cat, $event)"
+          @drop="onCategoryDrop(cat, $event)"
+          @dragend="onDragEnd"
         >
           <span
             v-if="settings.showCategoryCounts !== false"
@@ -1355,7 +1539,7 @@ function hostOf(url: string): string {
             data-diy-group="site-cards"
             :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
             :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
-            :draggable="settings.sortMode === 'manual' && !selectionMode"
+            :draggable="(settings.sortMode === 'manual' && !selectionMode) || (selectionMode && isSelected(item.id))"
             class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-10 hover:border-primary/30 hover:bg-base-content/10"
             :class="[
               {
@@ -1441,7 +1625,7 @@ function hostOf(url: string): string {
             data-diy-group="site-cards"
             :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
             :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
-            :draggable="settings.sortMode === 'manual' && !selectionMode"
+            :draggable="(settings.sortMode === 'manual' && !selectionMode) || (selectionMode && isSelected(item.id))"
             class="group flex items-center justify-between gap-2 rounded-xl border border-base-content/10 bg-base-200/55 px-2.5 py-2 transition-colors hover:border-primary/40 hover:bg-base-200/85"
             :class="[
               {
@@ -1532,12 +1716,21 @@ function hostOf(url: string): string {
           data-diy-group="category-cards"
           :data-diy-label="`${isZh ? '分类' : 'Category'}: ${cat.name}`"
           :data-diy-group-label="isZh ? '全部分类卡片' : 'All Category Cards'"
+          :draggable="settings.sortMode === 'manual' && !selectionMode"
           class="card relative border border-base-content/10 shadow-sm transition-all hover:shadow-md"
           :class="[
             surfaceClass,
+            settings.sortMode === 'manual' && !selectionMode ? 'cursor-grab active:cursor-grabbing' : '',
+            draggedCatId === cat.id ? 'opacity-50 scale-[0.98]' : '',
+            dragOverCatId === cat.id ? 'border-primary ring-2 ring-primary shadow-lg' : '',
             getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards'),
           ]"
           :style="categoryTileCardStyle(cat)"
+          @dragstart="onCategoryDragStart(cat, $event)"
+          @dragover="onCategoryDragOver(cat, $event)"
+          @dragleave="onCategoryDragLeave(cat, $event)"
+          @drop="onCategoryDrop(cat, $event)"
+          @dragend="onDragEnd"
         >
         <div
           class="card-body p-4"
@@ -1755,13 +1948,13 @@ function hostOf(url: string): string {
                   data-diy-group="site-cards"
                   :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
                   :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
-                  :draggable="settings.sortMode === 'manual' && !selectionMode"
+                  :draggable="(settings.sortMode === 'manual' && !selectionMode) || (selectionMode && isSelected(item.id))"
                   class="group relative flex flex-col items-center justify-center rounded-xl border border-transparent p-1.5 text-center transition-all hover:z-10 hover:border-primary/35 hover:bg-base-content/10"
                   :class="[
                     {
                       'ring-2 ring-primary/60': dragOverItemId === item.id,
-                      'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
-                      'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
+                      'ring-1 ring-inset ring-primary bg-primary/12': selectionMode && isSelected(item.id),
+                      'cursor-grab': (settings.sortMode === 'manual' && !selectionMode) || (selectionMode && isSelected(item.id)),
                       'tooltip tooltip-top': settings.floatingIconLabels && !selectionMode,
                     },
                     getDiyHoverClassFor(`site:${item.id}`, 'site-cards'),
@@ -1776,7 +1969,7 @@ function hostOf(url: string): string {
                   <input
                     v-if="selectionMode"
                     type="checkbox"
-                    class="checkbox checkbox-primary checkbox-xs absolute top-1 left-1 pointer-events-none"
+                    class="checkbox checkbox-primary checkbox-xs absolute top-0.5 left-0.5 z-10 scale-85 pointer-events-none"
                     :checked="isSelected(item.id)"
                     tabindex="-1"
                   />
@@ -1822,7 +2015,7 @@ function hostOf(url: string): string {
                   data-diy-group="site-cards"
                   :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
                   :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
-                  :draggable="settings.sortMode === 'manual' && !selectionMode"
+                  :draggable="(settings.sortMode === 'manual' && !selectionMode) || (selectionMode && isSelected(item.id))"
                   class="group flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-base-content/10"
                   :class="[
                     {
@@ -1942,9 +2135,21 @@ function hostOf(url: string): string {
         data-diy-group="category-cards"
         :data-diy-label="`${isZh ? '分类' : 'Category'}: ${cat.name}`"
         :data-diy-group-label="isZh ? '全部分类卡片' : 'All Category Cards'"
-        class="relative rounded-2xl border border-base-content/10 p-3 sm:p-4 shadow-sm transition-colors"
-        :class="[surfaceClass, getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards')]"
+        :draggable="settings.sortMode === 'manual' && !selectionMode"
+        class="relative rounded-2xl border border-base-content/10 p-3 sm:p-4 shadow-sm transition-all"
+        :class="[
+          surfaceClass,
+          settings.sortMode === 'manual' && !selectionMode ? 'cursor-grab active:cursor-grabbing' : '',
+          draggedCatId === cat.id ? 'opacity-50 scale-[0.99]' : '',
+          dragOverCatId === cat.id ? 'border-primary ring-2 ring-primary shadow-lg' : '',
+          getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards'),
+        ]"
         :style="getDiyStyleFor(`cat:${cat.id}`, 'category-cards')"
+        @dragstart="onCategoryDragStart(cat, $event)"
+        @dragover="onCategoryDragOver(cat, $event)"
+        @dragleave="onCategoryDragLeave(cat, $event)"
+        @drop="onCategoryDrop(cat, $event)"
+        @dragend="onDragEnd"
       >
         <!-- Category Header (full width for title, zero button squeeze) -->
         <div class="flex min-w-0 items-center">
@@ -2114,7 +2319,7 @@ function hostOf(url: string): string {
                   data-diy-group="site-cards"
                   :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
                   :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
-                  :draggable="settings.sortMode === 'manual' && !selectionMode"
+                  :draggable="(settings.sortMode === 'manual' && !selectionMode) || (selectionMode && isSelected(item.id))"
                   class="group relative flex flex-col justify-between rounded-xl border border-base-content/10 bg-base-200/60 p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-base-200/80 hover:shadow-md"
                   :class="[
                     {
@@ -2252,13 +2457,13 @@ function hostOf(url: string): string {
                   data-diy-group="site-cards"
                   :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
                   :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
-                  :draggable="settings.sortMode === 'manual' && !selectionMode"
+                  :draggable="(settings.sortMode === 'manual' && !selectionMode) || (selectionMode && isSelected(item.id))"
                   class="group relative flex w-full flex-col items-center justify-center rounded-2xl border border-transparent p-1.5 text-center transition-all hover:z-10 hover:border-primary/30 hover:bg-base-content/10"
                   :class="[
                     {
                       'ring-2 ring-primary/60': dragOverItemId === item.id,
-                      'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
-                      'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
+                      'ring-1 ring-inset ring-primary bg-primary/12': selectionMode && isSelected(item.id),
+                      'cursor-grab': (settings.sortMode === 'manual' && !selectionMode) || (selectionMode && isSelected(item.id)),
                     },
                     getDiyHoverClassFor(`site:${item.id}`, 'site-cards'),
                   ]"

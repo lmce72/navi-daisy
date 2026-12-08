@@ -1933,15 +1933,51 @@ export function useNavigationStore() {
     })
   }
 
-  function moveItemToSubcategory(itemId: string, categoryId: string, subcategoryId?: string) {
-    const item = items.value.find((i) => i.id === itemId)
-    if (!item) return
-    item.categoryId = categoryId
-    if (subcategoryId) {
-      item.subcategoryId = subcategoryId
-    } else {
-      delete item.subcategoryId
+  function batchMoveItems(ids: string[], categoryId: string, subcategoryId?: string) {
+    if (ids.length === 0) return
+    const cat = categories.value.find((c) => c.id === categoryId)
+    if (!cat) return
+    const idSet = new Set(ids)
+    const matched = items.value.filter((i) => idSet.has(i.id))
+    if (matched.length === 0) return
+    pushUndoSnapshot(`batch-move:${matched.length}`)
+    for (const item of matched) {
+      item.categoryId = categoryId
+      if (subcategoryId) {
+        item.subcategoryId = subcategoryId
+      } else {
+        delete item.subcategoryId
+      }
     }
+    const sub = subcategoryId
+      ? (cat.subcategories || []).find((s) => s.id === subcategoryId)
+      : undefined
+    const destLabel = sub ? `${cat.name} / ${sub.name}` : cat.name
+    pushToast(
+      settings.value.locale === 'zh'
+        ? `已移动 ${matched.length} 个站点至「${destLabel}」`
+        : `Moved ${matched.length} site(s) to "${destLabel}"`,
+      'success',
+      true,
+    )
+  }
+
+  function moveItemToSubcategory(itemId: string, categoryId: string, subcategoryId?: string) {
+    batchMoveItems([itemId], categoryId, subcategoryId)
+  }
+
+  function reorderCategory(sourceCatId: string, targetCatId: string) {
+    if (settings.value.sortMode !== 'manual' || sourceCatId === targetCatId) return
+    const ordered = [...categories.value].sort((a, b) => a.order - b.order)
+    const sourceIdx = ordered.findIndex((c) => c.id === sourceCatId)
+    const targetIdx = ordered.findIndex((c) => c.id === targetCatId)
+    if (sourceIdx < 0 || targetIdx < 0) return
+    const [moved] = ordered.splice(sourceIdx, 1)
+    if (!moved) return
+    ordered.splice(targetIdx, 0, moved)
+    ordered.forEach((cat, idx) => {
+      cat.order = idx
+    })
   }
 
   function addCategory(name: string, icon: string, subcategories?: Array<{ id?: string; name: string; icon?: string }>) {
@@ -2957,8 +2993,10 @@ export function useNavigationStore() {
     updateItem,
     deleteItem,
     batchDeleteItems,
+    batchMoveItems,
     togglePin,
     reorderItem,
+    reorderCategory,
     moveItemToSubcategory,
     addCategory,
     updateCategory,
