@@ -368,35 +368,45 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '固定置顶卡片' : 'Pinned Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card relative overflow-visible border border-base-content/10 shadow-sm"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-20"
       :class="[surfaceClass, openCardSettings === 'pinned' ? 'z-30' : '', getDiyHoverClassFor('quick-pinned', 'quick-cards')]"
       :style="getDiyStyleFor('quick-pinned', 'quick-cards')"
     >
       <div class="card-body p-4">
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
+        <div class="mb-2 flex min-w-0 items-center">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
             <Pin class="h-3.5 w-3.5 shrink-0 text-primary" />
-            <span>{{ t.sections.pinned }}</span>
-            <span v-if="settings.showQuickCardBadges !== false" class="badge badge-ghost badge-xs">
+            <span class="truncate">{{ t.sections.pinned }}</span>
+            <span v-if="settings.showQuickCardBadges !== false" class="badge badge-ghost badge-xs shrink-0">
               {{ pinnedItems.length }}
             </span>
           </h2>
-          <div class="flex items-center gap-1 text-sm font-medium tabular-nums">
+        </div>
+
+        <!-- Zero-footprint Floating Hover Action Pill (reveals only when hovering the top-right button zone) -->
+        <div
+          class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs font-medium tabular-nums shadow-md backdrop-blur-xl transition-opacity duration-150"
+          :class="
+            editingPinned || openCardSettings === 'pinned'
+              ? 'opacity-100'
+              : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100'
+          "
+        >
             <template v-if="pinnedTotalPages > 1">
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
                 :disabled="pinnedPage <= 1"
                 @click="pinnedPage--"
               >
-                <ChevronLeft class="h-4 w-4" />
+                <ChevronLeft class="h-3.5 w-3.5" />
               </button>
               <span class="inline-flex items-center px-0.5 opacity-90">
                 <input
                   type="text"
                   inputmode="numeric"
                   :value="pinnedPage"
-                  class="w-7 rounded-md bg-transparent px-0.5 text-center text-sm font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
+                  class="w-6 rounded-md bg-transparent px-0.5 text-center text-xs font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
                   :aria-label="settings.locale === 'zh' ? '跳转页码' : 'Jump to page'"
                   @focus="($event.target as HTMLInputElement).select()"
                   @keydown.enter="commitPageInput('pinned', $event); ($event.target as HTMLInputElement).blur()"
@@ -406,17 +416,17 @@ function openUrl(url: string) {
               </span>
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
                 :disabled="pinnedPage >= pinnedTotalPages"
                 @click="pinnedPage++"
               >
-                <ChevronRight class="h-4 w-4" />
+                <ChevronRight class="h-3.5 w-3.5" />
               </button>
             </template>
             <button
               type="button"
-              class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
-              :class="editingPinned ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :class="editingPinned ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
               :title="settings.locale === 'zh' ? '编辑固定置顶' : 'Edit Pinned'"
               @click="togglePinnedEditor"
             >
@@ -428,8 +438,8 @@ function openUrl(url: string) {
             <div class="relative">
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
-                :class="openCardSettings === 'pinned' ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :class="openCardSettings === 'pinned' ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
                 :title="settings.locale === 'zh' ? '自定义视图' : 'Customize View'"
                 @click.stop="openCardSettings = openCardSettings === 'pinned' ? null : 'pinned'"
               >
@@ -498,7 +508,6 @@ function openUrl(url: string) {
                 </div>
               </div>
             </div>
-          </div>
         </div>
 
         <!-- Inline Search-to-Pin & Quick-Add Box (visible in edit mode) -->
@@ -647,44 +656,53 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最常访问卡片' : 'Most Frequent Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card relative overflow-visible border border-base-content/10 shadow-sm"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-20"
       :class="[surfaceClass, openCardSettings === 'frequent' ? 'z-30' : '', getDiyHoverClassFor('quick-frequent', 'quick-cards')]"
       :style="getDiyStyleFor('quick-frequent', 'quick-cards')"
     >
       <div class="card-body p-4">
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
+        <div class="mb-2 flex min-w-0 items-center">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
             <Flame class="h-3.5 w-3.5 shrink-0 text-accent" />
-            <span>{{ t.sections.frequent }}</span>
+            <span class="truncate">{{ t.sections.frequent }}</span>
             <template v-if="settings.showQuickCardBadges !== false">
               <span
                 v-if="hasBrowserHistory"
-                class="badge badge-accent badge-soft badge-xs gap-1"
+                class="badge badge-accent badge-soft badge-xs shrink-0 gap-1"
                 :title="t.sections.fromHistory"
               >
                 <History class="h-3 w-3" />
                 {{ activeFrequentCount }}
               </span>
-              <span v-else class="badge badge-ghost badge-xs">{{ activeFrequentCount }}</span>
+              <span v-else class="badge badge-ghost badge-xs shrink-0">{{ activeFrequentCount }}</span>
             </template>
           </h2>
+        </div>
 
-          <div class="flex items-center gap-1">
-            <div v-if="frequentTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
+        <!-- Zero-footprint Floating Hover Action Pill (reveals only when hovering the top-right button zone) -->
+        <div
+          class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs font-medium tabular-nums shadow-md backdrop-blur-xl transition-opacity duration-150"
+          :class="
+            openCardSettings === 'frequent'
+              ? 'opacity-100'
+              : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100'
+          "
+        >
+            <div v-if="frequentTotalPages > 1" class="flex items-center gap-0.5 text-xs font-medium tabular-nums">
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
                 :disabled="frequentPage <= 1"
                 @click="frequentPage--"
               >
-                <ChevronLeft class="h-4 w-4" />
+                <ChevronLeft class="h-3.5 w-3.5" />
               </button>
               <span class="inline-flex items-center px-0.5 opacity-90">
                 <input
                   type="text"
                   inputmode="numeric"
                   :value="frequentPage"
-                  class="w-7 rounded-md bg-transparent px-0.5 text-center text-sm font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
+                  class="w-6 rounded-md bg-transparent px-0.5 text-center text-xs font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
                   :aria-label="settings.locale === 'zh' ? '跳转页码' : 'Jump to page'"
                   @focus="($event.target as HTMLInputElement).select()"
                   @keydown.enter="commitPageInput('frequent', $event); ($event.target as HTMLInputElement).blur()"
@@ -694,11 +712,11 @@ function openUrl(url: string) {
               </span>
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
                 :disabled="frequentPage >= frequentTotalPages"
                 @click="frequentPage++"
               >
-                <ChevronRight class="h-4 w-4" />
+                <ChevronRight class="h-3.5 w-3.5" />
               </button>
             </div>
 
@@ -706,8 +724,8 @@ function openUrl(url: string) {
             <div class="relative">
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
-                :class="openCardSettings === 'frequent' ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :class="openCardSettings === 'frequent' ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
                 :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
                 @click.stop="openCardSettings = openCardSettings === 'frequent' ? null : 'frequent'"
               >
@@ -782,7 +800,6 @@ function openUrl(url: string) {
                 </div>
               </div>
             </div>
-          </div>
         </div>
 
         <div ref="frequentBodyRef">
@@ -888,44 +905,53 @@ function openUrl(url: string) {
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最近访问卡片' : 'Recently Visited Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
-      class="card relative overflow-visible border border-base-content/10 shadow-sm"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-20"
       :class="[surfaceClass, openCardSettings === 'recent' ? 'z-30' : '', getDiyHoverClassFor('quick-recent', 'quick-cards')]"
       :style="getDiyStyleFor('quick-recent', 'quick-cards')"
     >
       <div class="card-body p-4">
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
+        <div class="mb-2 flex min-w-0 items-center">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
             <Clock class="h-3.5 w-3.5 shrink-0 text-secondary" />
-            <span>{{ t.sections.recent }}</span>
+            <span class="truncate">{{ t.sections.recent }}</span>
             <template v-if="settings.showQuickCardBadges !== false">
               <span
                 v-if="hasBrowserHistory"
-                class="badge badge-secondary badge-soft badge-xs gap-1"
+                class="badge badge-secondary badge-soft badge-xs shrink-0 gap-1"
                 :title="t.sections.fromHistory"
               >
                 <History class="h-3 w-3" />
                 {{ activeRecentCount }}
               </span>
-              <span v-else class="badge badge-ghost badge-xs">{{ activeRecentCount }}</span>
+              <span v-else class="badge badge-ghost badge-xs shrink-0">{{ activeRecentCount }}</span>
             </template>
           </h2>
+        </div>
 
-          <div class="flex items-center gap-1">
-            <div v-if="recentTotalPages > 1" class="flex items-center gap-1 text-sm font-medium tabular-nums">
+        <!-- Zero-footprint Floating Hover Action Pill (reveals only when hovering the top-right button zone) -->
+        <div
+          class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs font-medium tabular-nums shadow-md backdrop-blur-xl transition-opacity duration-150"
+          :class="
+            openCardSettings === 'recent'
+              ? 'opacity-100'
+              : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100'
+          "
+        >
+            <div v-if="recentTotalPages > 1" class="flex items-center gap-0.5 text-xs font-medium tabular-nums">
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
                 :disabled="recentPage <= 1"
                 @click="recentPage--"
               >
-                <ChevronLeft class="h-4 w-4" />
+                <ChevronLeft class="h-3.5 w-3.5" />
               </button>
               <span class="inline-flex items-center px-0.5 opacity-90">
                 <input
                   type="text"
                   inputmode="numeric"
                   :value="recentPage"
-                  class="w-7 rounded-md bg-transparent px-0.5 text-center text-sm font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
+                  class="w-6 rounded-md bg-transparent px-0.5 text-center text-xs font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
                   :aria-label="settings.locale === 'zh' ? '跳转页码' : 'Jump to page'"
                   @focus="($event.target as HTMLInputElement).select()"
                   @keydown.enter="commitPageInput('recent', $event); ($event.target as HTMLInputElement).blur()"
@@ -935,11 +961,11 @@ function openUrl(url: string) {
               </span>
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
                 :disabled="recentPage >= recentTotalPages"
                 @click="recentPage++"
               >
-                <ChevronRight class="h-4 w-4" />
+                <ChevronRight class="h-3.5 w-3.5" />
               </button>
             </div>
 
@@ -947,7 +973,7 @@ function openUrl(url: string) {
             <div class="relative">
               <button
                 type="button"
-                class="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
                 :class="openCardSettings === 'recent' ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
                 :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
                 @click.stop="openCardSettings = openCardSettings === 'recent' ? null : 'recent'"
@@ -1019,7 +1045,6 @@ function openUrl(url: string) {
                 </div>
               </div>
             </div>
-          </div>
         </div>
 
         <div ref="recentBodyRef">

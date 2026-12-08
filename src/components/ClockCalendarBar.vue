@@ -316,33 +316,38 @@ function onBoardCardClick(e: MouseEvent) {
       :style="getDiyStyleFor('widget-clock', 'widgets')"
     >
       <div class="card-body p-4">
-        <div class="flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 text-xs font-semibold opacity-70 mb-1">
-              <Clock class="h-3.5 w-3.5 text-primary" />
-              <span>{{ t.sections.clockCalendar }}</span>
-            </div>
-            <div class="font-bold tracking-tight tabular-nums text-3xl sm:text-4xl leading-none">
-              {{ timeText }}
-            </div>
-            <div class="mt-1.5 text-xs opacity-75">
-              {{ dateText }}
-            </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 text-xs font-semibold opacity-70 mb-1">
+            <Clock class="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span class="truncate">{{ t.sections.clockCalendar }}</span>
           </div>
+          <div class="font-bold tracking-tight tabular-nums text-3xl sm:text-4xl leading-none">
+            {{ timeText }}
+          </div>
+          <div class="mt-1.5 truncate text-xs opacity-75">
+            {{ dateText }}
+          </div>
+        </div>
 
-          <div
-            :class="{ 'tooltip tooltip-left': settings.floatingIconLabels && !calendarOpen }"
-            :data-tip="t.sections.clockCalendar"
+        <!-- Zero-footprint Floating Calendar Trigger (reveals on top-right button zone hover) -->
+        <div
+          class="absolute top-2.5 right-2.5 z-20 transition-opacity duration-150"
+          :class="[
+            { 'tooltip tooltip-left': settings.floatingIconLabels && !calendarOpen },
+            calendarOpen
+              ? 'opacity-100'
+              : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100',
+          ]"
+          :data-tip="t.sections.clockCalendar"
+        >
+          <button
+            type="button"
+            class="btn btn-sm btn-circle border border-base-content/15 shadow-md backdrop-blur-xl"
+            :class="calendarOpen ? 'btn-primary' : 'btn-ghost bg-base-100/92'"
+            @click="calendarOpen = !calendarOpen"
           >
-            <button
-              type="button"
-              class="btn btn-sm btn-circle"
-              :class="calendarOpen ? 'btn-primary' : 'btn-ghost bg-base-200/60'"
-              @click="calendarOpen = !calendarOpen"
-            >
-              <Calendar class="h-4 w-4" />
-            </button>
-          </div>
+            <Calendar class="h-4 w-4" />
+          </button>
         </div>
       </div>
 
@@ -407,7 +412,7 @@ function onBoardCardClick(e: MouseEvent) {
       data-diy-group="widgets"
       :data-diy-label="settings.locale === 'zh' ? '个人看板卡片' : 'Personal Board Card'"
       :data-diy-group-label="settings.locale === 'zh' ? '顶部小组件卡片' : 'Top Widget Cards'"
-      class="card group cursor-pointer border border-base-content/10 shadow-sm transition-colors hover:border-primary/40"
+      class="card group relative cursor-pointer border border-base-content/10 shadow-sm transition-colors hover:border-primary/40"
       :class="[surfaceClass, getDiyHoverClassFor('widget-board', 'widgets')]"
       :style="getDiyStyleFor('widget-board', 'widgets')"
       @mouseenter="boardHovered = true"
@@ -415,7 +420,7 @@ function onBoardCardClick(e: MouseEvent) {
       @click="onBoardCardClick"
     >
       <div class="card-body p-4">
-        <div class="mb-2 flex items-center justify-between gap-1.5">
+        <div class="mb-2 flex min-w-0 items-center">
           <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
             <AppIcon
               :name="activeBoardDoc?.icon || 'lucide:layout-dashboard'"
@@ -423,65 +428,69 @@ function onBoardCardClick(e: MouseEvent) {
             />
             <span class="truncate">{{ activeBoardDoc?.title || t.sections.boardCard }}</span>
           </h2>
+        </div>
 
-          <div class="flex shrink-0 items-center gap-0.5">
-            <template v-if="boardDocs.length > 1">
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-                :title="settings.locale === 'zh' ? '上一个文档' : 'Previous document'"
-                @click.stop="stepBoardDoc(-1)"
-              >
-                <ChevronLeft class="h-3.5 w-3.5" />
-              </button>
-              <span class="px-0.5 text-[11px] font-medium tabular-nums opacity-70">
-                {{ activeBoardIndex + 1 }}/{{ boardDocs.length }}
-              </span>
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-                :title="settings.locale === 'zh' ? '下一个文档' : 'Next document'"
-                @click.stop="stepBoardDoc(1)"
-              >
-                <ChevronRight class="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
-                :class="settings.boardAutoRotate ? 'bg-primary/15 text-primary' : 'opacity-65 hover:opacity-100'"
-                :title="
-                  settings.boardAutoRotate
-                    ? settings.locale === 'zh'
-                      ? `自动切换已开启（每 ${settings.boardRotateInterval || 8} 秒，悬停暂停）`
-                      : `Auto-rotate ON (${settings.boardRotateInterval || 8}s, pauses on hover)`
-                    : settings.locale === 'zh'
-                      ? '开启卡片自动轮播切换'
-                      : 'Enable auto-rotate'
-                "
-                @click.stop="toggleBoardAutoRotate"
-              >
-                <Pause v-if="settings.boardAutoRotate" class="h-3 w-3" />
-                <Play v-else class="h-3 w-3" />
-              </button>
-            </template>
-
+        <!-- Zero-footprint Floating Action Pill (reveals only when hovering top-right button zone) -->
+        <div
+          class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150 opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100"
+          @click.stop
+        >
+          <template v-if="boardDocs.length > 1">
             <button
               type="button"
-              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-65 transition-opacity group-hover:opacity-100"
-              :title="settings.locale === 'zh' ? '新建看板文档' : 'New board document'"
-              @click.stop="addNewBoardDocAndEdit"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :title="settings.locale === 'zh' ? '上一个文档' : 'Previous document'"
+              @click.stop="stepBoardDoc(-1)"
             >
-              <Plus class="h-3.5 w-3.5" />
+              <ChevronLeft class="h-3.5 w-3.5" />
+            </button>
+            <span class="px-0.5 text-[11px] font-medium tabular-nums opacity-75">
+              {{ activeBoardIndex + 1 }}/{{ boardDocs.length }}
+            </span>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :title="settings.locale === 'zh' ? '下一个文档' : 'Next document'"
+              @click.stop="stepBoardDoc(1)"
+            >
+              <ChevronRight class="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-65 transition-opacity group-hover:opacity-100"
-              :title="t.sections.boardEdit"
-              @click.stop="boardEditorOpen = true"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :class="settings.boardAutoRotate ? 'bg-primary/15 text-primary' : 'opacity-70 hover:opacity-100'"
+              :title="
+                settings.boardAutoRotate
+                  ? settings.locale === 'zh'
+                    ? `自动切换已开启（每 ${settings.boardRotateInterval || 8} 秒，悬停暂停）`
+                    : `Auto-rotate ON (${settings.boardRotateInterval || 8}s, pauses on hover)`
+                  : settings.locale === 'zh'
+                    ? '开启卡片自动轮播切换'
+                    : 'Enable auto-rotate'
+              "
+              @click.stop="toggleBoardAutoRotate"
             >
-              <PenLine class="h-3.5 w-3.5" />
+              <Pause v-if="settings.boardAutoRotate" class="h-3 w-3" />
+              <Play v-else class="h-3 w-3" />
             </button>
-          </div>
+          </template>
+
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-75 hover:opacity-100"
+            :title="settings.locale === 'zh' ? '新建看板文档' : 'New board document'"
+            @click.stop="addNewBoardDocAndEdit"
+          >
+            <Plus class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-75 hover:opacity-100"
+            :title="t.sections.boardEdit"
+            @click.stop="boardEditorOpen = true"
+          >
+            <PenLine class="h-3.5 w-3.5" />
+          </button>
         </div>
 
         <Transition

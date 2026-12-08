@@ -972,53 +972,62 @@ function hostOf(url: string): string {
         data-diy-group="category-cards"
         :data-diy-label="`${isZh ? '分类面板' : 'Category Panel'}: ${activeIconCategory.name}`"
         :data-diy-group-label="isZh ? '全部分类卡片' : 'All Category Cards'"
-        class="rounded-2xl border border-primary/25 p-4 shadow-md transition-all"
+        class="relative rounded-2xl border border-primary/25 p-4 shadow-md transition-all"
         :class="[surfaceClass, getDiyHoverClassFor(`cat:${activeIconCategory.id}`, 'category-cards')]"
         :style="getDiyStyleFor(`cat:${activeIconCategory.id}`, 'category-cards')"
       >
-        <div class="mb-3 flex items-center justify-between gap-2 border-b border-base-content/10 pb-2.5">
+        <div class="mb-3 flex min-w-0 items-center border-b border-base-content/10 pb-2.5">
           <h3 class="flex min-w-0 items-center gap-2 text-base font-bold">
-            <AppIcon :name="activeIconCategory.icon" size-class="h-4 w-4 text-primary" />
+            <AppIcon :name="activeIconCategory.icon" size-class="h-4 w-4 shrink-0 text-primary" />
             <span class="truncate">{{ activeIconCategory.name }}</span>
-            <span class="badge badge-primary badge-soft badge-sm">
+            <span class="badge badge-primary badge-soft badge-sm shrink-0">
               {{ itemsForCategory(activeIconCategory.id).length }}
             </span>
           </h3>
-          <div class="flex shrink-0 items-center gap-1">
-            <button
-              v-if="selectionMode"
-              type="button"
-              class="btn btn-xs"
-              :class="isCategoryAllSelected(activeIconCategory.id) ? 'btn-primary' : 'btn-ghost'"
-              @click="toggleSelectCategory(activeIconCategory.id)"
-            >
-              {{ t.batchSelect.selectCategory }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs gap-1"
-              @click="emit('add-site', activeIconCategory.id)"
-            >
-              <Plus class="h-3.5 w-3.5" />
-              <span class="hidden sm:inline">{{ t.addSite }}</span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-square"
-              :title="t.editCategory"
-              @click="emit('edit-category', activeIconCategory)"
-            >
-              <Pencil class="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-square"
-              :title="isZh ? '收起' : 'Close'"
-              @click="activeIconCatId = null"
-            >
-              <X class="h-3.5 w-3.5" />
-            </button>
-          </div>
+        </div>
+
+        <!-- Zero-footprint Floating Action Pill (reveals on top-right button zone hover) -->
+        <div
+          class="absolute top-3 right-3 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150"
+          :class="
+            selectionMode
+              ? 'opacity-100'
+              : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100'
+          "
+        >
+          <button
+            v-if="selectionMode"
+            type="button"
+            class="btn btn-xs h-6 min-h-0 rounded-full"
+            :class="isCategoryAllSelected(activeIconCategory.id) ? 'btn-primary' : 'btn-ghost'"
+            @click="toggleSelectCategory(activeIconCategory.id)"
+          >
+            {{ t.batchSelect.selectCategory }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :title="t.addSite"
+            @click="emit('add-site', activeIconCategory.id)"
+          >
+            <Plus class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :title="t.editCategory"
+            @click="emit('edit-category', activeIconCategory)"
+          >
+            <Pencil class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :title="isZh ? '收起' : 'Close'"
+            @click="activeIconCatId = null"
+          >
+            <X class="h-3.5 w-3.5" />
+          </button>
         </div>
 
         <div
@@ -1219,7 +1228,7 @@ function hostOf(url: string): string {
           data-diy-group="category-cards"
           :data-diy-label="`${isZh ? '分类' : 'Category'}: ${cat.name}`"
           :data-diy-group-label="isZh ? '全部分类卡片' : 'All Category Cards'"
-          class="card group/catcard border border-base-content/10 shadow-sm transition-all hover:shadow-md"
+          class="card relative border border-base-content/10 shadow-sm transition-all hover:shadow-md"
           :class="[
             surfaceClass,
             getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards'),
@@ -1230,7 +1239,7 @@ function hostOf(url: string): string {
           class="card-body p-4"
           :class="{ 'h-full flex flex-col overflow-hidden': settings.categoryTileUniformHeight && !cat.collapsed }"
         >
-          <div class="flex items-center justify-between gap-2" :class="{ 'mb-1.5': !cat.collapsed }">
+          <div class="flex min-w-0 items-center" :class="{ 'mb-1.5': !cat.collapsed }">
             <button
               type="button"
               class="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 py-0.5 text-left hover:bg-base-content/10"
@@ -1246,77 +1255,83 @@ function hostOf(url: string): string {
                 {{ itemsForCategory(cat.id).length }}
               </span>
             </button>
-            <div class="flex shrink-0 items-center gap-0.5">
+          </div>
+
+          <!-- Zero-footprint Floating Action Pill (reveals only when hovering top-right button zone) -->
+          <div
+            class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150"
+            :class="
+              selectionMode || mobileCatMenuId === cat.id
+                ? 'opacity-100'
+                : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100'
+            "
+          >
+            <button
+              v-if="selectionMode"
+              type="button"
+              class="btn btn-xs h-6 min-h-0 rounded-full"
+              :class="isCategoryAllSelected(cat.id) ? 'btn-primary' : 'btn-ghost'"
+              @click="toggleSelectCategory(cat.id)"
+            >
+              {{ t.batchSelect.selectCategory }}
+            </button>
+
+            <div class="hidden sm:flex items-center gap-0.5">
               <button
-                v-if="selectionMode"
                 type="button"
-                class="btn btn-xs"
-                :class="isCategoryAllSelected(cat.id) ? 'btn-primary' : 'btn-ghost'"
-                @click="toggleSelectCategory(cat.id)"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :title="t.addSite"
+                @click="emit('add-site', cat.id)"
               >
-                {{ t.batchSelect.selectCategory }}
+                <Plus class="h-3.5 w-3.5" />
               </button>
-
-              <!-- Desktop: hover-only actions -->
-              <div
-                class="hidden sm:flex items-center gap-0.5 opacity-0 pointer-events-none transition-opacity duration-150 group-hover/catcard:opacity-100 group-hover/catcard:pointer-events-auto"
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :title="t.editCategory"
+                @click="emit('edit-category', cat)"
               >
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-xs btn-circle"
-                  :title="t.addSite"
-                  @click="emit('add-site', cat.id)"
-                >
-                  <Plus class="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-xs btn-circle"
-                  :title="t.editCategory"
-                  @click="emit('edit-category', cat)"
-                >
-                  <Pencil class="h-3.5 w-3.5" />
-                </button>
-              </div>
+                <Pencil class="h-3.5 w-3.5" />
+              </button>
+            </div>
 
-              <!-- Mobile: compact overflow menu button -->
-              <div class="relative sm:hidden">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-xs btn-circle opacity-65 hover:opacity-100"
-                  @click.stop="mobileCatMenuId = mobileCatMenuId === cat.id ? null : cat.id"
-                >
-                  <MoreHorizontal class="h-4 w-4" />
-                </button>
-                <div
-                  v-if="mobileCatMenuId === cat.id"
-                  class="fixed inset-0 z-30"
-                  @click="mobileCatMenuId = null"
-                />
-                <ul
-                  v-if="mobileCatMenuId === cat.id"
-                  class="menu absolute right-0 top-full z-40 mt-1 w-36 rounded-xl border border-base-content/15 bg-base-100 p-1.5 shadow-xl text-xs"
-                >
-                  <li>
-                    <button
-                      type="button"
-                      @click="mobileCatMenuId = null; emit('add-site', cat.id)"
-                    >
-                      <Plus class="h-3.5 w-3.5" />
-                      {{ t.addSite }}
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      @click="mobileCatMenuId = null; emit('edit-category', cat)"
-                    >
-                      <Pencil class="h-3.5 w-3.5" />
-                      {{ t.editCategory }}
-                    </button>
-                  </li>
-                </ul>
-              </div>
+            <!-- Mobile: compact overflow menu button -->
+            <div class="relative sm:hidden">
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-75 hover:opacity-100"
+                @click.stop="mobileCatMenuId = mobileCatMenuId === cat.id ? null : cat.id"
+              >
+                <MoreHorizontal class="h-3.5 w-3.5" />
+              </button>
+              <div
+                v-if="mobileCatMenuId === cat.id"
+                class="fixed inset-0 z-30"
+                @click="mobileCatMenuId = null"
+              />
+              <ul
+                v-if="mobileCatMenuId === cat.id"
+                class="menu absolute right-0 top-full z-40 mt-1 w-36 rounded-xl border border-base-content/15 bg-base-100 p-1.5 shadow-xl text-xs"
+              >
+                <li>
+                  <button
+                    type="button"
+                    @click="mobileCatMenuId = null; emit('add-site', cat.id)"
+                  >
+                    <Plus class="h-3.5 w-3.5" />
+                    {{ t.addSite }}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    @click="mobileCatMenuId = null; emit('edit-category', cat)"
+                  >
+                    <Pencil class="h-3.5 w-3.5" />
+                    {{ t.editCategory }}
+                  </button>
+                </li>
+              </ul>
             </div>
           </div>
 
@@ -1532,55 +1547,64 @@ function hostOf(url: string): string {
         data-diy-group="category-cards"
         :data-diy-label="`${isZh ? '分类' : 'Category'}: ${cat.name}`"
         :data-diy-group-label="isZh ? '全部分类卡片' : 'All Category Cards'"
-        class="rounded-2xl border border-base-content/10 p-3 sm:p-4 shadow-sm transition-colors"
+        class="relative rounded-2xl border border-base-content/10 p-3 sm:p-4 shadow-sm transition-colors"
         :class="[surfaceClass, getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards')]"
         :style="getDiyStyleFor(`cat:${cat.id}`, 'category-cards')"
       >
-        <!-- Category Header -->
-        <div class="flex items-center justify-between gap-2">
+        <!-- Category Header (full width for title, zero button squeeze) -->
+        <div class="flex min-w-0 items-center">
           <button
             type="button"
-            class="flex min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-base-content/10"
+            class="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-base-content/10"
             @click="toggleCategoryCollapse(cat.id)"
           >
             <ChevronDown
               class="h-4 w-4 shrink-0 opacity-65 transition-transform duration-200"
               :class="{ '-rotate-90': cat.collapsed }"
             />
-            <AppIcon :name="cat.icon" size-class="h-4 w-4 text-primary" />
+            <AppIcon :name="cat.icon" size-class="h-4 w-4 shrink-0 text-primary" />
             <h3 class="truncate text-base font-bold">{{ cat.name }}</h3>
-            <span class="badge badge-ghost badge-sm">
+            <span class="badge badge-ghost badge-sm shrink-0">
               {{ itemsForCategory(cat.id).length }}
             </span>
           </button>
+        </div>
 
-          <div class="flex shrink-0 items-center gap-1">
-            <button
-              v-if="selectionMode"
-              type="button"
-              class="btn btn-xs"
-              :class="isCategoryAllSelected(cat.id) ? 'btn-primary' : 'btn-ghost'"
-              @click="toggleSelectCategory(cat.id)"
-            >
-              {{ t.batchSelect.selectCategory }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs gap-1"
-              @click="emit('add-site', cat.id)"
-            >
-              <Plus class="h-3.5 w-3.5" />
-              <span class="hidden sm:inline">{{ t.addSite }}</span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs btn-square"
-              :title="t.editCategory"
-              @click="emit('edit-category', cat)"
-            >
-              <Pencil class="h-3.5 w-3.5" />
-            </button>
-          </div>
+        <!-- Zero-footprint Floating Action Pill (reveals only when hovering top-right button zone) -->
+        <div
+          class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150"
+          :class="
+            selectionMode
+              ? 'opacity-100'
+              : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100'
+          "
+        >
+          <button
+            v-if="selectionMode"
+            type="button"
+            class="btn btn-xs h-6 min-h-0 rounded-full"
+            :class="isCategoryAllSelected(cat.id) ? 'btn-primary' : 'btn-ghost'"
+            @click="toggleSelectCategory(cat.id)"
+          >
+            {{ t.batchSelect.selectCategory }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 rounded-full px-2"
+            :title="t.addSite"
+            @click="emit('add-site', cat.id)"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            <span class="hidden sm:inline text-xs">{{ t.addSite }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :title="t.editCategory"
+            @click="emit('edit-category', cat)"
+          >
+            <Pencil class="h-3.5 w-3.5" />
+          </button>
         </div>
 
         <!-- Animated Accordion Content -->
