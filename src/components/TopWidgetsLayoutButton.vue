@@ -174,6 +174,30 @@ onBeforeUnmount(() => {
             <input v-model="settings.showRecent" type="checkbox" class="toggle toggle-primary toggle-xs" />
           </label>
         </div>
+
+        <!-- Stack / Merge Frequent & Recent into One Flippable Card -->
+        <label
+          v-if="settings.showFrequent && settings.showRecent"
+          class="flex cursor-pointer items-center justify-between gap-2 border-t border-base-content/10 pt-2"
+        >
+          <div>
+            <div class="font-medium">
+              {{ isZh ? '合并最常/最近访问为单卡' : 'Stack Frequent & Recent Card' }}
+            </div>
+            <div class="text-[10.5px] opacity-65">
+              {{
+                settings.mergeFrequentRecentCard !== false
+                  ? isZh ? '合并为单张叠卡，卡片内翻页切换' : 'Combined in 1 card with in-card flip'
+                  : isZh ? '拆分为两张独立卡片显示' : 'Shown as two separate cards'
+              }}
+            </div>
+          </div>
+          <input
+            v-model="settings.mergeFrequentRecentCard"
+            type="checkbox"
+            class="toggle toggle-primary toggle-xs"
+          />
+        </label>
       </div>
     </div>
   </div>

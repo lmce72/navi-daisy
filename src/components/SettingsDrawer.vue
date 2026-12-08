@@ -1141,6 +1141,17 @@ function handleWallpaperUpload(e: Event) {
               <span>{{ t.sections.frequent }}</span>
               <input v-model="settings.showFrequent" type="checkbox" class="toggle toggle-primary toggle-xs" />
             </label>
+            <label
+              v-if="settings.showFrequent && settings.showRecent"
+              class="flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-base-100/60 px-2.5 py-1.5 text-xs"
+            >
+              <span>{{ settings.locale === 'zh' ? '合并最常与最近访问为单卡（翻页切换）' : 'Stack Frequent & Recent into 1 card' }}</span>
+              <input
+                v-model="settings.mergeFrequentRecentCard"
+                type="checkbox"
+                class="toggle toggle-primary toggle-xs"
+              />
+            </label>
             <label class="flex cursor-pointer items-center justify-between text-sm">
               <span>{{ t.directAI }}</span>
               <input v-model="settings.showAIBar" type="checkbox" class="toggle toggle-primary toggle-xs" />

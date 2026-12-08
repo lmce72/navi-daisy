@@ -149,6 +149,13 @@ const settings = ref<AppSettings>({
   defaultViewMode: defaultViews.viewMode,
   boardDocs: initialBoard.docs,
   activeBoardDocId: initialBoard.activeId,
+  clockTimezones:
+    Array.isArray(loadedSettings.clockTimezones) && loadedSettings.clockTimezones.length > 0
+      ? loadedSettings.clockTimezones
+      : [...DEFAULT_SETTINGS.clockTimezones],
+  clockStackModules: Array.isArray(loadedSettings.clockStackModules)
+    ? loadedSettings.clockStackModules
+    : [],
   diyStyles: {
     ...(loadedSettings.diyStyles || {}),
   },
@@ -1124,6 +1131,17 @@ function mergeIncomingSettings(incoming: Partial<AppSettings>) {
       ...(settings.value.fonts || {}),
       ...(incoming.fonts || {}),
     },
+    clockTimezones:
+      Array.isArray(incoming.clockTimezones) && incoming.clockTimezones.length > 0
+        ? incoming.clockTimezones
+        : Array.isArray(settings.value.clockTimezones) && settings.value.clockTimezones.length > 0
+          ? settings.value.clockTimezones
+          : [...DEFAULT_SETTINGS.clockTimezones],
+    clockStackModules: Array.isArray(incoming.clockStackModules)
+      ? incoming.clockStackModules
+      : Array.isArray(settings.value.clockStackModules)
+        ? settings.value.clockStackModules
+        : [...DEFAULT_SETTINGS.clockStackModules],
   }
 }
 

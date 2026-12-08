@@ -117,6 +117,14 @@ export interface BoardDoc {
   updatedAt?: number
 }
 
+export interface ClockTimezoneItem {
+  id: string
+  label: string
+  timeZone: string // 'local' or IANA e.g. 'Asia/Tokyo'
+}
+
+export type ClockStackModule = 'stopwatch' | 'countdown' | 'weather'
+
 export interface FontSettings {
   latinFamily: string
   latinUrl: string
@@ -155,6 +163,7 @@ export interface AppSettings {
   showCollectedBadge: boolean
   showRecent: boolean
   showFrequent: boolean
+  mergeFrequentRecentCard: boolean
   frequentLimit: number
   recentLimit: number
   quickCardPageSize: number
@@ -169,6 +178,15 @@ export interface AppSettings {
   categoryTileUniformHeight: boolean
   categoryTileFixedHeight: number
   showClockCalendar: boolean
+  clockTimezones: ClockTimezoneItem[]
+  clockShowSeconds: boolean
+  clockUse24Hour: boolean
+  clockShowWeather: boolean
+  clockWeatherCity: string
+  clockWeatherUnit: 'c' | 'f'
+  clockShowLunarAlmanac: boolean
+  clockShowDayHighlights: boolean
+  clockStackModules: ClockStackModule[]
   showBoardCard: boolean
   boardTitle: string
   boardIcon: string

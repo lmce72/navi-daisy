@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ArrowLeftRight,
   BookmarkPlus,
   Check,
   ChevronLeft,
@@ -129,9 +130,26 @@ function collectHistoryEntry(entry: { domain: string; title: string; url: string
 const pinnedBodyRef = ref<HTMLElement | null>(null)
 const frequentBodyRef = ref<HTMLElement | null>(null)
 const recentBodyRef = ref<HTMLElement | null>(null)
+const mergedBodyRef = ref<HTMLElement | null>(null)
 const autoPinnedPageSize = ref(6)
 const autoFrequentPageSize = ref(6)
 const autoRecentPageSize = ref(6)
+
+const activeHistoryStackTab = ref<'frequent' | 'recent'>('frequent')
+const showMergedHistoryCard = computed(
+  () =>
+    settings.value.mergeFrequentRecentCard !== false &&
+    settings.value.showFrequent &&
+    settings.value.showRecent,
+)
+
+function setHistoryStackTab(tab: 'frequent' | 'recent') {
+  activeHistoryStackTab.value = tab
+}
+
+function toggleHistoryStackTab() {
+  activeHistoryStackTab.value = activeHistoryStackTab.value === 'frequent' ? 'recent' : 'frequent'
+}
 
 function computeThreeRowCapacity(
   el: HTMLElement | null,
@@ -170,14 +188,25 @@ function recalcAutoCapacities() {
     false,
     settings.value.showPinnedLabels !== false,
   )
+  const freqEl = showMergedHistoryCard.value ? mergedBodyRef.value : frequentBodyRef.value
+  const recentEl = showMergedHistoryCard.value ? mergedBodyRef.value : recentBodyRef.value
   autoFrequentPageSize.value = computeThreeRowCapacity(
-    frequentBodyRef.value,
+    freqEl,
     Boolean(settings.value.showClickCounts),
   )
-  autoRecentPageSize.value = computeThreeRowCapacity(recentBodyRef.value, false)
+  autoRecentPageSize.value = computeThreeRowCapacity(recentEl, false)
 }
 
 let resizeObserver: ResizeObserver | null = null
+
+function rebindResizeObserver() {
+  if (!resizeObserver) return
+  resizeObserver.disconnect()
+  if (pinnedBodyRef.value) resizeObserver.observe(pinnedBodyRef.value)
+  if (frequentBodyRef.value) resizeObserver.observe(frequentBodyRef.value)
+  if (recentBodyRef.value) resizeObserver.observe(recentBodyRef.value)
+  if (mergedBodyRef.value) resizeObserver.observe(mergedBodyRef.value)
+}
 
 onMounted(() => {
   nextTick(recalcAutoCapacities)
@@ -185,9 +214,7 @@ onMounted(() => {
     resizeObserver = new ResizeObserver(() => {
       recalcAutoCapacities()
     })
-    if (pinnedBodyRef.value) resizeObserver.observe(pinnedBodyRef.value)
-    if (frequentBodyRef.value) resizeObserver.observe(frequentBodyRef.value)
-    if (recentBodyRef.value) resizeObserver.observe(recentBodyRef.value)
+    rebindResizeObserver()
   }
   window.addEventListener('resize', recalcAutoCapacities, { passive: true })
 })
@@ -208,15 +235,12 @@ watch(
     settings.value.showPinned,
     settings.value.showFrequent,
     settings.value.showRecent,
+    settings.value.mergeFrequentRecentCard,
+    activeHistoryStackTab.value,
   ],
   () => {
     nextTick(() => {
-      if (resizeObserver) {
-        resizeObserver.disconnect()
-        if (pinnedBodyRef.value) resizeObserver.observe(pinnedBodyRef.value)
-        if (frequentBodyRef.value) resizeObserver.observe(frequentBodyRef.value)
-        if (recentBodyRef.value) resizeObserver.observe(recentBodyRef.value)
-      }
+      rebindResizeObserver()
       recalcAutoCapacities()
     })
   },
@@ -263,7 +287,7 @@ const recentPageSize = computed(() =>
 const pinnedPage = ref(1)
 const frequentPage = ref(1)
 const recentPage = ref(1)
-const openCardSettings = ref<'pinned' | 'frequent' | 'recent' | null>(null)
+const openCardSettings = ref<'pinned' | 'frequent' | 'recent' | 'historyStack' | null>(null)
 
 function commitPageInput(target: 'pinned' | 'frequent' | 'recent', e: Event) {
   const input = e.target as HTMLInputElement
@@ -649,9 +673,475 @@ function openUrl(url: string) {
       </div>
     </div>
 
-    <!-- 2. Most Frequent -->
+    <!-- 2A. Merged Stackable Card: Most Frequent ↔ Recently Visited -->
     <div
-      v-if="settings.showFrequent"
+      v-if="showMergedHistoryCard"
+      data-diy-id="quick-history-stack"
+      data-diy-group="quick-cards"
+      :data-diy-label="settings.locale === 'zh' ? '最常/最近访问叠卡' : 'Frequent / Recent Stack Card'"
+      :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-20"
+      :class="[surfaceClass, openCardSettings === 'historyStack' ? 'z-30' : '', getDiyHoverClassFor('quick-history-stack', 'quick-cards')]"
+      :style="getDiyStyleFor('quick-history-stack', 'quick-cards')"
+    >
+      <div class="card-body flex flex-col p-4">
+        <!-- Header: Clickable to flip between Frequent & Recent -->
+        <div class="mb-2 flex min-w-0 items-center">
+          <button
+            type="button"
+            class="flex min-w-0 items-center gap-1.5 text-left text-sm font-semibold transition-opacity hover:opacity-80"
+            :title="
+              activeHistoryStackTab === 'frequent'
+                ? settings.locale === 'zh'
+                  ? '点击翻页至「最近访问」'
+                  : 'Click to flip to Recently Visited'
+                : settings.locale === 'zh'
+                  ? '点击翻页至「最常访问」'
+                  : 'Click to flip to Most Frequent'
+            "
+            @click="toggleHistoryStackTab"
+          >
+            <Flame
+              v-if="activeHistoryStackTab === 'frequent'"
+              class="h-3.5 w-3.5 shrink-0 text-accent"
+            />
+            <Clock v-else class="h-3.5 w-3.5 shrink-0 text-secondary" />
+            <span class="truncate">
+              {{ activeHistoryStackTab === 'frequent' ? t.sections.frequent : t.sections.recent }}
+            </span>
+            <template v-if="settings.showQuickCardBadges !== false">
+              <span
+                v-if="hasBrowserHistory"
+                class="badge badge-soft badge-xs shrink-0 gap-1"
+                :class="activeHistoryStackTab === 'frequent' ? 'badge-accent' : 'badge-secondary'"
+                :title="t.sections.fromHistory"
+              >
+                <History class="h-3 w-3" />
+                {{ activeHistoryStackTab === 'frequent' ? activeFrequentCount : activeRecentCount }}
+              </span>
+              <span v-else class="badge badge-ghost badge-xs shrink-0">
+                {{ activeHistoryStackTab === 'frequent' ? activeFrequentCount : activeRecentCount }}
+              </span>
+            </template>
+          </button>
+        </div>
+
+        <!-- Zero-footprint Floating Hover Action Pill (reveals only when hovering the top-right button zone) -->
+        <div
+          class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs font-medium tabular-nums shadow-md backdrop-blur-xl transition-opacity duration-150"
+          :class="
+            openCardSettings === 'historyStack'
+              ? 'opacity-100'
+              : 'opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100'
+          "
+        >
+          <!-- Flip between Frequent & Recent -->
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+            :class="activeHistoryStackTab === 'frequent' ? 'text-accent' : 'text-secondary'"
+            :title="
+              settings.locale === 'zh'
+                ? '翻页切换：最常访问 ↔ 最近访问'
+                : 'Flip card: Frequent ↔ Recent'
+            "
+            @click="toggleHistoryStackTab"
+          >
+            <ArrowLeftRight class="h-3.5 w-3.5" />
+          </button>
+
+          <!-- In-tab pagination -->
+          <div
+            v-if="
+              (activeHistoryStackTab === 'frequent' ? frequentTotalPages : recentTotalPages) > 1
+            "
+            class="flex items-center gap-0.5 text-xs font-medium tabular-nums"
+          >
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :disabled="
+                activeHistoryStackTab === 'frequent' ? frequentPage <= 1 : recentPage <= 1
+              "
+              @click="activeHistoryStackTab === 'frequent' ? frequentPage-- : recentPage--"
+            >
+              <ChevronLeft class="h-3.5 w-3.5" />
+            </button>
+            <span class="inline-flex items-center px-0.5 opacity-90">
+              <input
+                type="text"
+                inputmode="numeric"
+                :value="activeHistoryStackTab === 'frequent' ? frequentPage : recentPage"
+                class="w-6 rounded-md bg-transparent px-0.5 text-center text-xs font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
+                :aria-label="settings.locale === 'zh' ? '跳转页码' : 'Jump to page'"
+                @focus="($event.target as HTMLInputElement).select()"
+                @keydown.enter="
+                  commitPageInput(activeHistoryStackTab, $event);
+                  ($event.target as HTMLInputElement).blur()
+                "
+                @blur="commitPageInput(activeHistoryStackTab, $event)"
+              />
+              <span class="opacity-65">
+                /{{ activeHistoryStackTab === 'frequent' ? frequentTotalPages : recentTotalPages }}
+              </span>
+            </span>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :disabled="
+                activeHistoryStackTab === 'frequent'
+                  ? frequentPage >= frequentTotalPages
+                  : recentPage >= recentTotalPages
+              "
+              @click="activeHistoryStackTab === 'frequent' ? frequentPage++ : recentPage++"
+            >
+              <ChevronRight class="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <!-- Inline Quick Customize Popover -->
+          <div class="relative">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+              :class="openCardSettings === 'historyStack' ? 'bg-primary/15 text-primary' : 'opacity-75 hover:opacity-100'"
+              :title="settings.locale === 'zh' ? '自定义视图' : 'Customize view'"
+              @click.stop="openCardSettings = openCardSettings === 'historyStack' ? null : 'historyStack'"
+            >
+              <SlidersHorizontal class="h-3.5 w-3.5" />
+            </button>
+            <div
+              v-if="openCardSettings === 'historyStack'"
+              class="fixed inset-0 z-20"
+              @click="openCardSettings = null"
+            />
+            <div
+              v-if="openCardSettings === 'historyStack'"
+              class="absolute right-0 top-full z-30 mt-1.5 w-56 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
+              @click.stop
+            >
+              <label class="flex cursor-pointer items-center justify-between gap-2">
+                <span class="font-medium">
+                  {{ settings.locale === 'zh' ? '合并最常/最近为单卡' : 'Merge Frequent & Recent' }}
+                </span>
+                <input
+                  v-model="settings.mergeFrequentRecentCard"
+                  type="checkbox"
+                  class="toggle toggle-primary toggle-xs"
+                />
+              </label>
+              <div class="border-t border-base-content/10 pt-2 space-y-2">
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示访问次数' : 'Show visits' }}</span>
+                  <input v-model="settings.showClickCounts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
+                  <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示数量徽章' : 'Show count badge' }}</span>
+                  <input v-model="settings.showQuickCardBadges" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-2">
+                  <span>{{ settings.locale === 'zh' ? '显示已收录标记' : 'Show saved mark' }}</span>
+                  <input v-model="settings.showCollectedBadge" type="checkbox" class="toggle toggle-primary toggle-xs" />
+                </label>
+              </div>
+              <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                <div class="flex items-center gap-1">
+                  <span class="opacity-75">{{ settings.locale === 'zh' ? '每行列数' : 'Per row' }}</span>
+                  <button
+                    v-if="manualCols > 0"
+                    type="button"
+                    class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                    @click="resetAutoCols"
+                  >
+                    {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                  </button>
+                  <span v-else class="badge badge-ghost badge-xs">
+                    {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1 tabular-nums">
+                  <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(-1)">-</button>
+                  <span class="w-6 text-center font-semibold">{{ manualCols > 0 ? manualCols : '-' }}</span>
+                  <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(1)">+</button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                <div class="flex items-center gap-1">
+                  <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
+                  <button
+                    v-if="isManualPageSize"
+                    type="button"
+                    class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                    @click="resetAutoPageSize"
+                  >
+                    {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                  </button>
+                  <span v-else class="badge badge-ghost badge-xs">
+                    {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1 tabular-nums">
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                    @click="
+                      adjustPageSize(
+                        -1,
+                        activeHistoryStackTab === 'frequent' ? frequentPageSize : recentPageSize,
+                      )
+                    "
+                  >
+                    -
+                  </button>
+                  <span class="w-6 text-center font-semibold">
+                    {{ activeHistoryStackTab === 'frequent' ? frequentPageSize : recentPageSize }}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                    @click="
+                      adjustPageSize(
+                        1,
+                        activeHistoryStackTab === 'frequent' ? frequentPageSize : recentPageSize,
+                      )
+                    "
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stacked Body (Flips smoothly between Frequent & Recent) -->
+        <div ref="mergedBodyRef" class="flex-1">
+          <Transition name="quick-stack-fade" mode="out-in">
+            <!-- Tab 1: Frequent -->
+            <div v-if="activeHistoryStackTab === 'frequent'" key="stack-frequent">
+              <div
+                v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0"
+                :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+                :style="cardItemsGridStyle(!settings.showSiteUrl)"
+              >
+                <div
+                  v-for="entry in pagedHistoryFrequent"
+                  :key="entry.domain"
+                  class="group relative flex items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/60 min-h-8 transition-colors hover:border-accent/40 hover:bg-accent/10"
+                  :class="settings.showSiteUrl ? 'w-full min-w-0 px-2.5 py-1.5' : 'px-2 py-1.5 justify-center tooltip tooltip-top'"
+                  :data-tip="!settings.showSiteUrl ? `${entry.domain} (${entry.visits})` : undefined"
+                >
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                    :class="{ 'justify-center': !settings.showSiteUrl }"
+                    @click="openUrl(entry.url)"
+                  >
+                    <SiteIcon
+                      :icon="entry.icon"
+                      :url="entry.url"
+                      img-class="h-4 w-4 shrink-0 rounded object-contain"
+                      tone="solid"
+                    />
+                    <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
+                    <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ entry.visits }}</span>
+                  </button>
+                  <button
+                    v-if="!isUrlCollected(entry.url) || settings.showCollectedBadge"
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle shrink-0 transition-opacity"
+                    :class="[
+                      settings.showSiteUrl
+                        ? 'h-5 w-5 min-h-0'
+                        : 'absolute -top-1.5 -right-1.5 z-10 h-4 w-4 min-h-0 border border-base-content/15 bg-base-100/95 shadow-xs',
+                      isUrlCollected(entry.url)
+                        ? 'text-success opacity-75'
+                        : 'text-primary opacity-0 group-hover:opacity-100 focus:opacity-100',
+                    ]"
+                    :title="
+                      isUrlCollected(entry.url)
+                        ? settings.locale === 'zh'
+                          ? '已收录至导航页'
+                          : 'Already in bookmarks'
+                        : settings.locale === 'zh'
+                          ? '一键收录至 Inbox'
+                          : 'Save to Inbox'
+                    "
+                    @click.stop="collectHistoryEntry(entry)"
+                  >
+                    <Check v-if="isUrlCollected(entry.url)" class="h-3 w-3" />
+                    <BookmarkPlus v-else class="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                v-else-if="pagedFrequentItems.length > 0"
+                :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+                :style="cardItemsGridStyle(!settings.showSiteUrl)"
+              >
+                <button
+                  v-for="item in pagedFrequentItems"
+                  :key="item.id"
+                  :data-ctx-site-id="item.id"
+                  type="button"
+                  class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-accent/40 hover:bg-accent/10"
+                  :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"
+                  :data-tip="!settings.showSiteUrl ? `${item.title} (${item.clicks})` : undefined"
+                  @click="openItem(item)"
+                >
+                  <span
+                    v-if="item.icon && iconBgStyle(item.icon)"
+                    class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
+                    :style="iconBgStyle(item.icon)"
+                  >
+                    <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="solid" />
+                  </span>
+                  <SiteIcon
+                    v-else
+                    :icon="item.icon"
+                    :url="item.url"
+                    img-class="h-4 w-4 shrink-0 rounded object-contain"
+                    tone="solid"
+                  />
+                  <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
+                  <span v-if="settings.showClickCounts" class="badge badge-accent badge-soft badge-xs shrink-0">{{ item.clicks }}</span>
+                </button>
+              </div>
+
+              <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
+            </div>
+
+            <!-- Tab 2: Recent -->
+            <div v-else key="stack-recent">
+              <div
+                v-if="hasBrowserHistory && pagedHistoryRecent.length > 0"
+                :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+                :style="cardItemsGridStyle(!settings.showSiteUrl)"
+              >
+                <div
+                  v-for="entry in pagedHistoryRecent"
+                  :key="entry.domain"
+                  class="group relative flex items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/60 min-h-8 transition-colors hover:border-secondary/40 hover:bg-secondary/10"
+                  :class="settings.showSiteUrl ? 'w-full min-w-0 px-2.5 py-1.5' : 'px-2 py-1.5 justify-center tooltip tooltip-top'"
+                  :data-tip="!settings.showSiteUrl ? entry.domain : undefined"
+                >
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                    :class="{ 'justify-center': !settings.showSiteUrl }"
+                    @click="openUrl(entry.url)"
+                  >
+                    <SiteIcon
+                      :icon="entry.icon"
+                      :url="entry.url"
+                      img-class="h-4 w-4 shrink-0 rounded object-contain"
+                      tone="solid"
+                    />
+                    <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ entry.domain }}</span>
+                  </button>
+                  <button
+                    v-if="!isUrlCollected(entry.url) || settings.showCollectedBadge"
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle shrink-0 transition-opacity"
+                    :class="[
+                      settings.showSiteUrl
+                        ? 'h-5 w-5 min-h-0'
+                        : 'absolute -top-1.5 -right-1.5 z-10 h-4 w-4 min-h-0 border border-base-content/15 bg-base-100/95 shadow-xs',
+                      isUrlCollected(entry.url)
+                        ? 'text-success opacity-75'
+                        : 'text-primary opacity-0 group-hover:opacity-100 focus:opacity-100',
+                    ]"
+                    :title="
+                      isUrlCollected(entry.url)
+                        ? settings.locale === 'zh'
+                          ? '已收录至导航页'
+                          : 'Already in bookmarks'
+                        : settings.locale === 'zh'
+                          ? '一键收录至 Inbox'
+                          : 'Save to Inbox'
+                    "
+                    @click.stop="collectHistoryEntry(entry)"
+                  >
+                    <Check v-if="isUrlCollected(entry.url)" class="h-3 w-3" />
+                    <BookmarkPlus v-else class="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                v-else-if="pagedRecentItems.length > 0"
+                :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+                :style="cardItemsGridStyle(!settings.showSiteUrl)"
+              >
+                <button
+                  v-for="item in pagedRecentItems"
+                  :key="item.id"
+                  :data-ctx-site-id="item.id"
+                  type="button"
+                  class="btn btn-xs h-auto min-h-8 gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 font-normal hover:border-secondary/40 hover:bg-secondary/10"
+                  :class="settings.showSiteUrl ? 'w-full min-w-0 justify-start px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-top'"
+                  :data-tip="!settings.showSiteUrl ? item.title : undefined"
+                  @click="openItem(item)"
+                >
+                  <span
+                    v-if="item.icon && iconBgStyle(item.icon)"
+                    class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
+                    :style="iconBgStyle(item.icon)"
+                  >
+                    <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="solid" />
+                  </span>
+                  <SiteIcon
+                    v-else
+                    :icon="item.icon"
+                    :url="item.url"
+                    img-class="h-4 w-4 shrink-0 rounded object-contain"
+                    tone="solid"
+                  />
+                  <span v-if="settings.showSiteUrl" class="min-w-0 flex-1 truncate text-left text-xs font-medium">{{ item.title }}</span>
+                </button>
+              </div>
+
+              <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
+            </div>
+          </Transition>
+        </div>
+
+        <!-- Bottom Stack Indicator Dots (Frequent ↔ Recent) -->
+        <div class="mt-auto flex items-center justify-center gap-1.5 pt-2">
+          <button
+            type="button"
+            class="h-1.5 rounded-full transition-all"
+            :class="
+              activeHistoryStackTab === 'frequent'
+                ? 'w-4 bg-accent'
+                : 'w-1.5 bg-base-content/25 hover:bg-base-content/50'
+            "
+            :title="t.sections.frequent"
+            @click="setHistoryStackTab('frequent')"
+          />
+          <button
+            type="button"
+            class="h-1.5 rounded-full transition-all"
+            :class="
+              activeHistoryStackTab === 'recent'
+                ? 'w-4 bg-secondary'
+                : 'w-1.5 bg-base-content/25 hover:bg-base-content/50'
+            "
+            :title="t.sections.recent"
+            @click="setHistoryStackTab('recent')"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Most Frequent (Unmerged standalone card) -->
+    <div
+      v-if="settings.showFrequent && !showMergedHistoryCard"
       data-diy-id="quick-frequent"
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最常访问卡片' : 'Most Frequent Card'"
@@ -738,8 +1228,19 @@ function openUrl(url: string) {
               />
               <div
                 v-if="openCardSettings === 'frequent'"
-                class="absolute right-0 top-full z-30 mt-1.5 w-52 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
+                class="absolute right-0 top-full z-30 mt-1.5 w-56 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
+                @click.stop
               >
+                <label v-if="settings.showRecent" class="flex cursor-pointer items-center justify-between gap-2 border-b border-base-content/10 pb-2">
+                  <span class="font-medium">
+                    {{ settings.locale === 'zh' ? '合并最常/最近为单卡' : 'Merge Frequent & Recent' }}
+                  </span>
+                  <input
+                    v-model="settings.mergeFrequentRecentCard"
+                    type="checkbox"
+                    class="toggle toggle-primary toggle-xs"
+                  />
+                </label>
                 <label class="flex cursor-pointer items-center justify-between gap-2">
                   <span>{{ settings.locale === 'zh' ? '显示访问次数' : 'Show visits' }}</span>
                   <input v-model="settings.showClickCounts" type="checkbox" class="toggle toggle-primary toggle-xs" />
@@ -898,9 +1399,9 @@ function openUrl(url: string) {
       </div>
     </div>
 
-    <!-- 3. Recently Visited -->
+    <!-- 3. Recently Visited (Unmerged standalone card) -->
     <div
-      v-if="settings.showRecent"
+      v-if="settings.showRecent && !showMergedHistoryCard"
       data-diy-id="quick-recent"
       data-diy-group="quick-cards"
       :data-diy-label="settings.locale === 'zh' ? '最近访问卡片' : 'Recently Visited Card'"
@@ -987,8 +1488,19 @@ function openUrl(url: string) {
               />
               <div
                 v-if="openCardSettings === 'recent'"
-                class="absolute right-0 top-full z-30 mt-1.5 w-52 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
+                class="absolute right-0 top-full z-30 mt-1.5 w-56 space-y-2 rounded-2xl border border-base-content/15 bg-base-100/95 p-3 text-xs shadow-2xl backdrop-blur-xl"
+                @click.stop
               >
+                <label v-if="settings.showFrequent" class="flex cursor-pointer items-center justify-between gap-2 border-b border-base-content/10 pb-2">
+                  <span class="font-medium">
+                    {{ settings.locale === 'zh' ? '合并最常/最近为单卡' : 'Merge Frequent & Recent' }}
+                  </span>
+                  <input
+                    v-model="settings.mergeFrequentRecentCard"
+                    type="checkbox"
+                    class="toggle toggle-primary toggle-xs"
+                  />
+                </label>
                 <label class="flex cursor-pointer items-center justify-between gap-2">
                   <span>{{ settings.locale === 'zh' ? '显示网站名称' : 'Show site name' }}</span>
                   <input v-model="settings.showSiteUrl" type="checkbox" class="toggle toggle-primary toggle-xs" />
@@ -1142,3 +1654,18 @@ function openUrl(url: string) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.quick-stack-fade-enter-active,
+.quick-stack-fade-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.quick-stack-fade-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.quick-stack-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+</style>
