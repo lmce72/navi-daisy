@@ -5,6 +5,8 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
   Clock,
@@ -16,6 +18,7 @@ import {
   Pin,
   Plus,
   Search,
+  SlidersHorizontal,
   Tag,
   Trash2,
   X,
@@ -42,8 +45,81 @@ function siteIconBoxClass(icon?: string): string {
 const mobileCatMenuId = ref<string | null>(null)
 const sortMenuOpen = ref(false)
 const tagMenuOpen = ref(false)
+const layoutMenuOpen = ref(false)
 const tagSearchQuery = ref('')
 const toolbarRef = ref<HTMLElement | null>(null)
+
+// Per-category page index for Multi-Row Tile Fixed-Height Pagination
+const catTilePages = reactive<Record<string, number>>({})
+
+const categoryTileFixedHeightPx = computed(() =>
+  Math.min(560, Math.max(160, Math.round(Number(settings.value.categoryTileFixedHeight) || 280))),
+)
+
+const categoryTilePageSize = computed(() => {
+  const fixedH = categoryTileFixedHeightPx.value
+  // Reserve header (~34px), divider (~12px), card vertical padding (~32px), and pager footer (~32px)
+  const availH = Math.max(56, fixedH - 114)
+  if (settings.value.viewMode === 'icon') {
+    const cols = settings.value.floatingIconLabels ? 4 : 3
+    const rowH = settings.value.floatingIconLabels ? 56 : 74
+    const rows = Math.max(1, Math.floor(availH / rowH))
+    return rows * cols
+  }
+  // List view inside tile card: ~36px per row
+  return Math.max(1, Math.floor(availH / 38))
+})
+
+function categoryTileTotalPages(catId: string): number {
+  if (!settings.value.categoryTileUniformHeight) return 1
+  const total = itemsForCategory(catId).length
+  if (total === 0) return 1
+  return Math.max(1, Math.ceil(total / categoryTilePageSize.value))
+}
+
+function categoryTileCurrentPage(catId: string): number {
+  const max = categoryTileTotalPages(catId)
+  const cur = catTilePages[catId] || 1
+  return Math.min(Math.max(1, cur), max)
+}
+
+function setCategoryTilePage(catId: string, page: number) {
+  const max = categoryTileTotalPages(catId)
+  catTilePages[catId] = Math.min(Math.max(1, page), max)
+}
+
+function commitCategoryTilePageInput(catId: string, e: Event) {
+  const input = e.target as HTMLInputElement
+  const parsed = parseInt(input.value.trim(), 10)
+  const max = categoryTileTotalPages(catId)
+  if (!Number.isNaN(parsed)) {
+    const clamped = Math.min(Math.max(1, parsed), max)
+    catTilePages[catId] = clamped
+    input.value = String(clamped)
+  } else {
+    input.value = String(categoryTileCurrentPage(catId))
+  }
+}
+
+function pagedCategoryTileItems(catId: string): NavItem[] {
+  const all = itemsForCategory(catId)
+  if (!settings.value.categoryTileUniformHeight) return all
+  const size = categoryTilePageSize.value
+  const page = categoryTileCurrentPage(catId)
+  const start = (page - 1) * size
+  return all.slice(start, start + size)
+}
+
+function categoryTileCardStyle(cat: NavCategory) {
+  const diy = getDiyStyleFor(`cat:${cat.id}`, 'category-cards') || {}
+  if (settings.value.categoryTileUniformHeight && !cat.collapsed) {
+    return {
+      ...diy,
+      height: `${categoryTileFixedHeightPx.value}px`,
+    }
+  }
+  return diy
+}
 
 // Active category selected in Category Icon View
 const activeIconCatId = ref<string | null>(null)
@@ -110,16 +186,17 @@ const filteredTags = computed(() => {
 function closeToolbarMenus() {
   sortMenuOpen.value = false
   tagMenuOpen.value = false
+  layoutMenuOpen.value = false
 }
 
 function onGlobalPointerDown(e: MouseEvent) {
-  if (!sortMenuOpen.value && !tagMenuOpen.value) return
+  if (!sortMenuOpen.value && !tagMenuOpen.value && !layoutMenuOpen.value) return
   if (toolbarRef.value && toolbarRef.value.contains(e.target as Node)) return
   closeToolbarMenus()
 }
 
 function onToolbarKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && (sortMenuOpen.value || tagMenuOpen.value)) {
+  if (e.key === 'Escape' && (sortMenuOpen.value || tagMenuOpen.value || layoutMenuOpen.value)) {
     closeToolbarMenus()
   }
 }
@@ -415,8 +492,116 @@ function hostOf(url: string): string {
           </span>
         </div>
 
-        <!-- Right: Batch Edit + Expand/Collapse All -->
+        <!-- Right: Layout Popover + Batch Edit + Expand/Collapse All -->
         <div class="flex items-center gap-1.5">
+          <!-- Compact Grid & Multi-Row Tile Layout Settings Popover -->
+          <div class="relative">
+            <button
+              type="button"
+              class="btn btn-xs h-7 gap-1 rounded-xl"
+              :class="layoutMenuOpen ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
+              :title="isZh ? '卡片列数与高度排版' : 'Grid & tile layout'"
+              @click="layoutMenuOpen = !layoutMenuOpen; sortMenuOpen = false; tagMenuOpen = false"
+            >
+              <SlidersHorizontal class="h-3.5 w-3.5" />
+              <span class="hidden sm:inline">{{ isZh ? '排版' : 'Layout' }}</span>
+            </button>
+
+            <div v-if="layoutMenuOpen" class="fixed inset-0 z-30" @click="layoutMenuOpen = false" />
+
+            <div
+              v-if="layoutMenuOpen"
+              class="absolute right-0 top-full z-40 mt-1.5 w-64 space-y-3 rounded-2xl border border-base-content/15 bg-base-100 p-3 text-xs shadow-2xl"
+            >
+              <!-- Nav Grid Columns (Desktop 2-5) -->
+              <div class="space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium opacity-80">{{ isZh ? '导航每行卡片（桌面）' : 'Nav Cards / Row (PC)' }}</span>
+                  <span class="font-mono text-primary font-semibold">{{ settings.navGridColsDesktop }}</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1">
+                  <button
+                    v-for="n in [2, 3, 4, 5]"
+                    :key="n"
+                    type="button"
+                    class="btn btn-xs"
+                    :class="settings.navGridColsDesktop === n ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                    @click="settings.navGridColsDesktop = n"
+                  >
+                    {{ n }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Nav Grid Columns (Mobile 1-2) -->
+              <div class="flex items-center justify-between gap-2">
+                <span class="opacity-75">{{ isZh ? '手机端每行卡片' : 'Mobile Cards / Row' }}</span>
+                <div class="grid grid-cols-2 gap-1 w-24">
+                  <button
+                    v-for="n in [1, 2]"
+                    :key="n"
+                    type="button"
+                    class="btn btn-xs"
+                    :class="settings.navGridColsMobile === n ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                    @click="settings.navGridColsMobile = n"
+                  >
+                    {{ n }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Multi-Row Category Tile Height Mode -->
+              <template v-if="settings.categoryViewMode === 'tile'">
+                <div class="border-t border-base-content/10 pt-2.5 space-y-2">
+                  <label class="flex cursor-pointer items-center justify-between gap-2">
+                    <div>
+                      <div class="font-medium">{{ isZh ? '每行磁贴等高' : 'Uniform Row Height' }}</div>
+                      <div class="text-[10.5px] opacity-65">
+                        {{
+                          settings.categoryTileUniformHeight
+                            ? isZh ? '固定高度，超出卡片内翻页' : 'Fixed height + in-card pager'
+                            : isZh ? '灵活瀑布流，按条目自适应' : 'Flexible masonry by content'
+                        }}
+                      </div>
+                    </div>
+                    <input
+                      v-model="settings.categoryTileUniformHeight"
+                      type="checkbox"
+                      class="toggle toggle-primary toggle-xs"
+                    />
+                  </label>
+
+                  <div v-if="settings.categoryTileUniformHeight" class="space-y-1.5 pt-1">
+                    <div class="flex items-center justify-between">
+                      <span class="opacity-75">{{ isZh ? '固定高度' : 'Fixed Height' }}</span>
+                      <span class="font-mono font-semibold text-primary">{{ categoryTileFixedHeightPx }}px</span>
+                    </div>
+                    <input
+                      v-model.number="settings.categoryTileFixedHeight"
+                      type="range"
+                      min="160"
+                      max="560"
+                      step="10"
+                      class="range range-primary range-xs w-full"
+                    />
+                    <div class="grid grid-cols-4 gap-1">
+                      <button
+                        v-for="h in [220, 280, 360, 440]"
+                        :key="h"
+                        type="button"
+                        class="btn btn-xs h-5 min-h-0 text-[10px]"
+                        :class="categoryTileFixedHeightPx === h ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                        @click="settings.categoryTileFixedHeight = h"
+                      >
+                        {{ h }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+
           <button
             type="button"
             class="btn btn-xs h-7 gap-1 rounded-xl"
@@ -427,7 +612,7 @@ function hostOf(url: string): string {
             <span>{{ selectionMode ? t.batchSelect.done : t.batchSelect.toggle }}</span>
           </button>
 
-          <template v-if="settings.categoryViewMode === 'list'">
+          <template v-if="settings.categoryViewMode === 'list' || settings.categoryViewMode === 'tile'">
             <div class="tooltip tooltip-bottom" :data-tip="isZh ? '展开全部' : 'Expand All'">
               <button
                 type="button"
@@ -785,12 +970,13 @@ function hostOf(url: string): string {
     </div>
 
     <!-- ============================================================ -->
-    <!-- CATEGORY VIEW 2: MULTI-ROW TILE GRID (Max 4 cols per row)    -->
-    <!-- Pairs with Site View: 'icon' | 'list'                        -->
+    <!-- CATEGORY VIEW 2: MULTI-ROW TILE GRID / FLEXIBLE MASONRY      -->
+    <!-- Supports collapse/expand, uniform fixed height + pagination, -->
+    <!-- or flexible content-driven masonry heights                   -->
     <!-- ============================================================ -->
     <div
       v-else-if="settings.categoryViewMode === 'tile'"
-      class="category-view-grid"
+      :class="settings.categoryTileUniformHeight ? 'category-view-grid' : 'category-view-masonry'"
     >
       <div
         v-for="cat in sortedCategories"
@@ -801,18 +987,33 @@ function hostOf(url: string): string {
         :data-diy-label="`${isZh ? '分类' : 'Category'}: ${cat.name}`"
         :data-diy-group-label="isZh ? '全部分类卡片' : 'All Category Cards'"
         class="card group/catcard border border-base-content/10 shadow-sm transition-all hover:shadow-md"
-        :class="[surfaceClass, getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards')]"
-        :style="getDiyStyleFor(`cat:${cat.id}`, 'category-cards')"
+        :class="[
+          surfaceClass,
+          { 'cat-masonry-item': !settings.categoryTileUniformHeight },
+          getDiyHoverClassFor(`cat:${cat.id}`, 'category-cards'),
+        ]"
+        :style="categoryTileCardStyle(cat)"
       >
-        <div class="card-body p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <h3 class="flex min-w-0 items-center gap-2 text-base font-bold">
-              <AppIcon :name="cat.icon" size-class="h-4 w-4 text-primary" />
-              <span class="truncate">{{ cat.name }}</span>
-              <span class="badge badge-ghost badge-xs">
+        <div
+          class="card-body p-4"
+          :class="{ 'h-full flex flex-col overflow-hidden': settings.categoryTileUniformHeight && !cat.collapsed }"
+        >
+          <div class="flex items-center justify-between gap-2" :class="{ 'mb-1.5': !cat.collapsed }">
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 py-0.5 text-left hover:bg-base-content/10"
+              @click="toggleCategoryCollapse(cat.id)"
+            >
+              <ChevronDown
+                class="h-3.5 w-3.5 shrink-0 opacity-65 transition-transform duration-200"
+                :class="{ '-rotate-90': cat.collapsed }"
+              />
+              <AppIcon :name="cat.icon" size-class="h-4 w-4 shrink-0 text-primary" />
+              <span class="truncate text-base font-bold">{{ cat.name }}</span>
+              <span class="badge badge-ghost badge-xs shrink-0">
                 {{ itemsForCategory(cat.id).length }}
               </span>
-            </h3>
+            </button>
             <div class="flex shrink-0 items-center gap-0.5">
               <button
                 v-if="selectionMode"
@@ -887,159 +1088,199 @@ function hostOf(url: string): string {
             </div>
           </div>
 
-          <div class="divider my-0.5" />
+          <div v-if="!cat.collapsed" class="flex min-h-0 flex-1 flex-col">
+            <div class="divider my-0.5" />
 
-          <div
-            v-if="itemsForCategory(cat.id).length === 0"
-            class="py-4 text-center text-xs opacity-55"
-          >
-            {{ t.sections.empty }}
-          </div>
+            <div class="min-h-0 flex-1 overflow-hidden">
+              <div
+                v-if="itemsForCategory(cat.id).length === 0"
+                class="py-4 text-center text-xs opacity-55"
+              >
+                {{ t.sections.empty }}
+              </div>
 
-          <!-- Inner Site ICON VIEW inside Category Tile Card -->
-          <div
-            v-else-if="settings.viewMode === 'icon'"
-            :class="settings.floatingIconLabels ? 'grid grid-cols-4 gap-1.5 pt-1' : 'grid grid-cols-3 gap-2 pt-1'"
-          >
-            <div
-              v-for="item in itemsForCategory(cat.id)"
-              :key="item.id"
-              :data-ctx-site-id="item.id"
-              :data-diy-id="`site:${item.id}`"
-              data-diy-group="site-cards"
-              :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
-              :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
-              :draggable="settings.sortMode === 'manual' && !selectionMode"
-              class="group relative flex flex-col items-center justify-center rounded-xl border border-transparent p-1.5 text-center transition-all hover:z-20 hover:border-primary/35 hover:bg-base-content/10"
-              :class="[
-                {
-                  'ring-2 ring-primary/60': dragOverItemId === item.id,
-                  'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
-                  'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
-                  'tooltip tooltip-top': settings.floatingIconLabels && !selectionMode,
-                },
-                getDiyHoverClassFor(`site:${item.id}`, 'site-cards'),
-              ]"
-              :style="getDiyStyleFor(`site:${item.id}`, 'site-cards')"
-              :data-tip="settings.floatingIconLabels && !selectionMode ? item.title : undefined"
-              @dragstart="onDragStart(item, $event)"
-              @dragover="onDragOver(item, $event)"
-              @drop="onDrop(item, $event)"
-              @dragend="onDragEnd"
-            >
-              <input
-                v-if="selectionMode"
-                type="checkbox"
-                class="checkbox checkbox-primary checkbox-xs absolute top-1 left-1 pointer-events-none"
-                :checked="isSelected(item.id)"
-                tabindex="-1"
-              />
-              <button
-                type="button"
-                class="flex flex-col items-center gap-1 w-full"
-                @click="handleItemPrimaryClick(item)"
+              <!-- Inner Site ICON VIEW inside Category Tile Card -->
+              <div
+                v-else-if="settings.viewMode === 'icon'"
+                :class="settings.floatingIconLabels ? 'grid grid-cols-4 gap-1.5 pt-1' : 'grid grid-cols-3 gap-2 pt-1'"
               >
                 <div
-                  class="flex h-10 w-10 items-center justify-center rounded-xl transition-transform group-hover:scale-105"
-                  :class="siteIconBoxClass(item.icon)"
-                  :style="iconBgStyle(item.icon)"
+                  v-for="item in pagedCategoryTileItems(cat.id)"
+                  :key="item.id"
+                  :data-ctx-site-id="item.id"
+                  :data-diy-id="`site:${item.id}`"
+                  data-diy-group="site-cards"
+                  :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
+                  :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
+                  :draggable="settings.sortMode === 'manual' && !selectionMode"
+                  class="group relative flex flex-col items-center justify-center rounded-xl border border-transparent p-1.5 text-center transition-all hover:z-20 hover:border-primary/35 hover:bg-base-content/10"
+                  :class="[
+                    {
+                      'ring-2 ring-primary/60': dragOverItemId === item.id,
+                      'ring-2 ring-primary bg-primary/12': selectionMode && isSelected(item.id),
+                      'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
+                      'tooltip tooltip-top': settings.floatingIconLabels && !selectionMode,
+                    },
+                    getDiyHoverClassFor(`site:${item.id}`, 'site-cards'),
+                  ]"
+                  :style="getDiyStyleFor(`site:${item.id}`, 'site-cards')"
+                  :data-tip="settings.floatingIconLabels && !selectionMode ? item.title : undefined"
+                  @dragstart="onDragStart(item, $event)"
+                  @dragover="onDragOver(item, $event)"
+                  @drop="onDrop(item, $event)"
+                  @dragend="onDragEnd"
                 >
-                  <SiteIcon
-                    :icon="item.icon"
-                    :url="item.url"
-                    img-class="h-6 w-6 rounded object-contain"
-                    :tone="settings.iconBoxStyle === 'frameless' ? 'glass' : 'solid'"
+                  <input
+                    v-if="selectionMode"
+                    type="checkbox"
+                    class="checkbox checkbox-primary checkbox-xs absolute top-1 left-1 pointer-events-none"
+                    :checked="isSelected(item.id)"
+                    tabindex="-1"
                   />
+                  <button
+                    type="button"
+                    class="flex flex-col items-center gap-1 w-full"
+                    @click="handleItemPrimaryClick(item)"
+                  >
+                    <div
+                      class="flex h-10 w-10 items-center justify-center rounded-xl transition-transform group-hover:scale-105"
+                      :class="siteIconBoxClass(item.icon)"
+                      :style="iconBgStyle(item.icon)"
+                    >
+                      <SiteIcon
+                        :icon="item.icon"
+                        :url="item.url"
+                        img-class="h-6 w-6 rounded object-contain"
+                        :tone="settings.iconBoxStyle === 'frameless' ? 'glass' : 'solid'"
+                      />
+                    </div>
+                    <span v-if="!settings.floatingIconLabels" class="w-full truncate text-[11px] font-medium">
+                      {{ item.title }}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-base-content/15 bg-base-100/90 text-base-content/80 shadow-xs opacity-0 transition-opacity hover:bg-primary hover:text-primary-content group-hover:opacity-100"
+                    :title="t.editSite"
+                    @click.stop="emit('edit-site', item)"
+                  >
+                    <Pencil class="h-2.5 w-2.5" />
+                  </button>
                 </div>
-                <span v-if="!settings.floatingIconLabels" class="w-full truncate text-[11px] font-medium">
-                  {{ item.title }}
-                </span>
-              </button>
+              </div>
+
+              <!-- Inner Site LIST VIEW inside Category Tile Card -->
+              <ul v-else class="space-y-1">
+                <li
+                  v-for="item in pagedCategoryTileItems(cat.id)"
+                  :key="item.id"
+                  :data-ctx-site-id="item.id"
+                  :data-diy-id="`site:${item.id}`"
+                  data-diy-group="site-cards"
+                  :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
+                  :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
+                  :draggable="settings.sortMode === 'manual' && !selectionMode"
+                  class="group flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-base-content/10"
+                  :class="[
+                    {
+                      'ring-2 ring-primary/50': dragOverItemId === item.id,
+                      'bg-primary/15 ring-1 ring-primary/50': selectionMode && isSelected(item.id),
+                      'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
+                    },
+                    getDiyHoverClassFor(`site:${item.id}`, 'site-cards'),
+                  ]"
+                  :style="getDiyStyleFor(`site:${item.id}`, 'site-cards')"
+                  @dragstart="onDragStart(item, $event)"
+                  @dragover="onDragOver(item, $event)"
+                  @drop="onDrop(item, $event)"
+                  @dragend="onDragEnd"
+                >
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    @click="handleItemPrimaryClick(item)"
+                  >
+                    <input
+                      v-if="selectionMode"
+                      type="checkbox"
+                      class="checkbox checkbox-primary checkbox-xs pointer-events-none"
+                      :checked="isSelected(item.id)"
+                      tabindex="-1"
+                    />
+                    <span
+                      v-if="item.icon && iconBgStyle(item.icon)"
+                      class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
+                      :style="iconBgStyle(item.icon)"
+                    >
+                      <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="glass" />
+                    </span>
+                    <SiteIcon
+                      v-else
+                      :icon="item.icon"
+                      :url="item.url"
+                      img-class="h-4 w-4 shrink-0 rounded object-contain"
+                      tone="glass"
+                    />
+                    <span class="truncate text-sm font-medium">{{ item.title }}</span>
+                  </button>
+                  <div
+                    class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+                  >
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-square"
+                      @click.stop="emit('edit-site', item)"
+                    >
+                      <Pencil class="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-square text-error"
+                      @click.stop="deleteItem(item.id)"
+                    >
+                      <Trash2 class="h-3 w-3" />
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            <!-- In-Card Pagination Footer (active when uniform fixed height overflows) -->
+            <div
+              v-if="settings.categoryTileUniformHeight && categoryTileTotalPages(cat.id) > 1"
+              class="mt-2 flex shrink-0 items-center justify-center gap-1 border-t border-base-content/10 pt-1.5 text-xs font-medium tabular-nums"
+            >
               <button
                 type="button"
-                class="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-base-content/15 bg-base-100/90 text-base-content/80 shadow-xs opacity-0 transition-opacity hover:bg-primary hover:text-primary-content group-hover:opacity-100"
-                :title="t.editSite"
-                @click.stop="emit('edit-site', item)"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :disabled="categoryTileCurrentPage(cat.id) <= 1"
+                @click="setCategoryTilePage(cat.id, categoryTileCurrentPage(cat.id) - 1)"
               >
-                <Pencil class="h-2.5 w-2.5" />
+                <ChevronLeft class="h-3.5 w-3.5" />
+              </button>
+              <span class="inline-flex items-center px-0.5 opacity-90">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  :value="categoryTileCurrentPage(cat.id)"
+                  class="w-6 rounded-md bg-transparent px-0.5 text-center text-xs font-medium tabular-nums transition-colors hover:bg-base-content/10 focus:bg-base-100/80 focus:outline-none focus:ring-1 focus:ring-primary/50"
+                  :aria-label="isZh ? '跳转页码' : 'Jump to page'"
+                  @focus="($event.target as HTMLInputElement).select()"
+                  @keydown.enter="commitCategoryTilePageInput(cat.id, $event); ($event.target as HTMLInputElement).blur()"
+                  @blur="commitCategoryTilePageInput(cat.id, $event)"
+                />
+                <span class="opacity-65">/{{ categoryTileTotalPages(cat.id) }}</span>
+              </span>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                :disabled="categoryTileCurrentPage(cat.id) >= categoryTileTotalPages(cat.id)"
+                @click="setCategoryTilePage(cat.id, categoryTileCurrentPage(cat.id) + 1)"
+              >
+                <ChevronRight class="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
-
-          <!-- Inner Site LIST VIEW inside Category Tile Card -->
-          <ul v-else class="space-y-1">
-            <li
-              v-for="item in itemsForCategory(cat.id)"
-              :key="item.id"
-              :data-ctx-site-id="item.id"
-              :data-diy-id="`site:${item.id}`"
-              data-diy-group="site-cards"
-              :data-diy-label="`${isZh ? '站点' : 'Site'}: ${item.title}`"
-              :data-diy-group-label="isZh ? '全部站点卡片' : 'All Site Cards'"
-              :draggable="settings.sortMode === 'manual' && !selectionMode"
-              class="group flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-base-content/10"
-              :class="[
-                {
-                  'ring-2 ring-primary/50': dragOverItemId === item.id,
-                  'bg-primary/15 ring-1 ring-primary/50': selectionMode && isSelected(item.id),
-                  'cursor-grab': settings.sortMode === 'manual' && !selectionMode,
-                },
-                getDiyHoverClassFor(`site:${item.id}`, 'site-cards'),
-              ]"
-              :style="getDiyStyleFor(`site:${item.id}`, 'site-cards')"
-              @dragstart="onDragStart(item, $event)"
-              @dragover="onDragOver(item, $event)"
-              @drop="onDrop(item, $event)"
-              @dragend="onDragEnd"
-            >
-              <button
-                type="button"
-                class="flex min-w-0 flex-1 items-center gap-2 text-left"
-                @click="handleItemPrimaryClick(item)"
-              >
-                <input
-                  v-if="selectionMode"
-                  type="checkbox"
-                  class="checkbox checkbox-primary checkbox-xs pointer-events-none"
-                  :checked="isSelected(item.id)"
-                  tabindex="-1"
-                />
-                <span
-                  v-if="item.icon && iconBgStyle(item.icon)"
-                  class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
-                  :style="iconBgStyle(item.icon)"
-                >
-                  <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="glass" />
-                </span>
-                <SiteIcon
-                  v-else
-                  :icon="item.icon"
-                  :url="item.url"
-                  img-class="h-4 w-4 shrink-0 rounded object-contain"
-                  tone="glass"
-                />
-                <span class="truncate text-sm font-medium">{{ item.title }}</span>
-              </button>
-              <div
-                class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
-              >
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-xs btn-square"
-                  @click.stop="emit('edit-site', item)"
-                >
-                  <Pencil class="h-3 w-3" />
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-xs btn-square text-error"
-                  @click.stop="deleteItem(item.id)"
-                >
-                  <Trash2 class="h-3 w-3" />
-                </button>
-              </div>
-            </li>
-          </ul>
         </div>
       </div>
     </div>

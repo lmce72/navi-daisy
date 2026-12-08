@@ -350,12 +350,6 @@ const enabledCount = computed(
     (settings.value.showRecent ? 1 : 0),
 )
 
-const gridColsClass = computed(() => {
-  if (enabledCount.value === 1) return 'grid-cols-1'
-  if (enabledCount.value === 2) return 'grid-cols-1 lg:grid-cols-2'
-  return 'grid-cols-1 lg:grid-cols-3'
-})
-
 function openItem(item: NavItem) {
   recordVisit(item)
 }
@@ -366,7 +360,7 @@ function openUrl(url: string) {
 </script>
 
 <template>
-  <section v-if="enabledCount > 0" class="grid gap-4" :class="gridColsClass">
+  <div v-if="enabledCount > 0" class="contents">
     <!-- 1. Pinned -->
     <div
       v-if="settings.showPinned"
@@ -1121,5 +1115,5 @@ function openUrl(url: string) {
         </div>
       </div>
     </div>
-  </section>
+  </div>
 </template>

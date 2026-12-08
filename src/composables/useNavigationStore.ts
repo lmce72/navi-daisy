@@ -956,6 +956,18 @@ function applyRootSizing() {
   const root = document.documentElement
   root.style.fontSize = `${((fontPx * effectiveScale) / 100).toFixed(2)}px`
   root.style.setProperty('--site-icon-size', `${isMobileViewport ? Math.min(iconPx, 28) : iconPx}px`)
+
+  const topDesktop = Math.min(5, Math.max(2, Math.round(Number(settings.value.topRowColsDesktop) || 3)))
+  const topMobile = Math.min(2, Math.max(1, Math.round(Number(settings.value.topRowColsMobile) || 1)))
+  const navDesktop = Math.min(5, Math.max(2, Math.round(Number(settings.value.navGridColsDesktop) || 4)))
+  const navMobile = Math.min(2, Math.max(1, Math.round(Number(settings.value.navGridColsMobile) || 1)))
+
+  root.style.setProperty('--top-cols-desktop', String(topDesktop))
+  root.style.setProperty('--top-cols-tablet', String(Math.min(topDesktop, 3)))
+  root.style.setProperty('--top-cols-mobile', String(topMobile))
+  root.style.setProperty('--nav-cols-desktop', String(navDesktop))
+  root.style.setProperty('--nav-cols-tablet', String(Math.min(navDesktop, 3)))
+  root.style.setProperty('--nav-cols-mobile', String(navMobile))
 }
 
 if (typeof window !== 'undefined') {
@@ -963,7 +975,15 @@ if (typeof window !== 'undefined') {
 }
 
 watch(
-  () => [settings.value.uiScale, settings.value.fontSize, settings.value.iconSize],
+  () => [
+    settings.value.uiScale,
+    settings.value.fontSize,
+    settings.value.iconSize,
+    settings.value.topRowColsDesktop,
+    settings.value.topRowColsMobile,
+    settings.value.navGridColsDesktop,
+    settings.value.navGridColsMobile,
+  ],
   applyRootSizing,
   { immediate: true },
 )

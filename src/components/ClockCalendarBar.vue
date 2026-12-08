@@ -297,22 +297,12 @@ function onBoardCardClick(e: MouseEvent) {
   boardEditorOpen.value = true
 }
 
-const topRowCols = computed(() => {
-  const count =
-    (settings.value.showClockCalendar ? 1 : 0) +
-    (settings.value.showBoardCard ? 1 : 0) +
-    (settings.value.showBrowserShortcuts ? 1 : 0)
-  if (count >= 3) return 'grid-cols-1 lg:grid-cols-3'
-  if (count === 2) return 'grid-cols-1 lg:grid-cols-2'
-  return 'grid-cols-1'
-})
 </script>
 
 <template>
-  <section
+  <div
     v-if="settings.showClockCalendar || settings.showBoardCard || settings.showBrowserShortcuts"
-    class="grid gap-4"
-    :class="topRowCols"
+    class="contents"
   >
     <!-- Card 1 (Left): Clock, Date & Floating Right-Aligned Calendar Popover -->
     <div
@@ -587,7 +577,7 @@ const topRowCols = computed(() => {
         <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
       </div>
     </div>
-  </section>
+  </div>
 
   <BoardEditorModal v-if="boardEditorOpen" :open="boardEditorOpen" @close="boardEditorOpen = false" />
 </template>

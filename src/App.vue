@@ -128,13 +128,25 @@ function openEditCategory(cat: NavCategory) {
 
       <!-- Full Navigation Workspace -->
       <template v-else>
-        <ClockCalendarBar
-          v-if="settings.showClockCalendar || settings.showBoardCard || settings.showBrowserShortcuts"
-        />
-        <QuickSections
-          @edit-site="openEditSite"
-          @add-pinned-site="openAddSiteWithDraft"
-        />
+        <section
+          v-if="
+            settings.showClockCalendar ||
+            settings.showBoardCard ||
+            settings.showBrowserShortcuts ||
+            settings.showPinned ||
+            settings.showFrequent ||
+            settings.showRecent
+          "
+          class="top-widgets-grid"
+        >
+          <ClockCalendarBar
+            v-if="settings.showClockCalendar || settings.showBoardCard || settings.showBrowserShortcuts"
+          />
+          <QuickSections
+            @edit-site="openEditSite"
+            @add-pinned-site="openAddSiteWithDraft"
+          />
+        </section>
         <NavigationViews
           @add-site="openAddSite"
           @edit-site="openEditSite"

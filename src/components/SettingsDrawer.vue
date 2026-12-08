@@ -685,6 +685,133 @@ function handleWallpaperUpload(e: Event) {
           </div>
         </div>
 
+        <!-- 5.5 Grid Columns & Multi-Row Tile Height Controls -->
+        <div class="space-y-3 rounded-xl bg-base-200/50 p-3 text-xs">
+          <div class="font-semibold uppercase tracking-wider opacity-75">
+            {{ settings.locale === 'zh' ? '每行卡片数与多行磁贴高度' : 'Grid Columns & Tile Height' }}
+          </div>
+
+          <!-- Top Widgets Row Columns -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-medium opacity-80">
+                {{ settings.locale === 'zh' ? '上方组件每行卡片（桌面 2–5）' : 'Top Widgets / Row (PC 2–5)' }}
+              </span>
+              <span class="font-mono text-primary font-semibold">{{ settings.topRowColsDesktop }}</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1">
+              <button
+                v-for="n in [2, 3, 4, 5]"
+                :key="`top-pc-${n}`"
+                type="button"
+                class="btn btn-xs"
+                :class="settings.topRowColsDesktop === n ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="settings.topRowColsDesktop = n"
+              >
+                {{ n }}
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <span class="opacity-70">{{ settings.locale === 'zh' ? '手机端每行（1–2）' : 'Mobile / Row (1–2)' }}</span>
+              <div class="grid grid-cols-2 gap-1 w-24">
+                <button
+                  v-for="n in [1, 2]"
+                  :key="`top-mob-${n}`"
+                  type="button"
+                  class="btn btn-xs"
+                  :class="settings.topRowColsMobile === n ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                  @click="settings.topRowColsMobile = n"
+                >
+                  {{ n }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider my-0.5" />
+
+          <!-- Bottom Navigation Grid Columns -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-medium opacity-80">
+                {{ settings.locale === 'zh' ? '下方导航每行卡片（桌面 2–5）' : 'Nav Cards / Row (PC 2–5)' }}
+              </span>
+              <span class="font-mono text-primary font-semibold">{{ settings.navGridColsDesktop }}</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1">
+              <button
+                v-for="n in [2, 3, 4, 5]"
+                :key="`nav-pc-${n}`"
+                type="button"
+                class="btn btn-xs"
+                :class="settings.navGridColsDesktop === n ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                @click="settings.navGridColsDesktop = n"
+              >
+                {{ n }}
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <span class="opacity-70">{{ settings.locale === 'zh' ? '手机端每行（1–2）' : 'Mobile / Row (1–2)' }}</span>
+              <div class="grid grid-cols-2 gap-1 w-24">
+                <button
+                  v-for="n in [1, 2]"
+                  :key="`nav-mob-${n}`"
+                  type="button"
+                  class="btn btn-xs"
+                  :class="settings.navGridColsMobile === n ? 'btn-primary' : 'btn-ghost bg-base-100/70'"
+                  @click="settings.navGridColsMobile = n"
+                >
+                  {{ n }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider my-0.5" />
+
+          <!-- Multi-Row Category Tile Height Mode -->
+          <div class="space-y-2">
+            <label class="flex cursor-pointer items-center justify-between gap-2">
+              <div>
+                <div class="font-medium">
+                  {{ settings.locale === 'zh' ? '多行磁贴每行等高' : 'Uniform Tile Row Height' }}
+                </div>
+                <div class="text-[11px] opacity-65">
+                  {{
+                    settings.categoryTileUniformHeight
+                      ? settings.locale === 'zh'
+                        ? '已开启：固定高度，条目超出时卡片内翻页'
+                        : 'ON: Fixed height with in-card pagination'
+                      : settings.locale === 'zh'
+                        ? '已关闭：瀑布流按条目灵活分配高度'
+                        : 'OFF: Flexible masonry height by content'
+                  }}
+                </div>
+              </div>
+              <input
+                v-model="settings.categoryTileUniformHeight"
+                type="checkbox"
+                class="toggle toggle-primary toggle-xs"
+              />
+            </label>
+
+            <div v-if="settings.categoryTileUniformHeight" class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="opacity-75">{{ settings.locale === 'zh' ? '固定卡片高度' : 'Fixed Card Height' }}</span>
+                <span class="font-mono text-primary font-semibold">{{ settings.categoryTileFixedHeight }}px</span>
+              </div>
+              <input
+                v-model.number="settings.categoryTileFixedHeight"
+                type="range"
+                min="160"
+                max="560"
+                step="10"
+                class="range range-primary range-xs w-full"
+              />
+            </div>
+          </div>
+        </div>
+
         <!-- 6. UI Scale, Base Font Size & Site Icon Size -->
         <div class="space-y-3 rounded-xl bg-base-200/50 p-3 text-xs">
           <!-- UI Scale -->

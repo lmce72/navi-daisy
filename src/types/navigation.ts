@@ -158,6 +158,12 @@ export interface AppSettings {
   recentLimit: number
   quickCardPageSize: number
   quickCardCols: number
+  topRowColsDesktop: number
+  topRowColsMobile: number
+  navGridColsDesktop: number
+  navGridColsMobile: number
+  categoryTileUniformHeight: boolean
+  categoryTileFixedHeight: number
   showClockCalendar: boolean
   showBoardCard: boolean
   boardTitle: string
