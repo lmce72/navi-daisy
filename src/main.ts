@@ -2,6 +2,12 @@ import { createApp } from 'vue'
 import './style.css'
 import App from './App.vue'
 
+interface ExtPrefs {
+  useLocalMode?: boolean
+  customHomeUrl?: string
+  scope?: 'newtab' | 'popup_only'
+}
+
 function mountApp() {
   const rootEl = document.getElementById('app')
   if (!rootEl) return
@@ -30,7 +36,57 @@ function mountApp() {
   }
 }
 
-mountApp()
+function boot() {
+  const chromeApi = (window as unknown as {
+    chrome?: {
+      storage?: {
+        local?: {
+          get: (key: string, cb: (res: Record<string, ExtPrefs | undefined>) => void) => void
+        }
+      }
+    }
+  }).chrome
+
+  if (
+    window.location.protocol === 'chrome-extension:' &&
+    chromeApi?.storage?.local
+  ) {
+    let settled = false
+    const fallbackTimer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true
+        mountApp()
+      }
+    }, 150)
+
+    try {
+      chromeApi.storage.local.get('astroscope_ext_prefs', (res) => {
+        if (settled) return
+        settled = true
+        window.clearTimeout(fallbackTimer)
+        const prefs = res?.astroscope_ext_prefs
+        if (
+          prefs &&
+          prefs.useLocalMode === false &&
+          prefs.scope !== 'popup_only' &&
+          typeof prefs.customHomeUrl === 'string' &&
+          /^https?:\/\/.+/i.test(prefs.customHomeUrl.trim())
+        ) {
+          window.location.replace(prefs.customHomeUrl.trim())
+          return
+        }
+        mountApp()
+      })
+      return
+    } catch {
+      window.clearTimeout(fallbackTimer)
+    }
+  }
+
+  mountApp()
+}
+
+boot()
 
 // Register Service Worker for instant offline/local app-shell & font/icon caching on http(s)://
 if (

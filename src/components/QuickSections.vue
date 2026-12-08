@@ -81,6 +81,8 @@ function computeThreeRowCapacity(
   withVisits: boolean,
   showLabels = Boolean(settings.value.showSiteUrl),
 ): number {
+  const manualCols = Number(settings.value.quickCardCols) || 0
+  if (manualCols > 0) return manualCols * 3
   if (!el || typeof window === 'undefined') return 6
   const width = el.clientWidth
   if (width <= 0) return 6
@@ -143,6 +145,7 @@ watch(
     settings.value.showPinnedLabels,
     settings.value.showSiteUrl,
     settings.value.showClickCounts,
+    settings.value.quickCardCols,
     settings.value.uiScale,
     settings.value.fontSize,
     settings.value.showPinned,
@@ -163,6 +166,27 @@ watch(
 )
 
 const isManualPageSize = computed(() => Number(settings.value.quickCardPageSize) > 0)
+const manualCols = computed(() => Math.max(0, Math.min(12, Number(settings.value.quickCardCols) || 0)))
+
+function adjustCols(delta: number) {
+  const base = manualCols.value > 0 ? manualCols.value : settings.value.showSiteUrl ? 2 : 7
+  settings.value.quickCardCols = Math.min(12, Math.max(1, base + delta))
+}
+
+function resetAutoCols() {
+  settings.value.quickCardCols = 0
+  nextTick(recalcAutoCapacities)
+}
+
+function cardItemsGridStyle(iconOnly: boolean): Record<string, string> | undefined {
+  if (manualCols.value <= 0) return undefined
+  return {
+    display: 'grid',
+    gridTemplateColumns: `repeat(${manualCols.value}, minmax(0, 1fr))`,
+    gap: iconOnly ? '0.375rem' : '0.45rem',
+    justifyItems: iconOnly ? 'center' : 'stretch',
+  }
+}
 const pinnedPageSize = computed(() =>
   isManualPageSize.value
     ? Math.max(1, Number(settings.value.quickCardPageSize))
@@ -375,6 +399,27 @@ function openUrl(url: string) {
                 </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
                   <div class="flex items-center gap-1">
+                    <span>{{ settings.locale === 'zh' ? '每行列数' : 'Per Row' }}</span>
+                    <button
+                      v-if="manualCols > 0"
+                      type="button"
+                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                      @click="resetAutoCols"
+                    >
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </button>
+                    <span v-else class="badge badge-ghost badge-xs opacity-70">
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-1 tabular-nums">
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(-1)">-</button>
+                    <span class="w-6 text-center font-medium">{{ manualCols > 0 ? manualCols : '-' }}</span>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(1)">+</button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                  <div class="flex items-center gap-1">
                     <span>{{ settings.locale === 'zh' ? '每页条数' : 'Per Page' }}</span>
                     <button
                       v-if="isManualPageSize"
@@ -444,6 +489,7 @@ function openUrl(url: string) {
           v-if="pagedPinned.length > 0"
           ref="pinnedBodyRef"
           :class="settings.showPinnedLabels !== false ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+          :style="cardItemsGridStyle(settings.showPinnedLabels === false)"
         >
           <div
             v-for="item in pagedPinned"
@@ -596,6 +642,27 @@ function openUrl(url: string) {
                 </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
                   <div class="flex items-center gap-1">
+                    <span class="opacity-75">{{ settings.locale === 'zh' ? '每行列数' : 'Per row' }}</span>
+                    <button
+                      v-if="manualCols > 0"
+                      type="button"
+                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                      @click="resetAutoCols"
+                    >
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </button>
+                    <span v-else class="badge badge-ghost badge-xs">
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-1 tabular-nums">
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(-1)">-</button>
+                    <span class="w-6 text-center font-semibold">{{ manualCols > 0 ? manualCols : '-' }}</span>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(1)">+</button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                  <div class="flex items-center gap-1">
                     <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
                     <button
                       v-if="isManualPageSize"
@@ -624,6 +691,7 @@ function openUrl(url: string) {
           <div
             v-if="hasBrowserHistory && pagedHistoryFrequent.length > 0"
             :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+            :style="cardItemsGridStyle(!settings.showSiteUrl)"
           >
           <button
             v-for="entry in pagedHistoryFrequent"
@@ -648,6 +716,7 @@ function openUrl(url: string) {
         <div
           v-else-if="pagedFrequentItems.length > 0"
           :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+          :style="cardItemsGridStyle(!settings.showSiteUrl)"
         >
           <button
             v-for="item in pagedFrequentItems"
@@ -770,6 +839,27 @@ function openUrl(url: string) {
                 </label>
                 <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
                   <div class="flex items-center gap-1">
+                    <span class="opacity-75">{{ settings.locale === 'zh' ? '每行列数' : 'Per row' }}</span>
+                    <button
+                      v-if="manualCols > 0"
+                      type="button"
+                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                      @click="resetAutoCols"
+                    >
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </button>
+                    <span v-else class="badge badge-ghost badge-xs">
+                      {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-1 tabular-nums">
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(-1)">-</button>
+                    <span class="w-6 text-center font-semibold">{{ manualCols > 0 ? manualCols : '-' }}</span>
+                    <button type="button" class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0" @click="adjustCols(1)">+</button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
+                  <div class="flex items-center gap-1">
                     <span class="opacity-75">{{ settings.locale === 'zh' ? '每页条数' : 'Per page' }}</span>
                     <button
                       v-if="isManualPageSize"
@@ -798,6 +888,7 @@ function openUrl(url: string) {
           <div
             v-if="hasBrowserHistory && pagedHistoryRecent.length > 0"
             :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+            :style="cardItemsGridStyle(!settings.showSiteUrl)"
           >
           <button
             v-for="entry in pagedHistoryRecent"
@@ -821,6 +912,7 @@ function openUrl(url: string) {
         <div
           v-else-if="pagedRecentItems.length > 0"
           :class="settings.showSiteUrl ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+          :style="cardItemsGridStyle(!settings.showSiteUrl)"
         >
           <button
             v-for="item in pagedRecentItems"

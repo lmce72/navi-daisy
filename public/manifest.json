@@ -1,15 +1,31 @@
 {
   "manifest_version": 3,
-  "name": "AstroScope Navi",
-  "version": "2.0.0",
-  "description": "Replace your browser New Tab with AstroScope Navi personal navigation homepage.",
+  "default_locale": "zh_CN",
+  "name": "__MSG_extName__",
+  "short_name": "__MSG_extShortName__",
+  "version": "2.1.0",
+  "description": "__MSG_extDescription__",
   "homepage_url": "https://navi-daisy.rss-cf-proxy.workers.dev",
+  "minimum_chrome_version": "114",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["history"],
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "options_ui": {
+    "page": "popup.html",
+    "open_in_tab": false
+  },
+  "permissions": ["history", "storage"],
   "background": {
     "service_worker": "background.js"
   },

@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "AstroScope Navi — Personal New Tab",
+    "description": "Extension display name"
+  },
+  "extShortName": {
+    "message": "AstroScope",
+    "description": "Short name for extension UI"
+  },
+  "extDescription": {
+    "message": "Fast local-first personal navigation New Tab with customizable homepage & scope, browser history integration, and optional cloud sync.",
+    "description": "Extension description for Chrome Web Store"
+  },
+  "actionTitle": {
+    "message": "AstroScope Navi Homepage & Settings",
+    "description": "Toolbar action button tooltip"
+  }
+}

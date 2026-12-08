@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "AstroScope Navi · 极速个人导航新标签页",
+    "description": "Extension display name"
+  },
+  "extShortName": {
+    "message": "AstroScope",
+    "description": "Short name for extension UI"
+  },
+  "extDescription": {
+    "message": "支持本地离线极速启动、自定义主页与生效范围、浏览器历史记录联动及云端同步的个人导航新标签页。",
+    "description": "Extension description for Chrome Web Store"
+  },
+  "actionTitle": {
+    "message": "AstroScope Navi 主页与扩展设置",
+    "description": "Toolbar action button tooltip"
+  }
+}

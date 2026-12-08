@@ -45,6 +45,14 @@ AstroScope Navi serves the single purpose of replacing the browser New Tab page 
 ```text
 The history permission is used exclusively locally inside the browser to display the user's most-visited and recently-visited domains on the New Tab page and to power the built-in History search tab. Browsing history is never uploaded, logged, or shared with any third party.
 ```
+- **`storage` 权限理由（Permission Justification）**：
+```text
+The storage permission is used locally via chrome.storage.local to persist user extension preferences, including local-first homepage mode (enabled by default), optional custom homepage URL, homepage scope, and web history bridge toggle.
+```
+- **Host / Content Script Scope Justification（内容脚本域名说明）**：
+```text
+The content script is strictly limited to https://navi-daisy.rss-cf-proxy.workers.dev/* to bridge local browser history queries to the official web version when the user enables Web History Bridge in the extension popup.
+```
 - **Are you using remote code?（是否使用远程代码）**：
   选择 **`No, I am not using remote code`**（所有 JS/CSS 均已打包在扩展本地）。
 - **Data Usage（数据使用声明）**：

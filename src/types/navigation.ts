@@ -111,6 +111,7 @@ export interface AppSettings {
   frequentLimit: number
   recentLimit: number
   quickCardPageSize: number
+  quickCardCols: number
   showClockCalendar: boolean
   showBoardCard: boolean
   boardTitle: string

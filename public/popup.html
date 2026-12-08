@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AstroScope Navi</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f6fb;
+        --card: #ffffff;
+        --text: #161b26;
+        --muted: #616b80;
+        --border: rgba(22, 27, 38, 0.12);
+        --accent: #4c78dd;
+        --accent-soft: rgba(76, 120, 221, 0.12);
+        --danger: #d94646;
+        --ok: #1f9d68;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111521;
+          --card: #191f2e;
+          --text: #eef2fa;
+          --muted: #98a3b8;
+          --border: rgba(238, 242, 250, 0.12);
+          --accent: #6c96ff;
+          --accent-soft: rgba(108, 150, 255, 0.16);
+          --danger: #f06a6a;
+          --ok: #38c98a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        width: 340px;
+        padding: 14px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .brand img {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+      }
+      .brand-title {
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .badge {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .row + .row {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+      }
+      .label-title {
+        font-weight: 600;
+        font-size: 12.5px;
+      }
+      .label-desc {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .switch {
+        position: relative;
+        display: inline-block;
+        width: 38px;
+        height: 22px;
+        flex-shrink: 0;
+      }
+      .switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+      .slider {
+        position: absolute;
+        inset: 0;
+        cursor: pointer;
+        background: var(--border);
+        border-radius: 999px;
+        transition: background 0.2s ease;
+      }
+      .slider::before {
+        content: "";
+        position: absolute;
+        height: 16px;
+        width: 16px;
+        left: 3px;
+        top: 3px;
+        background: #fff;
+        border-radius: 50%;
+        transition: transform 0.2s ease;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      }
+      .switch input:checked + .slider {
+        background: var(--accent);
+      }
+      .switch input:checked + .slider::before {
+        transform: translateX(16px);
+      }
+      .field {
+        margin-top: 10px;
+      }
+      .field label {
+        display: block;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--muted);
+        margin-bottom: 5px;
+      }
+      input[type="url"],
+      select {
+        width: 100%;
+        padding: 7px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 12.5px;
+        outline: none;
+      }
+      input[type="url"]:focus,
+      select:focus {
+        border-color: var(--accent);
+      }
+      input[type="url"]:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      button {
+        border: none;
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.15s ease;
+      }
+      button:hover {
+        opacity: 0.9;
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: #fff;
+      }
+      .btn-secondary {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .status {
+        min-height: 16px;
+        margin-top: 8px;
+        font-size: 11.5px;
+        text-align: center;
+      }
+      .status.ok {
+        color: var(--ok);
+      }
+      .status.err {
+        color: var(--danger);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div class="brand">
+        <img src="icons/icon-48.png" alt="AstroScope Navi" />
+        <span class="brand-title">AstroScope Navi</span>
+      </div>
+      <span class="badge" id="versionBadge">v2.1.0</span>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="label-title" id="tLocalTitle">本地化极速主页</div>
+          <div class="label-desc" id="tLocalDesc">默认开启，零延迟加载内置离线主页</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="useLocalMode" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="field">
+        <label for="customHomeUrl" id="tHomeUrlLabel">自定义主页地址（关闭本地化时生效）</label>
+        <input
+          type="url"
+          id="customHomeUrl"
+          placeholder="https://navi-daisy.rss-cf-proxy.workers.dev/"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="field">
+        <label for="homeScope" id="tScopeLabel">主页生效范围</label>
+        <select id="homeScope">
+          <option value="newtab" id="tScopeNewtab">新标签页 + 扩展图标打开</option>
+          <option value="popup_only" id="tScopePopup">仅扩展图标打开（新标签页保持本地）</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="label-title" id="tBridgeTitle">网页版历史记录桥接</div>
+          <div class="label-desc" id="tBridgeDesc">允许在线版读取本机常访/最近历史（仅限官方域名）</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="enableWebHistoryBridge" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn-secondary" id="openHomeBtn">打开主页</button>
+      <button type="button" class="btn-primary" id="saveBtn">保存设置</button>
+    </div>
+    <div class="status" id="statusMsg"></div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
