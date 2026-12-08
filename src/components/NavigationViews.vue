@@ -751,7 +751,7 @@ function hostOf(url: string): string {
                     @click="setCategoryViewMode(cv.id)"
                   >
                     <component :is="!isViewComboAllowed(cv.id, settings.viewMode) ? Lock : cv.icon" class="h-3.5 w-3.5" />
-                    <span class="text-xs leading-none">{{ t.views.categoryModes[cv.id] }}</span>
+                    <span class="text-xs leading-snug">{{ t.views.categoryModes[cv.id] }}</span>
                   </button>
                 </div>
               </div>
@@ -780,7 +780,7 @@ function hostOf(url: string): string {
                     @click="setViewMode(sv.id)"
                   >
                     <component :is="!isViewComboAllowed(settings.categoryViewMode, sv.id) ? Lock : sv.icon" class="h-3.5 w-3.5" />
-                    <span class="text-xs leading-none">{{ t.views[sv.id] }}</span>
+                    <span class="text-xs leading-snug">{{ t.views[sv.id] }}</span>
                   </button>
                 </div>
 

@@ -475,7 +475,7 @@ function openUrl(url: string) {
     >
       <div class="card-body p-4">
         <div class="mb-2 flex min-w-0 items-center">
-          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-none">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-normal">
             <Pin class="h-3.5 w-3.5 shrink-0 text-primary" />
             <span class="truncate">{{ t.sections.pinned }}</span>
             <span v-if="settings.showQuickCardBadges !== false" class="badge badge-ghost badge-xs shrink-0">
@@ -1058,7 +1058,7 @@ function openUrl(url: string) {
     >
       <div class="card-body p-4">
         <div class="mb-2 flex min-w-0 items-center">
-          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-none">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-normal">
             <Flame class="h-3.5 w-3.5 shrink-0 text-accent" />
             <span class="truncate">{{ t.sections.frequent }}</span>
             <template v-if="settings.showQuickCardBadges !== false">
@@ -1237,7 +1237,7 @@ function openUrl(url: string) {
     >
       <div class="card-body p-4">
         <div class="mb-2 flex min-w-0 items-center">
-          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-none">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-normal">
             <Clock class="h-3.5 w-3.5 shrink-0 text-secondary" />
             <span class="truncate">{{ t.sections.recent }}</span>
             <template v-if="settings.showQuickCardBadges !== false">

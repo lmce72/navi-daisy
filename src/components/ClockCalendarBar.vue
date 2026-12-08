@@ -1128,7 +1128,7 @@ function onBoardCardClick(e: MouseEvent) {
               <span class="text-sm leading-tight">{{ cell.day }}</span>
               <span
                 v-if="settings.clockShowLunarAlmanac !== false && cell.lunarShort"
-                class="text-[0.6875rem] leading-tight truncate max-w-full px-0.5 mt-0.5"
+                class="text-[0.6875rem] leading-snug truncate max-w-full px-0.5 mt-0.5"
                 :class="cell.hasFestival && !cell.isToday ? 'text-primary font-semibold' : 'opacity-75'"
               >
                 {{ cell.lunarShort }}
@@ -1382,7 +1382,7 @@ function onBoardCardClick(e: MouseEvent) {
     >
       <div class="card-body p-4">
         <div class="mb-2 flex min-w-0 items-center">
-          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-none">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-normal">
             <AppIcon
               :name="activeBoardDoc?.icon || 'lucide:layout-dashboard'"
               size-class="h-3.5 w-3.5 text-primary shrink-0"

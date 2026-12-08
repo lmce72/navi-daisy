@@ -370,7 +370,7 @@ function handleWallpaperUpload(e: Event) {
       <!-- Sticky Top Header -->
       <div class="flex shrink-0 items-center justify-between gap-2 border-b border-base-content/10 px-5 py-3.5">
         <div v-if="!activeCategoryMeta" class="flex min-w-0 items-center gap-2.5">
-          <h2 class="shrink-0 text-lg font-bold leading-none">{{ t.settings }}</h2>
+          <h2 class="shrink-0 text-lg font-bold leading-snug">{{ t.settings }}</h2>
           <button
             type="button"
             data-diy-toggle="true"
@@ -380,7 +380,7 @@ function handleWallpaperUpload(e: Event) {
             @click="toggleDiyMode(); emit('close')"
           >
             <SquareMousePointer class="h-3.5 w-3.5 shrink-0" />
-            <span class="leading-none">{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
+            <span class="leading-snug">{{ settings.locale === 'zh' ? '自定义模式' : 'DIY Mode' }}</span>
           </button>
         </div>
 
@@ -399,7 +399,7 @@ function handleWallpaperUpload(e: Event) {
           >
             <component :is="activeCategoryMeta.icon" class="h-4 w-4" />
           </span>
-          <h2 class="truncate text-base font-bold leading-none">
+          <h2 class="truncate text-base font-bold leading-snug">
             {{ settings.locale === 'zh' ? activeCategoryMeta.titleZh : activeCategoryMeta.titleEn }}
           </h2>
         </div>

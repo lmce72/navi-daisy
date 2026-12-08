@@ -210,7 +210,7 @@ onBeforeUnmount(() => {
             >
               <AppIcon :name="activeProfile.icon" size-class="h-4 w-4" :color-hex="effectiveAccentFg" />
             </span>
-            <div class="min-w-0 leading-tight">
+            <div class="min-w-0 leading-snug">
               <div class="flex items-center gap-1 text-xs sm:text-sm font-bold tracking-tight">
                 <span class="truncate">{{ settings.siteTitle || 'AstroScope Navi' }}</span>
                 <ChevronDown
