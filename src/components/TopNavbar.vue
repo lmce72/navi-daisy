@@ -15,7 +15,6 @@ import {
   Monitor,
   Moon,
   Orbit,
-  Pin,
   Plus,
   Puzzle,
   RefreshCw,
@@ -29,7 +28,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
 import type { CategoryViewMode, ViewMode } from '../types/navigation'
-import { getViewComboBlockedReason, isViewComboAllowed } from '../utils/viewModes'
+import { isViewComboAllowed } from '../utils/viewModes'
 import AppIcon from './AppIcon.vue'
 import SearchHub from './SearchHub.vue'
 
@@ -56,8 +55,6 @@ const {
   t,
   setCategoryViewMode,
   setViewMode,
-  isCurrentViewDefault,
-  saveCurrentViewAsDefault,
   toggleDiyMode,
   getDiyStyleFor,
   getDiyHoverClassFor,
@@ -94,7 +91,6 @@ function toggleLocale() {
 
 const mobileMenuOpen = ref(false)
 const atmosphereMenuOpen = ref(false)
-const viewMenuOpen = ref(false)
 const isScrolled = ref(false)
 const headerRef = ref<HTMLElement | null>(null)
 
@@ -105,14 +101,13 @@ function onWindowScroll() {
 function closeDropdown() {
   mobileMenuOpen.value = false
   atmosphereMenuOpen.value = false
-  viewMenuOpen.value = false
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur()
   }
 }
 
 function onGlobalPointerDown(e: MouseEvent) {
-  if (!mobileMenuOpen.value && !atmosphereMenuOpen.value && !viewMenuOpen.value) return
+  if (!mobileMenuOpen.value && !atmosphereMenuOpen.value) return
   if (headerRef.value && headerRef.value.contains(e.target as Node)) return
   closeDropdown()
 }
@@ -140,21 +135,10 @@ const siteViewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
   { id: 'list', icon: LayoutList },
 ]
 
-const currentViewIcon = computed(
-  () => siteViewOptions.find((v) => v.id === settings.value.viewMode)?.icon ?? LayoutGrid,
-)
-
-const currentViewSummary = computed(() => {
-  const catText = t.value.views.categoryModes[settings.value.categoryViewMode]
-  const siteText = t.value.views[settings.value.viewMode]
-  return `${catText} · ${siteText}`
-})
-
 function selectCategoryView(mode: CategoryViewMode, closeAfter = false) {
   if (!isViewComboAllowed(mode, settings.value.viewMode)) return
   setCategoryViewMode(mode)
   if (closeAfter) {
-    viewMenuOpen.value = false
     mobileMenuOpen.value = false
   }
 }
@@ -163,13 +147,12 @@ function selectSiteView(mode: ViewMode, closeAfter = false) {
   if (!isViewComboAllowed(settings.value.categoryViewMode, mode)) return
   setViewMode(mode)
   if (closeAfter) {
-    viewMenuOpen.value = false
     mobileMenuOpen.value = false
   }
 }
 
 function onGlobalKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && (mobileMenuOpen.value || atmosphereMenuOpen.value || viewMenuOpen.value)) {
+  if (e.key === 'Escape' && (mobileMenuOpen.value || atmosphereMenuOpen.value)) {
     closeDropdown()
     return
   }
@@ -220,7 +203,7 @@ onBeforeUnmount(() => {
               getDiyHoverClassFor('navbar-brand', 'navbar'),
             ]"
             :style="getDiyStyleFor('navbar-brand', 'navbar')"
-            @click="atmosphereMenuOpen = !atmosphereMenuOpen; viewMenuOpen = false; mobileMenuOpen = false"
+            @click="atmosphereMenuOpen = !atmosphereMenuOpen; mobileMenuOpen = false"
           >
             <span
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content shadow-sm"
@@ -358,127 +341,6 @@ onBeforeUnmount(() => {
         >
         <!-- Desktop Actions (md and up) -->
         <div class="hidden md:flex items-center gap-1">
-          <!-- Dual Category + Site View Switcher (with compatibility guard) -->
-          <div v-if="!settings.pureSearchMode" class="relative">
-            <div
-              :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels && !viewMenuOpen }"
-              :data-tip="currentViewSummary"
-            >
-              <button
-                type="button"
-                class="btn btn-ghost btn-sm relative z-50 rounded-full gap-1 px-2 hover:bg-base-content/10"
-                :aria-label="currentViewSummary"
-                @click="viewMenuOpen = !viewMenuOpen; atmosphereMenuOpen = false"
-              >
-                <component :is="currentViewIcon" class="h-4 w-4" />
-                <span v-if="!settings.floatingIconLabels" class="hidden xl:inline text-xs">
-                  {{ currentViewSummary }}
-                </span>
-                <ChevronDown
-                  class="h-3 w-3 opacity-60 transition-transform"
-                  :class="{ 'rotate-180': viewMenuOpen }"
-                />
-              </button>
-            </div>
-
-            <div
-              v-if="viewMenuOpen"
-              class="fixed inset-0 z-40"
-              @click="viewMenuOpen = false"
-            />
-
-            <div
-              v-if="viewMenuOpen"
-              class="absolute right-0 top-full z-50 mt-2 w-64 space-y-2.5 rounded-2xl border border-base-content/15 bg-base-100 p-3 shadow-2xl"
-            >
-              <div>
-                <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold opacity-70">
-                  <span>{{ t.views.categoryLabel }}</span>
-                  <span class="badge badge-ghost badge-xs">{{ t.views.categoryModes[settings.categoryViewMode] }}</span>
-                </div>
-                <div class="grid grid-cols-3 gap-1">
-                  <button
-                    v-for="cv in categoryViewOptions"
-                    :key="cv.id"
-                    type="button"
-                    :disabled="!isViewComboAllowed(cv.id, settings.viewMode)"
-                    :title="getViewComboBlockedReason(cv.id, settings.viewMode, settings.locale, 'category') || t.views.categoryModes[cv.id]"
-                    class="btn btn-xs h-auto flex-col gap-1 py-2 border"
-                    :class="
-                      settings.categoryViewMode === cv.id
-                        ? 'btn-primary border-primary shadow-xs'
-                        : !isViewComboAllowed(cv.id, settings.viewMode)
-                          ? 'btn-ghost border-base-content/10 opacity-35 cursor-not-allowed'
-                          : 'btn-ghost border-base-content/10 hover:border-primary/40'
-                    "
-                    @click="selectCategoryView(cv.id)"
-                  >
-                    <component :is="!isViewComboAllowed(cv.id, settings.viewMode) ? Lock : cv.icon" class="h-3.5 w-3.5" />
-                    <span class="text-[11px] leading-none">{{ t.views.categoryModes[cv.id] }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="border-t border-base-content/10 pt-2">
-                <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold opacity-70">
-                  <span>{{ t.views.siteLabel }}</span>
-                  <span class="badge badge-ghost badge-xs">{{ t.views[settings.viewMode] }}</span>
-                </div>
-                <div class="grid grid-cols-3 gap-1">
-                  <button
-                    v-for="sv in siteViewOptions"
-                    :key="sv.id"
-                    type="button"
-                    :disabled="!isViewComboAllowed(settings.categoryViewMode, sv.id)"
-                    :title="getViewComboBlockedReason(settings.categoryViewMode, sv.id, settings.locale, 'site') || t.views[sv.id]"
-                    class="btn btn-xs h-auto flex-col gap-1 py-2 border"
-                    :class="
-                      settings.viewMode === sv.id
-                        ? 'btn-primary border-primary shadow-xs'
-                        : !isViewComboAllowed(settings.categoryViewMode, sv.id)
-                          ? 'btn-ghost border-base-content/10 opacity-35 cursor-not-allowed'
-                          : 'btn-ghost border-base-content/10 hover:border-primary/40'
-                    "
-                    @click="selectSiteView(sv.id)"
-                  >
-                    <component :is="!isViewComboAllowed(settings.categoryViewMode, sv.id) ? Lock : sv.icon" class="h-3.5 w-3.5" />
-                    <span class="text-[11px] leading-none">{{ t.views[sv.id] }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2">
-                <button
-                  type="button"
-                  class="btn btn-xs flex-1 gap-1"
-                  :class="isCurrentViewDefault ? 'btn-primary btn-soft' : 'btn-ghost border border-base-content/15'"
-                  @click="saveCurrentViewAsDefault"
-                >
-                  <Pin class="h-3 w-3" />
-                  <span>
-                    {{
-                      isCurrentViewDefault
-                        ? settings.locale === 'zh'
-                          ? '当前已是默认视图'
-                          : 'Current Default View'
-                        : settings.locale === 'zh'
-                          ? '设为默认视图'
-                          : 'Set as Default View'
-                    }}
-                  </span>
-                </button>
-              </div>
-
-              <p class="rounded-lg bg-base-200/70 px-2 py-1.5 text-[10.5px] leading-snug opacity-70">
-                {{
-                  settings.locale === 'zh'
-                    ? '提示：类内「磁贴视图」仅支持搭配「单行列表」类视图；不可用搭配已自动禁用。'
-                    : 'Tip: Tile site view only pairs with Single-Row List category view.'
-                }}
-              </p>
-            </div>
-          </div>
-
           <div
             :class="{ 'tooltip tooltip-bottom': settings.floatingIconLabels }"
             :data-tip="t.addSite"

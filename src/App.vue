@@ -16,6 +16,7 @@ import SiteModal, { type SiteDraftPreset } from './components/SiteModal.vue'
 import StartupOverlay from './components/StartupOverlay.vue'
 import ToolsWorkbench from './components/ToolsWorkbench.vue'
 import TopNavbar from './components/TopNavbar.vue'
+import TopWidgetsLayoutButton from './components/TopWidgetsLayoutButton.vue'
 import UndoToast from './components/UndoToast.vue'
 import { useNavigationStore } from './composables/useNavigationStore'
 import type { NavCategory, NavItem } from './types/navigation'
@@ -128,6 +129,7 @@ function openEditCategory(cat: NavCategory) {
 
       <!-- Full Navigation Workspace -->
       <template v-else>
+        <TopWidgetsLayoutButton />
         <section
           v-if="
             settings.showClockCalendar ||
@@ -138,6 +140,7 @@ function openEditCategory(cat: NavCategory) {
             settings.showRecent
           "
           class="top-widgets-grid"
+          :class="{ 'top-widgets-uniform': settings.topRowUniformHeight }"
         >
           <ClockCalendarBar
             v-if="settings.showClockCalendar || settings.showBoardCard || settings.showBrowserShortcuts"

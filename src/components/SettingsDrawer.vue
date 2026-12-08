@@ -765,6 +765,41 @@ function handleWallpaperUpload(e: Event) {
                 </button>
               </div>
             </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <div class="flex items-center gap-1">
+                <span class="opacity-75">{{ settings.locale === 'zh' ? '类内图标每行个数' : 'Icons / Row' }}</span>
+                <button
+                  v-if="settings.navIconCols > 0"
+                  type="button"
+                  class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                  @click="settings.navIconCols = 0"
+                >
+                  {{ settings.locale === 'zh' ? '自动' : 'Auto' }}
+                </button>
+                <span v-else class="badge badge-ghost badge-xs">
+                  {{ settings.locale === 'zh' ? '按宽自动' : 'Auto' }}
+                </span>
+              </div>
+              <div class="flex items-center gap-1 tabular-nums">
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                  @click="settings.navIconCols = Math.max(2, (settings.navIconCols || 6) - 1)"
+                >
+                  -
+                </button>
+                <span class="w-6 text-center font-semibold">
+                  {{ settings.navIconCols > 0 ? settings.navIconCols : '-' }}
+                </span>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                  @click="settings.navIconCols = Math.min(12, (settings.navIconCols || 4) + 1)"
+                >
+                  +
+                </button>
+              </div>
+            </div>
           </div>
 
           <div class="divider my-0.5" />

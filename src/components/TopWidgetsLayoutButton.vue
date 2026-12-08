@@ -1,0 +1,180 @@
+<script setup lang="ts">
+import { ChevronDown, SlidersHorizontal } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useNavigationStore } from '../composables/useNavigationStore'
+
+const { settings, t } = useNavigationStore()
+const isZh = computed(() => settings.value.locale === 'zh')
+const open = ref(false)
+const anchorRef = ref<HTMLElement | null>(null)
+
+const topFixedHeightPx = computed(() =>
+  Math.min(480, Math.max(130, Math.round(Number(settings.value.topRowFixedHeight) || 220))),
+)
+
+function onDocClick(e: MouseEvent) {
+  if (!open.value) return
+  if (anchorRef.value && anchorRef.value.contains(e.target as Node)) return
+  open.value = false
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && open.value) open.value = false
+}
+
+onMounted(() => {
+  window.addEventListener('mousedown', onDocClick)
+  window.addEventListener('keydown', onKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('mousedown', onDocClick)
+  window.removeEventListener('keydown', onKeydown)
+})
+</script>
+
+<template>
+  <div ref="anchorRef" class="relative flex items-center justify-end -mb-3">
+    <button
+      type="button"
+      class="btn btn-xs relative z-30 h-7 gap-1.5 rounded-full border border-base-content/12 bg-base-100/72 px-2.5 shadow-sm backdrop-blur-xl transition-all hover:border-primary/45 hover:bg-base-100/90"
+      :class="open ? 'border-primary/60 text-primary' : 'opacity-80 hover:opacity-100'"
+      :title="isZh ? '上方组件排版与显隐设置' : 'Top widgets layout & visibility'"
+      @click="open = !open"
+    >
+      <SlidersHorizontal class="h-3.5 w-3.5" />
+      <span>{{ isZh ? '组件排版' : 'Widgets Layout' }}</span>
+      <ChevronDown
+        class="h-3 w-3 opacity-65 transition-transform"
+        :class="{ 'rotate-180': open }"
+      />
+    </button>
+
+    <div v-if="open" class="fixed inset-0 z-20" @click="open = false" />
+
+    <div
+      v-if="open"
+      class="absolute right-0 top-full z-30 mt-1.5 w-72 space-y-3 rounded-2xl border border-base-content/15 bg-base-100 p-3 text-xs shadow-2xl"
+    >
+      <!-- Desktop Columns 2-5 -->
+      <div class="space-y-1">
+        <div class="flex items-center justify-between">
+          <span class="font-medium opacity-80">
+            {{ isZh ? '上方组件每行卡片（桌面 2–5）' : 'Top Widgets / Row (PC 2–5)' }}
+          </span>
+          <span class="font-mono font-semibold text-primary">{{ settings.topRowColsDesktop }}</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1">
+          <button
+            v-for="n in [2, 3, 4, 5]"
+            :key="`tw-pc-${n}`"
+            type="button"
+            class="btn btn-xs"
+            :class="settings.topRowColsDesktop === n ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+            @click="settings.topRowColsDesktop = n"
+          >
+            {{ n }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Columns 1-2 -->
+      <div class="flex items-center justify-between gap-2">
+        <span class="opacity-75">{{ isZh ? '手机端每行卡片（1–2）' : 'Mobile Cards / Row (1–2)' }}</span>
+        <div class="grid grid-cols-2 gap-1 w-24">
+          <button
+            v-for="n in [1, 2]"
+            :key="`tw-mob-${n}`"
+            type="button"
+            class="btn btn-xs"
+            :class="settings.topRowColsMobile === n ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+            @click="settings.topRowColsMobile = n"
+          >
+            {{ n }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Uniform Fixed Height -->
+      <div class="border-t border-base-content/10 pt-2.5 space-y-2">
+        <label class="flex cursor-pointer items-center justify-between gap-2">
+          <div>
+            <div class="font-medium">{{ isZh ? '组件卡片固定等高' : 'Uniform Fixed Height' }}</div>
+            <div class="text-[10.5px] opacity-65">
+              {{
+                settings.topRowUniformHeight
+                  ? isZh ? '开启：所有上方卡片保持相同高度' : 'ON: All top cards share equal height'
+                  : isZh ? '关闭：按内容自适应高度' : 'OFF: Natural content height'
+              }}
+            </div>
+          </div>
+          <input
+            v-model="settings.topRowUniformHeight"
+            type="checkbox"
+            class="toggle toggle-primary toggle-xs"
+          />
+        </label>
+
+        <div v-if="settings.topRowUniformHeight" class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="opacity-75">{{ isZh ? '固定高度' : 'Fixed Height' }}</span>
+            <span class="font-mono font-semibold text-primary">{{ topFixedHeightPx }}px</span>
+          </div>
+          <input
+            v-model.number="settings.topRowFixedHeight"
+            type="range"
+            min="130"
+            max="480"
+            step="10"
+            class="range range-primary range-xs w-full"
+          />
+          <div class="grid grid-cols-4 gap-1">
+            <button
+              v-for="h in [180, 220, 280, 340]"
+              :key="h"
+              type="button"
+              class="btn btn-xs h-5 min-h-0 text-[10px]"
+              :class="topFixedHeightPx === h ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+              @click="settings.topRowFixedHeight = h"
+            >
+              {{ h }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Widget Visibility Toggles -->
+      <div class="border-t border-base-content/10 pt-2.5 space-y-1.5">
+        <div class="text-[11px] font-semibold opacity-70">
+          {{ isZh ? '显示上方组件' : 'Visible Widgets' }}
+        </div>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5">
+          <label class="flex cursor-pointer items-center justify-between gap-1">
+            <span class="truncate">{{ t.sections.clockCalendar }}</span>
+            <input v-model="settings.showClockCalendar" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-1">
+            <span class="truncate">{{ t.sections.boardCard }}</span>
+            <input v-model="settings.showBoardCard" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-1">
+            <span class="truncate">{{ t.sections.browserShortcuts }}</span>
+            <input v-model="settings.showBrowserShortcuts" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-1">
+            <span class="truncate">{{ t.sections.pinned }}</span>
+            <input v-model="settings.showPinned" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-1">
+            <span class="truncate">{{ t.sections.frequent }}</span>
+            <input v-model="settings.showFrequent" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-1">
+            <span class="truncate">{{ t.sections.recent }}</span>
+            <input v-model="settings.showRecent" type="checkbox" class="toggle toggle-primary toggle-xs" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

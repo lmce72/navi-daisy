@@ -160,8 +160,11 @@ export interface AppSettings {
   quickCardCols: number
   topRowColsDesktop: number
   topRowColsMobile: number
+  topRowUniformHeight: boolean
+  topRowFixedHeight: number
   navGridColsDesktop: number
   navGridColsMobile: number
+  navIconCols: number
   categoryTileUniformHeight: boolean
   categoryTileFixedHeight: number
   showClockCalendar: boolean

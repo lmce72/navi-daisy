@@ -12,21 +12,27 @@ import {
   Clock,
   ExternalLink,
   Flame,
+  Folder,
+  Grid2x2,
   GripVertical,
+  LayoutGrid,
+  LayoutList,
+  Lock,
   MoreHorizontal,
   Pencil,
   Pin,
   Plus,
   Search,
-  SlidersHorizontal,
+  Table2,
   Tag,
   Trash2,
   X,
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useNavigationStore } from '../composables/useNavigationStore'
-import type { NavCategory, NavItem, SortMode } from '../types/navigation'
+import type { CategoryViewMode, NavCategory, NavItem, SortMode, ViewMode } from '../types/navigation'
 import { parseIconSpec } from '../utils/iconStyle'
+import { getViewComboBlockedReason, isViewComboAllowed } from '../utils/viewModes'
 import AppIcon from './AppIcon.vue'
 import SiteIcon from './SiteIcon.vue'
 
@@ -61,7 +67,8 @@ const categoryTilePageSize = computed(() => {
   // Reserve header (~34px), divider (~12px), card vertical padding (~32px), and pager footer (~32px)
   const availH = Math.max(56, fixedH - 114)
   if (settings.value.viewMode === 'icon') {
-    const cols = settings.value.floatingIconLabels ? 4 : 3
+    const manualIconCols = Math.min(12, Math.max(0, Math.round(Number(settings.value.navIconCols) || 0)))
+    const cols = manualIconCols > 0 ? manualIconCols : settings.value.floatingIconLabels ? 4 : 3
     const rowH = settings.value.floatingIconLabels ? 56 : 74
     const rows = Math.max(1, Math.floor(availH / rowH))
     return rows * cols
@@ -69,6 +76,43 @@ const categoryTilePageSize = computed(() => {
   // List view inside tile card: ~36px per row
   return Math.max(1, Math.floor(availH / 38))
 })
+
+const manualNavIconCols = computed(() => {
+  const raw = Number(settings.value.navIconCols) || 0
+  return raw > 0 ? Math.min(12, Math.max(2, Math.round(raw))) : 0
+})
+
+const navIconGridStyle = computed<Record<string, string> | undefined>(() => {
+  if (manualNavIconCols.value <= 0) return undefined
+  return {
+    gridTemplateColumns: `repeat(${manualNavIconCols.value}, minmax(0, 1fr))`,
+  }
+})
+
+function adjustNavIconCols(delta: number) {
+  const base = manualNavIconCols.value > 0 ? manualNavIconCols.value : settings.value.categoryViewMode === 'tile' ? 4 : 8
+  settings.value.navIconCols = Math.min(12, Math.max(2, base + delta))
+}
+
+function resetAutoNavIconCols() {
+  settings.value.navIconCols = 0
+}
+
+const categoryViewOptions: Array<{ id: CategoryViewMode; icon: typeof Folder }> = [
+  { id: 'icon', icon: Folder },
+  { id: 'tile', icon: Table2 },
+  { id: 'list', icon: LayoutList },
+]
+
+const siteViewOptions: Array<{ id: ViewMode; icon: typeof LayoutGrid }> = [
+  { id: 'tile', icon: LayoutGrid },
+  { id: 'icon', icon: Grid2x2 },
+  { id: 'list', icon: LayoutList },
+]
+
+const currentNavViewIcon = computed(
+  () => siteViewOptions.find((v) => v.id === settings.value.viewMode)?.icon ?? LayoutGrid,
+)
 
 function categoryTileTotalPages(catId: string): number {
   if (!settings.value.categoryTileUniformHeight) return 1
@@ -146,6 +190,10 @@ const {
   reorderItem,
   toggleCategoryCollapse,
   setAllCategoriesCollapsed,
+  setCategoryViewMode,
+  setViewMode,
+  isCurrentViewDefault,
+  saveCurrentViewAsDefault,
   setSortMode,
   getDiyStyleFor,
   getDiyHoverClassFor,
@@ -492,65 +540,187 @@ function hostOf(url: string): string {
           </span>
         </div>
 
-        <!-- Right: Layout Popover + Batch Edit + Expand/Collapse All -->
+        <!-- Right: Unified View & Layout Popover + Batch Edit + Expand/Collapse All -->
         <div class="flex items-center gap-1.5">
-          <!-- Compact Grid & Multi-Row Tile Layout Settings Popover -->
+          <!-- Unified Navigation View & Layout Popover (moved here from TopNavbar) -->
           <div class="relative">
             <button
               type="button"
-              class="btn btn-xs h-7 gap-1 rounded-xl"
+              class="btn btn-xs relative z-40 h-7 gap-1.5 rounded-xl"
               :class="layoutMenuOpen ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
-              :title="isZh ? '卡片列数与高度排版' : 'Grid & tile layout'"
+              :title="isZh ? '导航视图与排版设置' : 'Navigation view & layout'"
               @click="layoutMenuOpen = !layoutMenuOpen; sortMenuOpen = false; tagMenuOpen = false"
             >
-              <SlidersHorizontal class="h-3.5 w-3.5" />
-              <span class="hidden sm:inline">{{ isZh ? '排版' : 'Layout' }}</span>
+              <component :is="currentNavViewIcon" class="h-3.5 w-3.5" />
+              <span class="hidden sm:inline">
+                {{ isZh ? '视图排版' : 'View & Layout' }}
+              </span>
+              <ChevronDown
+                class="h-3 w-3 opacity-65 transition-transform"
+                :class="{ 'rotate-180': layoutMenuOpen }"
+              />
             </button>
 
             <div v-if="layoutMenuOpen" class="fixed inset-0 z-30" @click="layoutMenuOpen = false" />
 
             <div
               v-if="layoutMenuOpen"
-              class="absolute right-0 top-full z-40 mt-1.5 w-64 space-y-3 rounded-2xl border border-base-content/15 bg-base-100 p-3 text-xs shadow-2xl"
+              class="absolute right-0 top-full z-40 mt-1.5 max-h-[78vh] w-72 overflow-y-auto space-y-3 rounded-2xl border border-base-content/15 bg-base-100 p-3 text-xs shadow-2xl"
             >
-              <!-- Nav Grid Columns (Desktop 2-5) -->
-              <div class="space-y-1">
-                <div class="flex items-center justify-between">
-                  <span class="font-medium opacity-80">{{ isZh ? '导航每行卡片（桌面）' : 'Nav Cards / Row (PC)' }}</span>
-                  <span class="font-mono text-primary font-semibold">{{ settings.navGridColsDesktop }}</span>
+              <!-- 1. Category View Switcher -->
+              <div>
+                <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold opacity-70">
+                  <span>{{ t.views.categoryLabel }}</span>
+                  <span class="badge badge-ghost badge-xs">{{ t.views.categoryModes[settings.categoryViewMode] }}</span>
                 </div>
-                <div class="grid grid-cols-4 gap-1">
+                <div class="grid grid-cols-3 gap-1">
                   <button
-                    v-for="n in [2, 3, 4, 5]"
-                    :key="n"
+                    v-for="cv in categoryViewOptions"
+                    :key="cv.id"
                     type="button"
-                    class="btn btn-xs"
-                    :class="settings.navGridColsDesktop === n ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-                    @click="settings.navGridColsDesktop = n"
+                    :disabled="!isViewComboAllowed(cv.id, settings.viewMode)"
+                    :title="getViewComboBlockedReason(cv.id, settings.viewMode, settings.locale, 'category') || t.views.categoryModes[cv.id]"
+                    class="btn btn-xs h-auto flex-col gap-1 py-1.5 border"
+                    :class="
+                      settings.categoryViewMode === cv.id
+                        ? 'btn-primary border-primary shadow-xs'
+                        : !isViewComboAllowed(cv.id, settings.viewMode)
+                          ? 'btn-ghost border-base-content/10 opacity-40 cursor-not-allowed'
+                          : 'btn-ghost border-base-content/10 hover:border-primary/40'
+                    "
+                    @click="setCategoryViewMode(cv.id)"
                   >
-                    {{ n }}
+                    <component :is="!isViewComboAllowed(cv.id, settings.viewMode) ? Lock : cv.icon" class="h-3.5 w-3.5" />
+                    <span class="text-[11px] leading-none">{{ t.views.categoryModes[cv.id] }}</span>
                   </button>
                 </div>
               </div>
 
-              <!-- Nav Grid Columns (Mobile 1-2) -->
-              <div class="flex items-center justify-between gap-2">
-                <span class="opacity-75">{{ isZh ? '手机端每行卡片' : 'Mobile Cards / Row' }}</span>
-                <div class="grid grid-cols-2 gap-1 w-24">
+              <!-- 2. Site View Switcher -->
+              <div class="border-t border-base-content/10 pt-2">
+                <div class="mb-1.5 flex items-center justify-between text-[11px] font-semibold opacity-70">
+                  <span>{{ t.views.siteLabel }}</span>
+                  <span class="badge badge-ghost badge-xs">{{ t.views[settings.viewMode] }}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1">
                   <button
-                    v-for="n in [1, 2]"
-                    :key="n"
+                    v-for="sv in siteViewOptions"
+                    :key="sv.id"
                     type="button"
-                    class="btn btn-xs"
-                    :class="settings.navGridColsMobile === n ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
-                    @click="settings.navGridColsMobile = n"
+                    :disabled="!isViewComboAllowed(settings.categoryViewMode, sv.id)"
+                    :title="getViewComboBlockedReason(settings.categoryViewMode, sv.id, settings.locale, 'site') || t.views[sv.id]"
+                    class="btn btn-xs h-auto flex-col gap-1 py-1.5 border"
+                    :class="
+                      settings.viewMode === sv.id
+                        ? 'btn-primary border-primary shadow-xs'
+                        : !isViewComboAllowed(settings.categoryViewMode, sv.id)
+                          ? 'btn-ghost border-base-content/10 opacity-40 cursor-not-allowed'
+                          : 'btn-ghost border-base-content/10 hover:border-primary/40'
+                    "
+                    @click="setViewMode(sv.id)"
                   >
-                    {{ n }}
+                    <component :is="!isViewComboAllowed(settings.categoryViewMode, sv.id) ? Lock : sv.icon" class="h-3.5 w-3.5" />
+                    <span class="text-[11px] leading-none">{{ t.views[sv.id] }}</span>
                   </button>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-xs mt-2 w-full gap-1"
+                  :class="isCurrentViewDefault ? 'btn-primary btn-soft' : 'btn-ghost border border-base-content/15'"
+                  @click="saveCurrentViewAsDefault"
+                >
+                  <Pin class="h-3 w-3" />
+                  <span>
+                    {{
+                      isCurrentViewDefault
+                        ? isZh ? '当前已是默认视图' : 'Current Default View'
+                        : isZh ? '将当前视图设为默认' : 'Set as Default View'
+                    }}
+                  </span>
+                </button>
+              </div>
+
+              <!-- 3. Nav Grid Columns (Desktop 2-5 & Mobile 1-2) -->
+              <div class="border-t border-base-content/10 pt-2.5 space-y-2">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-medium opacity-80">{{ isZh ? '每行卡片数（桌面 2–5）' : 'Cards / Row (PC 2–5)' }}</span>
+                    <span class="font-mono text-primary font-semibold">{{ settings.navGridColsDesktop }}</span>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1">
+                    <button
+                      v-for="n in [2, 3, 4, 5]"
+                      :key="n"
+                      type="button"
+                      class="btn btn-xs"
+                      :class="settings.navGridColsDesktop === n ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                      @click="settings.navGridColsDesktop = n"
+                    >
+                      {{ n }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                  <span class="opacity-75">{{ isZh ? '手机端每行卡片' : 'Mobile Cards / Row' }}</span>
+                  <div class="grid grid-cols-2 gap-1 w-24">
+                    <button
+                      v-for="n in [1, 2]"
+                      :key="n"
+                      type="button"
+                      class="btn btn-xs"
+                      :class="settings.navGridColsMobile === n ? 'btn-primary' : 'btn-ghost bg-base-200/70'"
+                      @click="settings.navGridColsMobile = n"
+                    >
+                      {{ n }}
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 4. Inner Site Icon Columns (Auto width-adaptive or Manual 2-12) -->
+                <div
+                  v-if="settings.viewMode === 'icon'"
+                  class="flex items-center justify-between gap-2 border-t border-base-content/10 pt-2"
+                >
+                  <div class="flex items-center gap-1">
+                    <span class="opacity-80">{{ isZh ? '类内图标每行' : 'Icons / Row' }}</span>
+                    <button
+                      v-if="manualNavIconCols > 0"
+                      type="button"
+                      class="badge badge-primary badge-soft badge-xs cursor-pointer"
+                      :title="isZh ? '恢复按宽度自动适配' : 'Reset to auto width-fit'"
+                      @click="resetAutoNavIconCols"
+                    >
+                      {{ isZh ? '自动' : 'Auto' }}
+                    </button>
+                    <span v-else class="badge badge-ghost badge-xs">
+                      {{ isZh ? '按宽自动' : 'Auto' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-1 tabular-nums">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                      @click="adjustNavIconCols(-1)"
+                    >
+                      -
+                    </button>
+                    <span class="w-6 text-center font-semibold">
+                      {{ manualNavIconCols > 0 ? manualNavIconCols : '-' }}
+                    </span>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0"
+                      @click="adjustNavIconCols(1)"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <!-- Multi-Row Category Tile Height Mode -->
+              <!-- 5. Multi-Row Category Tile Height Mode -->
               <template v-if="settings.categoryViewMode === 'tile'">
                 <div class="border-t border-base-content/10 pt-2.5 space-y-2">
                   <label class="flex cursor-pointer items-center justify-between gap-2">
@@ -806,6 +976,7 @@ function hostOf(url: string): string {
         <div
           v-else-if="settings.viewMode === 'icon'"
           :class="settings.floatingIconLabels ? 'icon-view-grid' : 'icon-view-grid-labeled'"
+          :style="navIconGridStyle"
         >
           <div
             v-for="item in itemsForCategory(activeIconCategory.id)"
@@ -1099,10 +1270,11 @@ function hostOf(url: string): string {
                 {{ t.sections.empty }}
               </div>
 
-              <!-- Inner Site ICON VIEW inside Category Tile Card -->
+              <!-- Inner Site ICON VIEW inside Category Tile Card (width-adaptive or manual cols) -->
               <div
                 v-else-if="settings.viewMode === 'icon'"
-                :class="settings.floatingIconLabels ? 'grid grid-cols-4 gap-1.5 pt-1' : 'grid grid-cols-3 gap-2 pt-1'"
+                :class="settings.floatingIconLabels ? 'icon-view-grid-compact pt-1' : 'icon-view-grid-compact-labeled pt-1'"
+                :style="navIconGridStyle"
               >
                 <div
                   v-for="item in pagedCategoryTileItems(cat.id)"
@@ -1501,6 +1673,7 @@ function hostOf(url: string): string {
               <div
                 v-else-if="settings.viewMode === 'icon'"
                 :class="settings.floatingIconLabels ? 'icon-view-grid' : 'icon-view-grid-labeled'"
+                :style="navIconGridStyle"
               >
                 <div
                   v-for="item in itemsForCategory(cat.id)"
