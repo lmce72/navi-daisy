@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Dices,
   Cloud,
   Code2,
   Compass,
@@ -1482,6 +1483,13 @@ function handleWallpaperUpload(e: Event) {
                 <span class="truncate">{{ t.sections.frequent }}</span>
               </span>
               <input v-model="settings.showFrequent" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span class="flex min-w-0 items-center gap-2">
+                <Dices class="h-4 w-4 shrink-0 text-primary" />
+                <span class="truncate">{{ settings.locale === 'zh' ? '随机推荐（访问越少越优先）' : 'Random Picks (favours unvisited)' }}</span>
+              </span>
+              <input v-model="settings.showRandom" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
             </label>
             <label
               v-if="settings.showFrequent && settings.showRecent"

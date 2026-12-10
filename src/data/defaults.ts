@@ -195,6 +195,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showCollectedBadge: false,
   showRecent: true,
   showFrequent: true,
+  showRandom: true,
   mergeFrequentRecentCard: true,
   frequentLimit: 0,
   recentLimit: 0,

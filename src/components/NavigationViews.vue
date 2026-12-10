@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CardActionPill from './CardActionPill.vue'
 import {
   ArrowDownAZ,
   ArrowUpDown,
@@ -956,7 +957,7 @@ function hostOf(url: string): string {
                 <ul
                   v-if="sortMenuOpen"
                   ref="sortPanelRef"
-                  class="menu fixed z-[60] w-48 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-base-content/15 bg-base-100/98 p-1.5 text-base-content shadow-2xl backdrop-blur-2xl"
+                  class="menu fixed z-[60] w-48 flex-nowrap max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-base-content/15 bg-base-100/98 p-1.5 text-base-content shadow-2xl backdrop-blur-2xl"
                   :style="toolbarMenuPos"
                   @click.stop
                 >
@@ -1723,7 +1724,7 @@ function hostOf(url: string): string {
         </div>
 
         <!-- Zero-footprint Floating Action Pill (reveals on top-right button zone hover) -->
-        <div
+        <CardActionPill
           class="absolute top-3 right-3 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150"
           :class="
             selectionMode
@@ -1773,7 +1774,7 @@ function hostOf(url: string): string {
           >
             <X class="h-3.5 w-3.5" />
           </button>
-        </div>
+        </CardActionPill>
 
         <!-- Secondary Subcategories Strip (Icon Drawer) -->
         <div
@@ -2091,7 +2092,7 @@ function hostOf(url: string): string {
           </div>
 
           <!-- Zero-footprint Floating Action Pill (reveals only when hovering top-right button zone) -->
-          <div
+          <CardActionPill
             class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150"
             :class="
               selectionMode || mobileCatMenuId === cat.id
@@ -2184,7 +2185,7 @@ function hostOf(url: string): string {
                 </li>
               </ul>
             </div>
-          </div>
+          </CardActionPill>
 
           <div v-if="!cat.collapsed" class="flex min-h-0 flex-1 flex-col">
             <div class="divider my-0.5" />
@@ -2516,7 +2517,7 @@ function hostOf(url: string): string {
         </div>
 
         <!-- Zero-footprint Floating Action Pill (reveals only when hovering top-right button zone) -->
-        <div
+        <CardActionPill
           class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150"
           :class="
             selectionMode
@@ -2559,7 +2560,7 @@ function hostOf(url: string): string {
           >
             <Pencil class="h-3.5 w-3.5" />
           </button>
-        </div>
+        </CardActionPill>
 
         <!-- Animated Accordion Content -->
         <div class="accordion-grid" :data-collapsed="cat.collapsed">

@@ -251,7 +251,7 @@ onBeforeUnmount(() => {
 
           <ul
             v-if="atmosphereMenuOpen"
-            class="menu absolute left-0 top-full z-50 mt-2 max-h-[75vh] w-60 overflow-y-auto rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
+            class="menu absolute left-0 top-full z-50 mt-2 max-h-[75vh] w-60 flex-nowrap overflow-y-auto rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
           >
             <li class="menu-title text-xs">{{ t.ambientMode }}</li>
             <li v-for="prof in profiles" :key="prof.id">
@@ -349,7 +349,7 @@ onBeforeUnmount(() => {
           data-diy-group="navbar"
           :data-diy-label="settings.locale === 'zh' ? '顶部操作胶囊' : 'Top Action Pill'"
           :data-diy-group-label="settings.locale === 'zh' ? '顶部导航组件' : 'Top Navbar'"
-          class="flex items-center gap-0.5 sm:gap-1 rounded-full border px-1.5 py-1 transition-all duration-300"
+          class="flex items-center gap-0.5 sm:gap-1 rounded-full border p-1 md:px-1.5 transition-all duration-300"
           :class="[
             surfaceClass,
             isScrolled ? 'sticky-bar-elevated' : 'border-base-content/10 shadow-sm',
@@ -534,7 +534,7 @@ onBeforeUnmount(() => {
 
           <ul
             v-if="mobileMenuOpen"
-            class="menu absolute right-0 top-full z-50 mt-2 max-h-[75vh] w-60 overflow-y-auto rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
+            class="menu absolute right-0 top-full z-50 mt-2 max-h-[75vh] w-60 flex-nowrap overflow-y-auto rounded-box border border-base-content/15 bg-base-100 p-2 shadow-2xl"
           >
             <template v-if="!settings.pureSearchMode">
               <li class="menu-title text-xs">{{ t.views.categoryLabel }}</li>

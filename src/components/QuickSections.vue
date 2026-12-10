@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CardActionPill from './CardActionPill.vue'
 import {
   ArrowLeftRight,
   BookmarkPlus,
@@ -6,11 +7,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Dices,
   Flame,
   History,
   Pencil,
   Pin,
   Plus,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   SquarePen,
@@ -21,6 +24,7 @@ import { useNavigationStore } from '../composables/useNavigationStore'
 import { INBOX_CATEGORY_ID } from '../data/defaults'
 import type { NavItem } from '../types/navigation'
 import { parseIconSpec } from '../utils/iconStyle'
+import { pickWeightedRecommendations } from '../utils/randomPick'
 import { computeFloatingStyle, observeResizeSafe, type FloatingStyle } from '../utils/floatingPosition'
 import SiteIcon from './SiteIcon.vue'
 import type { SiteDraftPreset } from './SiteModal.vue'
@@ -464,7 +468,36 @@ const enabledCount = computed(
   () =>
     (settings.value.showPinned ? 1 : 0) +
     (settings.value.showFrequent ? 1 : 0) +
-    (settings.value.showRecent ? 1 : 0),
+    (settings.value.showRecent ? 1 : 0) +
+    (settings.value.showRandom ? 1 : 0),
+)
+
+// ============================================================================
+// Random Recommendation Card — less-visited sites are favoured (weight = 1 / (1 + visits)),
+// but no single site can exceed a 40% chance per draw so every site gets a fair chance.
+// ============================================================================
+const randomIds = ref<string[]>([])
+const randomCount = computed(() => {
+  const manual = Number(settings.value.quickCardPageSize)
+  return Math.min(12, Math.max(3, manual > 0 ? manual : 6))
+})
+
+function rerollRandom() {
+  const picked = pickWeightedRecommendations(items.value, (it) => it.clicks || 0, randomCount.value)
+  randomIds.value = picked.map((it) => it.id)
+}
+
+const randomItems = computed<NavItem[]>(() => {
+  const map = new Map(items.value.map((it) => [it.id, it]))
+  return randomIds.value.map((id) => map.get(id)).filter((it): it is NavItem => Boolean(it))
+})
+
+watch(
+  [() => items.value.length, randomCount, () => settings.value.showRandom],
+  () => {
+    if (settings.value.showRandom) rerollRandom()
+  },
+  { immediate: true },
 )
 
 function openItem(item: NavItem) {
@@ -501,7 +534,7 @@ function openUrl(url: string) {
         </div>
 
         <!-- Zero-footprint Floating Hover Action Pill (reveals only when hovering the top-right button zone) -->
-        <div
+        <CardActionPill
           class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs font-medium tabular-nums shadow-md backdrop-blur-xl transition-opacity duration-150"
           :class="
             editingPinned || openCardSettings === 'pinned'
@@ -561,7 +594,7 @@ function openUrl(url: string) {
             >
               <SlidersHorizontal class="h-3.5 w-3.5" />
             </button>
-        </div>
+        </CardActionPill>
 
         <!-- Inline Search-to-Pin & Quick-Add Box (visible in edit mode) -->
         <div
@@ -756,7 +789,7 @@ function openUrl(url: string) {
         </div>
 
         <!-- Zero-footprint Floating Hover Action Pill (reveals only when hovering the top-right button zone) -->
-        <div
+        <CardActionPill
           class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs font-medium tabular-nums shadow-md backdrop-blur-xl transition-opacity duration-150"
           :class="
             openCardSettings === 'historyStack'
@@ -838,7 +871,7 @@ function openUrl(url: string) {
           >
             <SlidersHorizontal class="h-3.5 w-3.5" />
           </button>
-        </div>
+        </CardActionPill>
 
         <!-- Stacked Body (Flips smoothly between Frequent & Recent) -->
         <div ref="mergedBodyRef" class="flex-1">
@@ -1092,7 +1125,7 @@ function openUrl(url: string) {
         </div>
 
         <!-- Zero-footprint Floating Hover Action Pill (reveals only when hovering the top-right button zone) -->
-        <div
+        <CardActionPill
           class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs font-medium tabular-nums shadow-md backdrop-blur-xl transition-opacity duration-150"
           :class="
             openCardSettings === 'frequent'
@@ -1142,7 +1175,7 @@ function openUrl(url: string) {
             >
               <SlidersHorizontal class="h-3.5 w-3.5" />
             </button>
-        </div>
+        </CardActionPill>
 
         <div ref="frequentBodyRef">
           <div
@@ -1271,7 +1304,7 @@ function openUrl(url: string) {
         </div>
 
         <!-- Zero-footprint Floating Hover Action Pill (reveals only when hovering the top-right button zone) -->
-        <div
+        <CardActionPill
           class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs font-medium tabular-nums shadow-md backdrop-blur-xl transition-opacity duration-150"
           :class="
             openCardSettings === 'recent'
@@ -1321,7 +1354,7 @@ function openUrl(url: string) {
             >
               <SlidersHorizontal class="h-3.5 w-3.5" />
             </button>
-        </div>
+        </CardActionPill>
 
         <div ref="recentBodyRef">
           <div
@@ -1414,6 +1447,91 @@ function openUrl(url: string) {
 
           <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
         </div>
+      </div>
+    </div>
+
+    <!-- 4. Random Recommendation (less-visited sites are favoured, capped at 40% per site) -->
+    <div
+      v-if="settings.showRandom"
+      data-diy-id="quick-random"
+      data-diy-group="quick-cards"
+      :data-diy-label="settings.locale === 'zh' ? '随机推荐卡片' : 'Random Picks Card'"
+      :data-diy-group-label="settings.locale === 'zh' ? '快捷访问卡片' : 'Quick Access Cards'"
+      class="card group/qcard relative overflow-visible border border-base-content/10 shadow-sm hover:z-10"
+      :class="[surfaceClass, getDiyHoverClassFor('quick-random', 'quick-cards')]"
+      :style="getDiyStyleFor('quick-random', 'quick-cards')"
+    >
+      <div class="card-body p-4">
+        <div class="mb-2 flex min-w-0 items-center">
+          <h2 class="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-normal">
+            <Dices class="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span class="truncate">{{ settings.locale === 'zh' ? '随机推荐' : 'Random Picks' }}</span>
+            <span
+              v-if="settings.showQuickCardBadges !== false"
+              class="badge badge-ghost badge-xs shrink-0"
+            >
+              {{ randomItems.length }}
+            </span>
+          </h2>
+        </div>
+
+        <CardActionPill
+          class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs shadow-md backdrop-blur-xl transition-opacity duration-150 opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100"
+        >
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle h-6 w-6 min-h-0 opacity-75 hover:opacity-100"
+            :title="settings.locale === 'zh' ? '换一批（访问越少越容易被推荐）' : 'Shuffle (less-visited sites are favoured)'"
+            @click.stop="rerollRandom"
+          >
+            <RefreshCw class="h-3.5 w-3.5" />
+          </button>
+        </CardActionPill>
+
+        <div
+          v-if="randomItems.length > 0"
+          :class="settings.showPinnedLabels !== false ? 'quick-items-grid' : 'flex flex-wrap gap-1.5'"
+          :style="cardItemsGridStyle(settings.showPinnedLabels === false)"
+        >
+          <button
+            v-for="item in randomItems"
+            :key="`rnd-${item.id}`"
+            type="button"
+            :data-ctx-site-id="item.id"
+            class="group flex min-h-8 items-center gap-1.5 rounded-xl border border-base-content/10 bg-base-200/60 text-left transition-colors hover:border-primary/40 hover:bg-primary/10"
+            :class="settings.showPinnedLabels !== false ? 'px-2.5 py-1.5' : 'px-2 py-1.5 tooltip tooltip-bottom'"
+            :data-tip="settings.showPinnedLabels === false ? item.title : undefined"
+            @click="openItem(item)"
+          >
+            <span
+              v-if="item.icon && iconBgStyle(item.icon)"
+              class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full p-0.5"
+              :style="iconBgStyle(item.icon)"
+            >
+              <SiteIcon :icon="item.icon" :url="item.url" img-class="h-3.5 w-3.5 rounded object-contain" tone="solid" />
+            </span>
+            <SiteIcon
+              v-else
+              :icon="item.icon"
+              :url="item.url"
+              img-class="h-4 w-4 shrink-0 rounded object-contain"
+              tone="solid"
+            />
+            <span
+              v-if="settings.showPinnedLabels !== false"
+              class="min-w-0 flex-1 truncate text-xs font-medium"
+            >
+              {{ item.title }}
+            </span>
+            <span
+              v-if="settings.showPinnedLabels !== false && (item.clicks || 0) === 0"
+              class="badge badge-primary badge-soft badge-xs shrink-0"
+            >
+              {{ settings.locale === 'zh' ? '未访问' : 'New' }}
+            </span>
+          </button>
+        </div>
+        <div v-else class="py-2 text-xs opacity-55">{{ t.sections.empty }}</div>
       </div>
     </div>
 

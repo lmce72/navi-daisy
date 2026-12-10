@@ -192,6 +192,7 @@ export interface AppSettings {
   showCollectedBadge: boolean
   showRecent: boolean
   showFrequent: boolean
+  showRandom: boolean
   mergeFrequentRecentCard: boolean
   frequentLimit: number
   recentLimit: number

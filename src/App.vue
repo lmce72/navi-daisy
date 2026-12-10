@@ -143,7 +143,8 @@ function openEditCategory(cat: NavCategory) {
             settings.showBrowserShortcuts ||
             settings.showPinned ||
             settings.showFrequent ||
-            settings.showRecent
+            settings.showRecent ||
+            settings.showRandom
           "
           class="top-widgets-grid"
           :class="{ 'top-widgets-uniform': settings.topRowUniformHeight }"

@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Clock,
   Compass,
+  Dices,
   Flame,
   History,
   LayoutDashboard,
@@ -31,6 +32,30 @@ let panelRo: ResizeObserver | null = null
 const topFixedHeightPx = computed(() =>
   Math.min(480, Math.max(130, Math.round(Number(settings.value.topRowFixedHeight) || 220))),
 )
+
+// Inline quick show/hide chips rendered directly in the Quick Access bar
+type WidgetKey =
+  | 'showClockCalendar'
+  | 'showBoardCard'
+  | 'showBrowserShortcuts'
+  | 'showPinned'
+  | 'showFrequent'
+  | 'showRecent'
+  | 'showRandom'
+
+const widgetChips = computed<Array<{ key: WidgetKey; icon: typeof Clock; label: string; tone: string }>>(() => [
+  { key: 'showClockCalendar', icon: Clock, label: t.value.sections.clockCalendar, tone: 'text-primary' },
+  { key: 'showBoardCard', icon: LayoutDashboard, label: t.value.sections.boardCard, tone: 'text-secondary' },
+  { key: 'showBrowserShortcuts', icon: Compass, label: t.value.sections.browserShortcuts, tone: 'text-info' },
+  { key: 'showPinned', icon: Pin, label: t.value.sections.pinned, tone: 'text-primary' },
+  { key: 'showFrequent', icon: Flame, label: t.value.sections.frequent, tone: 'text-accent' },
+  { key: 'showRecent', icon: History, label: t.value.sections.recent, tone: 'text-secondary' },
+  { key: 'showRandom', icon: Dices, label: isZh.value ? '随机推荐' : 'Random Picks', tone: 'text-primary' },
+])
+
+function toggleWidget(key: WidgetKey) {
+  settings.value[key] = !settings.value[key]
+}
 
 function updatePanelPos() {
   if (!open.value) return
@@ -96,24 +121,48 @@ onBeforeUnmount(() => {
   >
     <div class="flex items-center justify-between gap-2">
       <!-- Left: Compass Icon + Quick Access Title -->
-      <div class="flex min-w-0 items-center gap-2">
+      <div class="flex min-w-0 shrink-0 items-center gap-2">
         <Compass class="h-4 w-4 shrink-0 text-primary" />
         <span class="truncate text-sm font-semibold tracking-tight leading-normal">
           {{ isZh ? '快速访问' : 'Quick Access' }}
         </span>
       </div>
 
+      <!-- Middle: One-tap show/hide chips for every top widget (scrolls horizontally if too narrow, stays 1 row) -->
+      <div
+        class="flex min-w-0 flex-1 items-center justify-start gap-1 overflow-x-auto sm:justify-end [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        role="group"
+        :aria-label="isZh ? '快速显示或隐藏组件' : 'Quickly show or hide widgets'"
+      >
+        <button
+          v-for="chip in widgetChips"
+          :key="chip.key"
+          type="button"
+          class="btn btn-circle btn-xs h-7 w-7 min-h-0 shrink-0 border transition-all"
+          :class="
+            settings[chip.key]
+              ? 'border-primary/35 bg-primary/12 ' + chip.tone
+              : 'border-base-content/10 bg-transparent text-base-content/45 hover:text-base-content/80'
+          "
+          :title="`${chip.label}：${settings[chip.key] ? (isZh ? '点击隐藏' : 'click to hide') : (isZh ? '点击显示' : 'click to show')}`"
+          :aria-pressed="Boolean(settings[chip.key])"
+          @click="toggleWidget(chip.key)"
+        >
+          <component :is="chip.icon" class="h-3.5 w-3.5" />
+        </button>
+      </div>
+
       <!-- Right: Widgets Layout Trigger -->
       <button
         ref="anchorRef"
         type="button"
-        class="btn btn-xs h-7 gap-1.5 rounded-xl"
+        class="btn btn-xs h-7 shrink-0 gap-1.5 rounded-xl"
         :class="open ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
         :title="isZh ? '上方组件排版与显隐设置' : 'Top widgets layout & visibility'"
         @click="toggleOpen"
       >
         <SlidersHorizontal class="h-3.5 w-3.5" />
-        <span>{{ isZh ? '组件排版' : 'Widgets Layout' }}</span>
+        <span class="hidden sm:inline">{{ isZh ? '组件排版' : 'Widgets Layout' }}</span>
         <ChevronDown
           class="h-3 w-3 opacity-65 transition-transform"
           :class="{ 'rotate-180': open }"
@@ -265,6 +314,13 @@ onBeforeUnmount(() => {
               <span class="truncate">{{ t.sections.recent }}</span>
             </span>
             <input v-model="settings.showRecent" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-1.5">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <Dices class="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span class="truncate">{{ isZh ? '随机推荐' : 'Random Picks' }}</span>
+            </span>
+            <input v-model="settings.showRandom" type="checkbox" class="toggle toggle-primary toggle-xs shrink-0" />
           </label>
         </div>
 

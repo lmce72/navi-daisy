@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CardActionPill from './CardActionPill.vue'
 import {
   Bookmark,
   Calendar,
@@ -824,7 +825,7 @@ function onBoardCardClick(e: MouseEvent) {
     >
       <div class="card-body p-4 flex flex-col justify-between">
         <!-- Zero-footprint Top-Right Floating Pill (reveals on top-right button zone hover) -->
-        <div
+        <CardActionPill
           class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 text-xs shadow-md backdrop-blur-xl transition-opacity duration-150"
           :class="
             calendarOpen || clockSettingsOpen
@@ -873,7 +874,7 @@ function onBoardCardClick(e: MouseEvent) {
           >
             <SlidersHorizontal class="h-3.5 w-3.5" />
           </button>
-        </div>
+        </CardActionPill>
 
         <!-- Stack Page Body -->
         <Transition
@@ -1446,7 +1447,7 @@ function onBoardCardClick(e: MouseEvent) {
         </div>
 
         <!-- Zero-footprint Floating Action Pill (reveals only when hovering top-right button zone) -->
-        <div
+        <CardActionPill
           class="absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-base-content/15 bg-base-100/92 px-1 py-0.5 shadow-md backdrop-blur-xl transition-opacity duration-150 opacity-100 sm:opacity-0 sm:hover:opacity-100 sm:focus-within:opacity-100"
           @click.stop
         >
@@ -1506,7 +1507,7 @@ function onBoardCardClick(e: MouseEvent) {
           >
             <PenLine class="h-3.5 w-3.5" />
           </button>
-        </div>
+        </CardActionPill>
 
         <Transition
           mode="out-in"
