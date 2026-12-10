@@ -115,22 +115,22 @@ onBeforeUnmount(() => {
     data-diy-group="toolbar"
     :data-diy-label="isZh ? '快速访问顶栏' : 'Quick Access Bar'"
     :data-diy-group-label="isZh ? '工具栏' : 'Toolbar'"
-    class="rounded-2xl border border-base-content/10 px-3 py-1.5 shadow-sm transition-all"
+    class="rounded-2xl border border-base-content/10 px-2.5 sm:px-3 py-1.5 shadow-sm transition-all"
     :class="[surfaceClass, getDiyHoverClassFor('quick-toolbar', 'toolbar')]"
     :style="getDiyStyleFor('quick-toolbar', 'toolbar')"
   >
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex items-center justify-between gap-1.5 sm:gap-2">
       <!-- Left: Compass Icon + Quick Access Title -->
-      <div class="flex min-w-0 shrink-0 items-center gap-2">
+      <div class="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
         <Compass class="h-4 w-4 shrink-0 text-primary" />
-        <span class="truncate text-sm font-semibold tracking-tight leading-normal">
+        <span class="truncate text-xs sm:text-sm font-semibold tracking-tight leading-normal">
           {{ isZh ? '快速访问' : 'Quick Access' }}
         </span>
       </div>
 
-      <!-- Middle: One-tap show/hide chips for every top widget (scrolls horizontally if too narrow, stays 1 row) -->
+      <!-- Middle: One-tap show/hide chips for every top widget (fits all 7 on 390px mobile, scrolls only if ultra-narrow) -->
       <div
-        class="flex min-w-0 flex-1 items-center justify-start gap-1 overflow-x-auto sm:justify-end [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        class="flex min-w-0 flex-1 items-center justify-end gap-0.5 sm:gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="group"
         :aria-label="isZh ? '快速显示或隐藏组件' : 'Quickly show or hide widgets'"
       >
@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
           v-for="chip in widgetChips"
           :key="chip.key"
           type="button"
-          class="btn btn-circle btn-xs h-7 w-7 min-h-0 shrink-0 border transition-all"
+          class="btn btn-circle btn-xs h-6 w-6 sm:h-7 sm:w-7 min-h-0 shrink-0 border transition-all"
           :class="
             settings[chip.key]
               ? 'border-primary/35 bg-primary/12 ' + chip.tone
@@ -148,7 +148,7 @@ onBeforeUnmount(() => {
           :aria-pressed="Boolean(settings[chip.key])"
           @click="toggleWidget(chip.key)"
         >
-          <component :is="chip.icon" class="h-3.5 w-3.5" />
+          <component :is="chip.icon" class="h-3 w-3 sm:h-3.5 sm:w-3.5" />
         </button>
       </div>
 
@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
       <button
         ref="anchorRef"
         type="button"
-        class="btn btn-xs h-7 shrink-0 gap-1.5 rounded-xl"
+        class="btn btn-xs h-6 sm:h-7 shrink-0 gap-1 sm:gap-1.5 rounded-xl px-2 sm:px-2.5"
         :class="open ? 'btn-primary' : 'btn-ghost bg-base-200/75'"
         :title="isZh ? '上方组件排版与显隐设置' : 'Top widgets layout & visibility'"
         @click="toggleOpen"
